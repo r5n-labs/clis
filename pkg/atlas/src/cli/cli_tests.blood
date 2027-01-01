@@ -8,6 +8,37 @@ priv fn in_memory(args: [str]) -> clikit.Ran needs { std.os.Libc, std.sys.Fs } {
     }
 }
 
+priv fn parse_ends(args: Vec<str>) -> bool {
+    let s = spec()
+    let found = clikit.scan(info(), args)
+    let _ = clikit.retired_match(info(), found.operands)
+    let m: cli.Matches = try { cli.matches(s, args)? } catch {
+        cli.Usage { kind, .. } => {
+            if kind is .Error { err } { let _ = clikit.parse_fault(info(), spec(), err) }
+            return true
+        },
+    }
+    let parsed: Cli = try { cli.Command.decode<Cli>(m, cli.ROOT_CMD)? } catch {
+        cli.Usage { kind, .. } => {
+            if kind is .Error { err } { let _ = clikit.parse_fault(info(), spec(), err) }
+            return true
+        },
+    }
+    let _ = parsed
+    true
+}
+
+test "cli: the atlas parser reads any command line" (seed: u64, mut t: std.Tape) {
+    let pool: [str; 30] = ["init", "profiles", "export", "check", "run", "completions", "--json", "-j", "--help", "-h", "--version", "-V", "--cwd", "--out", "--profile", "-p", "--force", "-f", "--global", "-g", "bash", "zsh", "fish", "--", "-", "--out=-", "--flag=value", "--unknown", "-fj", "日本語"]
+    for _ in 0..16 {
+        let args: Vec<str> = []
+        for _ in 0..t.pick(7) {
+            if t.pick(5) == 0 { args.push(t.utf8(24)) } else { args.push(pool[t.pick(pool.len())].clone()) }
+        }
+        assert parse_ends(args)
+    }
+}
+
 test "cli: a bare call, -h and --help print the root help with suggestions" {
     provide { std.os.Libc, std.sys.MemFs } {
         let cases: Vec<Vec<str>> = [[], ["-h"], ["--help"]]

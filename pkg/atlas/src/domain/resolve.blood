@@ -127,31 +127,56 @@ priv fn note_problem(mut problems: Problems, problem: clikit.Fault) fails { clik
 priv fn apply_profiles(loaded: Loaded, extra: [str], mut problems: Problems) -> Resolved needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
     let out = Resolved { env: Map.new(), profiles: [] }
     for name in loaded.default_profiles {
-        apply_profile(loaded, name, [], mut out, mut problems)?
+        apply_profile(loaded, name, mut out, mut problems)?
     }
     for name in extra {
-        apply_profile(loaded, name, [], mut out, mut problems)?
+        apply_profile(loaded, name, mut out, mut problems)?
     }
     out
 }
 
-priv fn apply_profile(loaded: Loaded, name: str, stack: Vec<str>, mut out: Resolved, mut problems: Problems) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
-    if out.profiles.contains(name) { return }
-    let .Some(entry) = find_entry(loaded, name) else { return note_problem(mut problems, unknown_profile(name))? }
-    if stack.contains(name) {
-        let chain: Vec<str> = stack.clone()
-        chain.push(name.clone())
-        let last: str = stack.get_cloned(stack.len() - 1) ?? name.clone()
-        return note_problem(mut problems, clikit.fault("AtlasProfileCycle", "Profile inheritance cycle: ${join(chain, " -> ")}", "Remove $name from the extends of $last"))?
-    }
-    if entry.profile.extends is .Some(parents) {
-        let next: Vec<str> = stack.clone()
-        next.push(name.clone())
-        for parent in parents {
-            apply_profile(loaded, parent, next, mut out, mut problems)?
+/// What is left of the walk over the profiles that a profile extends.
+priv enum Visit {
+    Enter { name: str },
+    /// All that it extends is applied.
+    Leave { entry: Entry },
+}
+
+/// Applies `name` after the profiles that it extends. The walk keeps its own list of visits, because a long
+/// chain of profiles overflows the stack of a recursive one.
+priv fn apply_profile(loaded: Loaded, name: str, mut out: Resolved, mut problems: Problems) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let visits: Vec<Visit> = [Visit.Enter { name: name.clone() }]
+    let chain: Vec<str> = []
+    while (try visits.pop()) is .Ok(visit) {
+        match move visit {
+            .Enter { name: entered } => {
+                if out.profiles.contains(entered) { continue }
+                let .Some(entry) = find_entry(loaded, entered) else {
+                    note_problem(mut problems, unknown_profile(entered))?
+                    continue
+                }
+                if chain.contains(entered) {
+                    let last: str = chain.get_cloned(chain.len() - 1) ?? entered.clone()
+                    let shown = "${join(chain, " -> ")} -> $entered"
+                    note_problem(mut problems, clikit.fault("AtlasProfileCycle", "Profile inheritance cycle: $shown", "Remove $entered from the extends of $last"))?
+                    continue
+                }
+                let parents: Vec<str> = entry.profile.extends.clone() ?? []
+                chain.push(move entered)
+                visits.push(Visit.Leave { entry })
+                for i in 0..parents.len() { visits.push(Visit.Enter { name: parents[parents.len() - 1 - i].clone() }) }
+            },
+            .Leave { entry } => {
+                apply_entry(entry, loaded.found.home, mut out, mut problems)?
+                let _ = chain.pop() ?? ""
+            },
         }
     }
-    let home = loaded.found.home.clone()
+}
+
+/// Applies what the profile itself sets.
+priv fn apply_entry(entry: Entry, home: str, mut out: Resolved, mut problems: Problems) needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let name = entry.name.clone()
     if entry.profile.env_files is .Some(files) {
         for file in files {
             let path = expand_path(file, entry.root, home)
@@ -181,7 +206,7 @@ priv fn apply_profile(loaded: Loaded, name: str, stack: Vec<str>, mut out: Resol
             }
         }
     }
-    out.profiles.push(name.clone())
+    out.profiles.push(move name)
 }
 
 priv fn assign(mut env: Map<str, str>, values: Map<str, str>, source: str, mut problems: Problems) fails { clikit.Fault } {

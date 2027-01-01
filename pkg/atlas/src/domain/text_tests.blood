@@ -1,0 +1,20 @@
+namespace atlas
+
+test "text: reads any text" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let text = t.utf8(80)
+        let from = if text.is_empty() { 0 } else { t.pick(text.len() + 1) }
+        let trimmed = js_trim(text)
+        let started = js_trim_start(text)
+        let ended = js_trim_end(text)
+        let skipped = skip_js_space(text, from)
+        let content = js_content_end(text)
+        let _ = find_space_hash(text)
+        let _ = is_env_key(text)
+        assert trimmed.len() <= text.len()
+        assert started.len() <= text.len()
+        assert ended.len() <= text.len()
+        assert skipped >= from && skipped <= text.len()
+        assert content <= text.len()
+    }
+}

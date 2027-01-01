@@ -1,0 +1,29 @@
+namespace atlas
+
+test "paths: read hand seeds without trapping" {
+    let long = "x".repeat(10000)
+    let cases: [str; 13] = ["", ".", "..", "/", "//", "~", "~/", "~//", "/a/../../b", "\u{feff}", "a\u{0}b", "a\r\nb", "日本語/../é"]
+    for path in cases {
+        let _ = absolute(path, "/work/app")
+        let _ = expand_path(path, "/work/app", "/home/ada")
+        let _ = parent_dir(path)
+        assert config_path_in(path).ends_with("config.json")
+    }
+    assert !absolute(long, "/work/app").is_empty()
+    assert !expand_path(long, "/work/app", "/home/ada").is_empty()
+}
+
+test "paths: read any path and base" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let path = t.utf8(40)
+        let base = t.utf8(40)
+        let home = t.utf8(40)
+        let full = absolute(path, base)
+        let _ = expand_path(path, base, home)
+        let parent = parent_dir(path)
+        let config = config_path_in(path)
+        assert !full.is_empty()
+        assert parent.len() <= path.len() + 1
+        assert config.ends_with("config.json")
+    }
+}

@@ -236,6 +236,77 @@ test "clikit: prompt records say what was asked and what was answered" {
     assert record_text(line, .Cancelled, Look { width: 7, height: 24, colour: false }) == "✗ Say:\n  cance\n  lled"
 }
 
+test "clikit: prompt frames read any message, choice, hint and line at any width" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let message = t.utf8(40)
+        let width = t.pick(60)
+        let height = t.pick(12)
+        let look = Look { width, height, colour: seed % 2 == 0 }
+        let choices: Vec<Choice> = []
+        let count = t.pick(4)
+        let many = t.bool()
+        let ticked: Vec<bool> = []
+        let off: Vec<bool> = []
+        for _ in 0..count {
+            choices.push(Choice { label: t.utf8(20), hint: t.utf8(20), disabled: t.bool() })
+            ticked.push(t.bool())
+            off.push(t.bool())
+        }
+        let at = if count == 0 { 0 } else { t.pick(count) }
+        let list = ListState { count, at, many, ticked: if many { ticked } else { [] }, off, needed: t.utf8(8), complaint: t.utf8(8) }
+        let text = t.utf8(40)
+        let cursor = text.floor_char_boundary(t.pick(text.len() + 1))
+        let a = Asked {
+            message,
+            multiline: t.bool(),
+            keys: "↑↓ navigate · Enter confirm · Esc cancel",
+            placeholder: t.utf8(12),
+            choices,
+            list,
+            line: LineState { text, at: cursor, needed: t.utf8(8), complaint: t.utf8(8) },
+        }
+        let frame = frame_of(a, look)
+        let record = record_rows(a, if t.bool() { .Answered } else { .Cancelled }, look)
+        let parts = wrap(t.utf8(40), t.pick(20))
+        assert frame.rows.len() >= 1
+        assert record.len() >= 1
+        assert parts.len() >= 1
+    }
+}
+
+test "clikit: prompt wrapping and cutting read any text at any width" (seed: u64, mut t: std.Tape) {
+    for _ in 0..64 {
+        let text = t.utf8(60)
+        let width = t.pick(30)
+        let parts = wrap(text, width)
+        let last: u64 = 0
+        for part in parts {
+            assert part.from <= part.to && part.to <= text.len()
+            assert text.is_char_boundary(part.from) && text.is_char_boundary(part.to)
+            assert part.from >= last
+            last = part.to
+        }
+        let fitted = fitting(text, width)
+        assert text.is_char_boundary(fitted)
+        let _ = cut(text, width)
+    }
+}
+
+test "clikit: prompt repaint reads any width and frame" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let drawn = Drawn {}
+        let rows: Vec<Row> = []
+        let count = 1 + t.pick(4)
+        let columns = 1 + t.pick(20)
+        for _ in 0..count { rows.push(Row { text: t.utf8(12), cells: t.pick(20) }) }
+        let cursor: Option<(u64, u64)> = if t.bool() { .Some((t.pick(count), t.pick(10))) } else { .None }
+        let _ = repaint(mut drawn, Frame { rows, cursor }, columns)
+        let taken = rows_taken([t.pick(20), t.pick(20)], columns)
+        assert drawn.row < drawn.cells.len()
+        assert taken >= 2 && taken <= 38
+    }
+}
+
 test "clikit: prompt repaints replace the rows drawn before, also in a narrower window" {
     let drawn = Drawn {}
     let two = Frame { rows: [Row { text: "ab", cells: 2 }, Row { text: "cdef", cells: 4 }, Row { text: "g", cells: 1 }], cursor: .Some((1, 4)) }

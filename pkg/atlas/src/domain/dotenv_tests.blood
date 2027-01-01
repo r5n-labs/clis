@@ -209,6 +209,8 @@ test "dotenv: refuses unrepresentable values naming only the key" {
     assert refused_key(env_of([("SECRET", r"\$")])) == "SECRET"
     assert refused_key(env_of([("SECRET", r"a\$")])) == "SECRET"
     assert refused_key(env_of([("SECRET", r" trailing\$")])) == "SECRET"
+    assert refused_key(env_of([("BAD-KEY", "value")])) == "BAD-KEY"
+    assert refused_key(env_of([("9KEY", "value")])) == "9KEY"
 }
 
 const ROUND_TRIP_CASES: u64 = 3000
@@ -265,6 +267,35 @@ test "dotenv: every written map of generated keys and values reads back the same
     assert mismatches == 0
     assert written > ROUND_TRIP_CASES / 8
     assert multi > ROUND_TRIP_CASES / 16
+}
+
+test "dotenv: parse_dotenv reads any text" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(80)) } else { t.utf8(80) }
+        let parsed: Map<str, str> = parse_dotenv(text) catch { DotenvSyntax { .. } => Map.new() }
+        assert parsed.len() <= text.len()
+        for key in parsed.keys_view() { assert is_env_key(key) }
+    }
+}
+
+test "dotenv: what serialize_dotenv writes parses back the same or is refused" (seed: u64, mut t: std.Tape) {
+    let key_head: [str; 5] = ["A", "z", "_", "9", ""]
+    let key_tail: [str; 6] = ["", "B", "0", "_", "-", "é"]
+    for _ in 0..16 {
+        let env: Map<str, str> = Map.new()
+        for _ in 0..1 + t.pick(3) {
+            let key = key_head[t.pick(key_head.len())].clone()
+            for _ in 0..t.pick(4) { key.push(key_tail[t.pick(key_tail.len())]) }
+            env.insert(move key, t.utf8(24))
+        }
+        assert env.len() >= 1
+        let text: Option<str> = try { .Some(serialize_dotenv(env)?) } catch { Unrepresentable { .. } => .None }
+        if text is .Some(written) {
+            let parsed: Option<Map<str, str>> = try { .Some(parse_dotenv(written)?) } catch { DotenvSyntax { .. } => .None }
+            let .Some(values) = parsed else { assert false; return }
+            assert same_env(values, env)
+        }
+    }
 }
 
 test "dotenv: an empty environment is a single newline" {

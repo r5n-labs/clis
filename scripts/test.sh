@@ -91,4 +91,9 @@ if [ "${1:-}" = --part ]; then
   while IFS= read -r name; do set -- "$@" -k "$name"; done < "$list"
   set -- --exact "$@"
 fi
-"$blood" test "$package" --all-reaching "$@"
+case " $* " in
+  *" --fuzz "*|*" --replay "*|*" --seeds "*|*" --seed "*)
+    "$blood" test "$package" "$@" ;;
+  *)
+    "$blood" test "$package" --all-reaching "$@" ;;
+esac

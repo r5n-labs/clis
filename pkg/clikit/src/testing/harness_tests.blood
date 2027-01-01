@@ -123,6 +123,42 @@ test "clikit: captured returns the code with what the run wrote" {
     }
 }
 
+test "clikit: the JSON readers read any text" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(80)) } else { t.utf8(80) }
+        let doc = doc_of(text)
+        let tag = error_field(text, "_tag")
+        let name = str_at(doc, "name")
+        let list = strings_at(doc, "list")
+        assert tag.len() <= text.len()
+        assert name.len() <= text.len()
+        assert list.len() <= text.len() + 1
+    }
+}
+
+test "clikit: the JSON readers read hand seeds without trapping" {
+    let deep = "[".repeat(200)
+    deep.push("]".repeat(200))
+    let cases: [str; 9] = [
+        "",
+        "\u{feff}{}",
+        "{\"a\":1,\"a\":2}",
+        deep,
+        "18446744073709551616",
+        "-9223372036854775809",
+        std.text.from_utf8_lossy([195]),
+        std.text.from_utf8_lossy([0]),
+        "{\"error\":{\"_tag\":\"X\"}}\r\n",
+    ]
+    for text in cases {
+        let doc = doc_of(text)
+        let tag = error_field(text, "_tag")
+        let _ = str_at(doc, "name")
+        let _ = strings_at(doc, "list")
+        assert tag.len() <= text.len()
+    }
+}
+
 test "clikit: the JSON readers find fields and fall back to empty values" {
     let text = "{\"error\":{\"_tag\":\"X\"},\"name\":\"n\",\"list\":[\"a\",\"b\"]}"
     assert error_field(text, "_tag") == "X"

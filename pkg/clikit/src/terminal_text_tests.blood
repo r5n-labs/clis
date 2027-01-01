@@ -11,6 +11,16 @@ test "clikit: sanitise drops colours and escapes every other control character" 
     assert sanitise(plain, false) == plain
 }
 
+test "clikit: sanitise and strip_vt read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 3 == 0 { std.text.from_utf8_lossy(t.bytes(80)) } else { t.utf8(80) }
+    let multiline = seed % 2 == 0
+    let cleaned = sanitise(text, multiline)
+    let stripped = strip_vt(text)
+    assert stripped.len() <= text.len()
+    assert sanitise(cleaned, multiline) == cleaned
+    assert strip_vt(stripped).len() <= stripped.len()
+}
+
 test "clikit: strip_vt drops whole terminal control sequences" {
     assert strip_vt("plain") == "plain"
     assert strip_vt("a\u{1b}[31mred\u{1b}[0m") == "ared"
