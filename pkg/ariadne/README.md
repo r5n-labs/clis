@@ -146,7 +146,7 @@ Versions up to 0.18 were written in TypeScript and needed Bun. Everything in `.a
 
 ### Build and test
 
-Ariadne is written in [Blood](https://github.com/anomalyco/blood). You need the toolchain that the repository's `workspace.blood` pins and, on Linux, Clang 16 or later. From the root of the repository:
+Ariadne is written in [Blood](https://github.com/anomalyco/blood). You need the toolchain that the repository's `workspace.blood` pins and, on Linux, Clang 16 or later (18 or later on arm64). From the root of the repository:
 
 ```sh
 sh scripts/install-blood.sh         # installs the toolchain in ~/.blood

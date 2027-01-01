@@ -22,7 +22,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. Run `actionlint` and `sh scri
 | `Release Check` | `sis check` |
 | `Ariadne Verify` | `ari verify --base`, see below |
 | `<packages> (<runner>)` | tests of `clikit` and the five CLIs on `macos-15`, `ubuntu-24.04` and `ubuntu-24.04-arm`. The packages stand in the matrix of `package-tests`; `ariadne 1/3` is the first of three parts (`scripts/test.sh ariadne --part 1/3`) |
-| `Blood (<runner>)` | on the same runners the launchers of the five CLIs, their release binaries, smoke tests and updates; Blood 0.0.29 does not link for Linux on macOS |
+| `Blood (<runner>)` | on the same runners the launchers of the five CLIs, their release binaries, smoke tests and updates; Blood 0.0.30 does not link for Linux on macOS |
 | `Linux Launchers` | the entry files that services of Hydra 2 and runs of Ariadne 0.18 still start, in the images of `BUN_IMAGES` |
 
 - The ruleset `develop only through checked pull requests` requires the jobs of the first seven rows by name, except `Linux Tests`. Renaming one blocks every pull request until the ruleset changes. `Release Check` and `Ariadne Verify` run on pull requests and dispatched runs, the others on every event.

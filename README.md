@@ -62,7 +62,7 @@ Earlier versions were written in TypeScript and needed Bun. What changed since t
 
 ## Development
 
-The CLIs are written in [Blood](https://github.com/anomalyco/blood) and share the library `clikit`. You need git, jq, Node.js with npm 11 or later, and on Linux Clang 16 or later. The setup installs the pinned toolchain in `~/.blood`, fetches the locked packages, and installs the released `sis`, `argus` and `ari` that work on this repository:
+The CLIs are written in [Blood](https://github.com/anomalyco/blood) and share the library `clikit`. You need git, jq, Node.js with npm 11 or later, and on Linux Clang 16 or later (18 or later on arm64). The setup installs the pinned toolchain in `~/.blood`, fetches the locked packages, and installs the released `sis`, `argus` and `ari` that work on this repository:
 
 ```sh
 git clone https://github.com/r5n-labs/clis.git
