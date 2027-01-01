@@ -43,11 +43,12 @@ priv fn is_test_modifier(name: str) -> bool {
     }
 }
 
-/// Whether jest takes the file `path` for a test file: `a.test.ts`, `a.spec.mtsx`, `__tests__/a.ts`.
+/// Whether jest takes the file `path` for a test file: `a.test.ts`, `a.spec.mtsx`, `a.test.js`,
+/// `__tests__/a.ts`.
 priv fn is_test_path(path: str) -> bool {
     if path.starts_with("__tests__/") || path.contains("/__tests__/") { return true }
     let stem = if path.ends_with("x") { path[..path.len() - 1] } else { path[0..] }
-    if !stem.ends_with("ts") { return false }
+    if !stem.ends_with("ts") && !stem.ends_with("js") { return false }
     let bare = stem[..stem.len() - 2]
     let name = if bare.ends_with("c") || bare.ends_with("m") { bare[..bare.len() - 1] } else { bare }
     name.ends_with(".test.") || name.ends_with(".spec.")

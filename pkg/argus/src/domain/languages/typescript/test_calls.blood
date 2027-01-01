@@ -33,9 +33,37 @@ priv fn ts_call_chain(s: TsText, callee: Option<SyntaxNode>) -> Vec<str> {
     names
 }
 
+/// The module, name and modifiers of `require("runner").test.each(...)`.
+priv fn ts_require_chain(s: TsText, callee: SyntaxNode) -> Option<(str, str, Vec<str>)> {
+    let names: Vec<str> = []
+    let at = callee
+    loop {
+        if node_kind(s.tree, at) == "call_expression" {
+            let .Some(inner) = child_in_field(s.tree, at, s.fields.function) else { return .None }
+            at = inner
+            continue
+        }
+        let .Some((object, property)) = ts_member_name(s, at) else { return .None }
+        names.push(property)
+        if ts_require_module(s, ts_unwrapped(s.tree, object)) is .Some(module) {
+            if names.is_empty() { return .None }
+            names.reverse()
+            let modifiers: Vec<str> = []
+            for i in 1..names.len() { modifiers.push(names[i].clone()) }
+            return .Some((module, names[0].clone(), modifiers))
+        }
+        if node_kind(s.tree, object) == "member_expression" || node_kind(s.tree, object) == "subscript_expression" || node_kind(s.tree, object) == "call_expression" {
+            at = object
+            continue
+        }
+        return .None
+    }
+}
+
 /// The callback of the call `n` with what the call declares, when it is one of a test runner.
 priv fn ts_test_call(m: TsModule, s: TsText, n: SyntaxNode, scope: u64) -> Option<(SyntaxNode, TsTestCall)> {
-    let chain = ts_call_chain(s, child_in_field(s.tree, n, s.fields.function))
+    let .Some(callee) = child_in_field(s.tree, n, s.fields.function) else { return .None }
+    let chain = ts_call_chain(s, .Some(callee))
     if chain.is_empty() { return .None }
     let bindings = ts_lookup(m, scope, chain[0], false)
     let module: Option<str> = .None
@@ -46,13 +74,21 @@ priv fn ts_test_call(m: TsModule, s: TsText, n: SyntaxNode, scope: u64) -> Optio
         let .Some((from, exported)) = m.bindings[bindings[0]].imported.clone() else { return .None }
         module = .Some(from)
         name = exported
-        if name == "*" {
+        if name == "*" || is_javascript_path(s.path) && name == TS_EXPORT_EQUALS {
             if chain.len() == 1 { return .None }
             name = chain[1].clone()
             modifiers = 2
         }
     }
-    let .Some(role) = test_call_role(s.path, module, name, chain[modifiers..], bindings.is_empty()) else { return .None }
+    let role: Option<TestCallRole> = if bindings.is_empty() && is_javascript_path(s.path) {
+        match ts_require_chain(s, callee) {
+            .Some((from, called, called_modifiers)) => test_call_role(s.path, .Some(from), called, called_modifiers, false),
+            .None => test_call_role(s.path, module, name, chain[modifiers..], true),
+        }
+    } else {
+        test_call_role(s.path, module, name, chain[modifiers..], bindings.is_empty())
+    }
+    let .Some(role) = role else { return .None }
     let .Some(list) = child_in_field(s.tree, n, s.fields.arguments) else { return .None }
     let arguments = named_child_nodes(s.tree, list)
     let callback = arguments.len()

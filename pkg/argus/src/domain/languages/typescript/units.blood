@@ -10,16 +10,20 @@ priv fn ts_unit_kind_label(kind: TsUnitKind) -> str {
 }
 
 /// The node with all that belongs to the declaration `n`: its variable or property, the statement
-/// that holds nothing else, the export around it.
-priv fn ts_whole_declaration(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
+/// that holds nothing else, the export around it. In JavaScript a function assigned to an export,
+/// a prototype or a variable keeps the whole assignment statement.
+priv fn ts_whole_declaration(s: TsText, n: SyntaxNode) -> SyntaxNode {
+    let t = s.tree
+    let javascript = is_javascript_path(s.path)
     let whole = ts_wrapper(t, n)
     if node_parent(t, whole) is .Some(parent) {
         let kind = node_kind(t, parent)
-        if ts_is_variable(kind) || kind == "pair" { whole = parent }
+        if ts_is_variable(kind) || kind == "pair" || javascript && kind == "assignment_expression" { whole = parent }
     }
     if node_parent(t, whole) is .Some(parent) {
         let kind = node_kind(t, parent)
         if (kind == "lexical_declaration" || kind == "variable_declaration") && ts_has_one_named(t, parent) { whole = parent }
+        if javascript && kind == "expression_statement" && ts_has_one_named(t, parent) { whole = parent }
     }
     if node_parent(t, whole) is .Some(parent) {
         if node_kind(t, parent) == "export_statement" { whole = parent }
@@ -33,7 +37,7 @@ priv fn ts_whole_declaration(t: SyntaxTree, n: SyntaxNode) -> SyntaxNode {
 /// Adds the unit that `n` declares under `name` in `scope` and gives its place. An id that is
 /// taken gets the first free number.
 priv fn ts_add_unit(mut x: TsExtraction, s: TsText, n: SyntaxNode, name: str, kind: TsUnitKind, scope: u64) -> u64 {
-    let whole = ts_whole_declaration(s.tree, n)
+    let whole = ts_whole_declaration(s, n)
     let decorators = ts_decorators(s.tree, whole)
     let first = if decorators.is_empty() { whole } else { decorators[0] }
     let trailing = ts_trailing_comments(s.tree, whole)

@@ -1,0 +1,252 @@
+namespace argus
+
+/// The selection of the function `name` of `path` in the project `files`, with one reference hop.
+priv fn js_selected(files: [(str, str)], path: str, name: str) -> ReferenceSelection needs { NativeTrees } fails { clikit.Fault, std.NotFound } {
+    let t = ts_parsed(files)?
+    let p = typescript_project(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files)
+    let at = file_place(t.files, path).get()?
+    for target in t.files.files[at].targets {
+        if target.group == "methods" && target.name == name {
+            return typescript_selection(mut p, t.modules, target, ReferenceOptions { depth: .Some(1) }).get()?
+        }
+    }
+    fail clikit.fault("Test", "No function $name in $path", "Check the sample source")
+}
+
+/// The related text of `s` for `path`, empty when it is not supplied.
+priv fn js_related(s: ReferenceSelection, path: str) -> str {
+    for pair in s.related {
+        if pair.0 == path { return pair.1.clone() }
+    }
+    ""
+}
+
+test "javascript: .js, .mjs, .cjs and .jsx files give targets, JSDoc and context as TypeScript does" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "/** Adds two. */\nfunction add(a, b) {\n  return a + b;\n}\nconst arrow = (x) => x + 1;\nclass Box {\n  /** Gets one. */\n  get() {\n    return 1;\n  }\n}\n"
+        for path in ["a.js", "a.mjs", "a.cjs", "a.jsx"] {
+            let (file, module) = parse_typescript(path, source.clone())?
+            assert file.adapter_id == "javascript" && file.language == "JavaScript"
+            assert file.targets.len() == 5 && module.units.len() == 5
+            let add = file.targets.find_index { t => t.group == "methods" && t.name == "add" }.get()?
+            assert file.targets[add].comments.contains("/** Adds two. */")
+            assert file.targets[add].leading_comments == .Some("/** Adds two. */")
+            assert file.targets[add].source.starts_with("function add")
+            let box = file.targets.find_index { t => t.group == "classes" && t.name == "Box" }.get()?
+            assert file.targets[box].owner == path
+            let get = file.targets.find_index { t => t.group == "methods" && t.name == "get" }.get()?
+            assert file.targets[get].comments.contains("/** Gets one. */") && file.targets[get].owner.ends_with(".Box")
+            assert file.targets[file.targets.len() - 1].id == "files:$path"
+        }
+    }
+}
+
+test "javascript: CommonJS exports, require and prototype methods are followed" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let lib = "/** Adds one. */\nfunction helper(value) {\n  return value + 1;\n}\nfunction Widget(name) {\n  this.name = name;\n}\nWidget.prototype.run = function () {\n  return this.helper();\n};\nWidget.prototype.helper = function () {\n  return helper(1);\n};\nconst util = {\n  helper,\n  double(value) {\n    return helper(value) * 2;\n  },\n};\nmodule.exports = { helper, Widget, util, alias: helper, computed: () => helper(2), method: function () {\n  return helper(3);\n} };\n"
+        let main = "const { helper, Widget, util, alias, computed, method } = require(\"./lib\");\nconst lib = require(\"./lib\");\nfunction answer() {\n  const w = new Widget(\"x\");\n  return helper(1) + alias(2) + computed() + method() + w.run() + w.helper() + util.helper(3) + util.double(4) + lib.helper(5) + lib.Widget.prototype.helper() + Widget.prototype.helper();\n}\nexports.answer = answer;\nexports.compute = function (value) {\n  return answer() + value;\n};\nmodule.exports.extra = () => 4;\n"
+        let files: Vec<(str, str)> = [("lib.js", lib), ("main.js", main)]
+        let t = ts_parsed(files.clone())?
+        let p = typescript_project(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files)
+        let main_file = file_place(t.files, "main.js").get()?
+        let names: Vec<str> = []
+        for target in t.files.files[main_file].targets {
+            if target.group == "methods" { names.push(target.name.clone()) }
+        }
+        assert names == ["answer", "compute", "extra"]
+        assert t.files.files[main_file].references == ["./lib"]
+        let compute = t.files.files[main_file].targets.find_index { target => target.group == "methods" && target.name == "compute" }.get()?
+        assert t.files.files[main_file].targets[compute].source.starts_with("exports.compute = function")
+        let extra = t.files.files[main_file].targets.find_index { target => target.group == "methods" && target.name == "extra" }.get()?
+        assert t.files.files[main_file].targets[extra].source.starts_with("module.exports.extra =")
+
+        let s = js_selected(files.clone(), "main.js", "answer")?
+        for entry in s.unresolved ?? [] {
+            for expression in entry.expressions { assert expression.contains("this.name") }
+        }
+        let related = js_related(s, "lib.js")
+        assert related.contains("function helper") && related.contains("function Widget")
+        assert related.contains("Widget.prototype.run") && related.contains("Widget.prototype.helper")
+        assert related.contains("double(value)") && related.contains("computed") && related.contains("method")
+
+        let run = t.files.files[file_place(t.files, "lib.js").get()?].targets.find_index { target => target.group == "methods" && target.name == "run" }.get()?
+        let run_selection = typescript_selection(mut p, t.modules, t.files.files[file_place(t.files, "lib.js").get()?].targets[run], ReferenceOptions { depth: .Some(1) }).get()?
+        assert (run_selection.unresolved ?? []).is_empty()
+        assert run_selection.source.contains("Widget.prototype.helper") && run_selection.source.contains("function helper")
+    }
+}
+
+test "javascript: the TSX grammar reads plain JavaScript and JSX without losing targets" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let cases: Vec<(str, str, Vec<str>)> = [
+            ("compare.js", "function compare(x) {\n  if (x < 1) return -1;\n  return x > 1 ? 1 : 0;\n}\nmodule.exports = { compare };\n", ["compare"]),
+            ("regex.js", "function match(text) {\n  return /a\\/b+/g.test(text);\n}\nmodule.exports = { match };\n", ["match"]),
+            ("modern.js", "class Box {\n  #value = 1;\n  async load(path) {\n    return await fetch(path);\n  }\n}\nmodule.exports = { Box };\n", ["load", "Box"]),
+            ("view.jsx", "function view(props) {\n  return <div className=\"box\">{props.value}</div>;\n}\nexport default view;\n", ["view"]),
+        ]
+        for (path, source, names) in cases {
+            let (file, _) = parse_typescript(path, source.clone())?
+            for name in names {
+                assert file.targets.any { target => (target.group == "methods" || target.group == "classes") && target.name == name }
+            }
+        }
+    }
+}
+
+test "javascript: prototype objects, aliases and hoisted constructors resolve this and their calls" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "Widget.prototype.run = function () {\n  return this.helper();\n};\nWidget.prototype = {\n  helper() {\n    return 1;\n  },\n  alias: make,\n};\nfunction Widget() {\n  this.helper();\n}\nfunction make() {\n  return 2;\n}\nconst box = {\n  run: function () {\n    return this.value();\n  },\n  value: function () {\n    return 3;\n  },\n};\nfunction use() {\n  return new Widget().run() + Widget.prototype.helper() + Widget.prototype.alias() + box.run();\n}\nmodule.exports = { use };\n"
+        let s = js_selected([("widget.js", source.clone())], "widget.js", "use")?
+        assert (s.unresolved ?? []).is_empty()
+        assert s.source.contains("Widget.prototype.run") && s.source.contains("helper()") && s.source.contains("function make") && s.source.contains("value: function")
+        let t = ts_parsed([("widget.js", source)])?
+        let file = t.files.files[0]
+        let run = file.targets.find_index { target => target.group == "methods" && target.name == "run" }.get()?
+        assert file.targets[run].owner == "widget.js.Widget"
+        let helper = file.targets.find_index { target => target.group == "methods" && target.name == "helper" }.get()?
+        assert file.targets[helper].owner == "widget.js.Widget"
+    }
+}
+
+test "javascript: a function that is assigned to an object is a target under its name, and this leads to its siblings" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "function Store(limit) {\n  this.limit = limit;\n  this.peek = function () {\n    return 1;\n  };\n}\nStore.of = function (limit) {\n  return new Store(limit);\n};\nStore.Entry = class {};\nconst app = make();\napp.use = function use() {\n  return this.route() + Store.of(1);\n};\napp.route = () => 2;\nplugin.fn.tabs = function () {};\napp.limit = 3;\n"
+        let t = ts_parsed([("app.js", source.clone())])?
+        let names: Vec<str> = []
+        for target in t.files.files[0].targets {
+            if target.group == "methods" || target.group == "classes" { names.push("${target.owner}.${target.name}") }
+        }
+        assert names == ["app.js.Store", "app.js.Store.peek", "app.js.Store.of", "app.js.Store.Entry", "app.js.app.use", "app.js.app.route", "app.js.tabs"]
+        let s = js_selected([("app.js", source)], "app.js", "use")?
+        for entry in s.unresolved ?? [] {
+            for expression in entry.expressions { assert expression == "Unresolved expression: this.limit" }
+        }
+        assert s.source.contains("app.route = () => 2;") && s.source.contains("Store.of = function")
+    }
+}
+
+test "javascript: a method that a function gives to an unknown object may replace the one of a class" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let box = "class Box {\n  open() {\n    return 1;\n  }\n}\nfunction use() {\n  return new Box().open();\n}\n"
+        let cases: Vec<(str, bool)> = [
+            ("", true),
+            ("const other = {};\nother.open = function () {};\n", true),
+            ("function Other() {}\nOther.open = function () {};\n", true),
+            ("function patch(any) {\n  any.open = function () {};\n}\n", false),
+            ("const any = make();\nany.open = function () {};\n", false),
+            ("function patch(any) {\n  any.inner.open = function () {};\n}\n", false),
+        ]
+        for (more, known) in cases {
+            let s = js_selected([("a.js", "$box$more")], "a.js", "use")?
+            assert (s.unresolved ?? []).is_empty() == known
+        }
+    }
+}
+
+test "javascript: a relative reference of ./x.js still means x.ts when both exist" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let ts_source = "export function tsValue() { return \"TS\"; }\n"
+        let js_source = "function jsValue() { return \"JS\"; }\nmodule.exports = { jsValue };\n"
+        let main_ts = "import { tsValue } from \"./a.js\";\nexport function run() { return tsValue(); }\n"
+        let main_js = "const { tsValue } = require(\"./a.js\");\nfunction run() { return tsValue(); }\nmodule.exports = { run };\n"
+        let files: Vec<(str, str)> = [("a.ts", ts_source.clone()), ("a.js", js_source.clone()), ("main.ts", main_ts), ("main.js", main_js)]
+        let s = js_selected(files.clone(), "main.ts", "run")?
+        assert js_related(s, "a.ts").contains("tsValue") && js_related(s, "a.js") == ""
+        let j = js_selected(files.clone(), "main.js", "run")?
+        assert js_related(j, "a.ts").contains("tsValue") && js_related(j, "a.js") == ""
+
+        let only_js: Vec<(str, str)> = [("a.js", js_source.clone()), ("main.js", "const { jsValue } = require(\"./a.js\");\nfunction run() { return jsValue(); }\nmodule.exports = { run };\n"), ("main2.js", "const { jsValue } = require(\"./a\");\nfunction go() { return jsValue(); }\nmodule.exports = { go };\n")]
+        let k = js_selected(only_js.clone(), "main.js", "run")?
+        assert js_related(k, "a.js").contains("jsValue")
+        let l = js_selected(only_js, "main2.js", "go")?
+        assert js_related(l, "a.js").contains("jsValue")
+
+        let both: Vec<(str, str)> = [("a.ts", ts_source), ("a.js", js_source), ("main.js", "const { tsValue } = require(\"./a\");\nfunction go() { return tsValue(); }\nmodule.exports = { go };\n")]
+        let m = js_selected(both, "main.js", "go")?
+        assert js_related(m, "a.ts").contains("tsValue") && js_related(m, "a.js") == ""
+    }
+}
+
+test "javascript: a dynamic require stays unresolved and says so" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "function load(name) {\n  return require(name);\n}\nmodule.exports = { load };\n"
+        let s = js_selected([("a.js", source)], "a.js", "load")?
+        let notes: Vec<str> = []
+        for entry in s.unresolved ?? [] {
+            for expression in entry.expressions { notes.push(expression.clone()) }
+        }
+        assert notes.any { note => note.contains("require(name)") }
+    }
+}
+
+test "javascript: bun:test, vitest and jest conventions work in JavaScript test files" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "const { test, describe, beforeEach } = require(\"bun:test\");\nconst vitest = require(\"vitest\");\nconst { it } = require(\"@jest/globals\");\n\ndescribe(\"suite\", () => {\n  beforeEach(() => {});\n  test(\"one\", () => {});\n  vitest.test(\"two\", () => {});\n  it(\"three\", () => {});\n});\n"
+        let (file, _) = parse_typescript("a.test.js", source.clone())?
+        let tests: Vec<str> = []
+        for target in file.targets {
+            if target.group == "tests" { tests.push(target.name.clone()) }
+        }
+        assert tests == ["one", "two", "three"]
+        let (unbound, _) = parse_typescript("b.spec.jsx", "test(\"plain\", () => {});\n")?
+        assert unbound.targets.any { target => target.group == "tests" && target.name == "plain" }
+        let (not_test, _) = parse_typescript("b.js", "test(\"plain\", () => {});\n")?
+        assert !not_test.targets.any { target => target.group == "tests" }
+        for path in ["a.test.js", "a.spec.jsx", "a.test.mjs", "a.spec.cjs", "__tests__/a.js"] { assert is_test_path(path) }
+        for path in ["a.js", "a.test.jsx.bak", "a.test.js/b"] { assert !is_test_path(path) }
+        let inline = "require(\"vitest\").test.each([1])(\"four\", () => {});\n"
+        let (called, _) = parse_typescript("c.test.mjs", inline)?
+        assert called.targets.any { target => target.group == "tests" && target.name == "four" }
+    }
+}
+
+test "javascript: a file that the grammar refuses is listed under skipped" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-javascript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        put(std.path.join(root, "good.js"), "function good() {\n  return 1;\n}\n")?
+        put(std.path.join(root, "bad.js"), "function (\n")?
+        let config = std.path.join(root, ".argus/config.json")
+        put(config, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.js\"],\"questions\":{}}")?
+        let v = scan_project(load_config(.Some(config))?, .None)?
+        assert v.current.skipped.len() == 1 && v.current.skipped[0].path == "bad.js"
+        assert v.current.skipped[0].reason.contains("TSX syntax not understood")
+        assert v.current.files.files.len() == 1 && v.current.files.files[0].path == "good.js"
+    }
+}
+
+test "javascript: new configurations include the four patterns and an existing include stays" {
+    provide { std.sys.Host } {
+        let fresh = default_config("..", ["naming"])?
+        for pattern in ["**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx"] { assert fresh.include.contains(pattern) }
+        assert fresh.include.contains("**/*.ts") && fresh.include.contains("**/*.tsx") && fresh.include.contains("**/*.blood")
+        let explicit = parse_config(parse_js("{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{}}")?)?
+        assert explicit.include == ["**/*.ts"]
+    }
+}
+
+test "javascript: run --dry-run names JavaScript that include leaves out, and only to a person" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-javascript")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        let cases: Vec<(str, str, str, bool)> = [
+            ("left-out", "a.js", "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{}}", true),
+            ("covered", "a.js", "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.js\"],\"questions\":{}}", false),
+            ("mjs-left-out", "a.mjs", "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.js\"],\"questions\":{}}", true),
+            ("excluded", "node_modules/a.js", "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{}}", false),
+            ("other", "a.ts", "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{}}", false),
+        ]
+        for (title, file, config, hinted) in cases {
+            let root = std.path.join(home, title)
+            put(std.path.join(root, file), "function one() {\n  return 1;\n}\n")?
+            put(std.path.join(root, ".argus/config.json"), config)?
+            let said = said_there(root, ["run", "--dry-run"])?
+            assert said.starts_with("exit 0\nout:\n")
+            assert said.ends_with("\n${javascript_unincluded_text()}\n") == hinted
+            let doc = said_there(root, ["run", "--dry-run", "--json"])?
+            assert doc.starts_with("exit 0\nout:\n{") && !doc.contains("JavaScript that its include leaves out")
+        }
+    }
+}

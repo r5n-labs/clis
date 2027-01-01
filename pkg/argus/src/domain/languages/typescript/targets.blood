@@ -33,7 +33,7 @@ priv fn ts_strings(s: TsText, n: SyntaxNode) -> Vec<str> {
 
 /// All comments of a unit as one text: those that lead to it, those in it and those that trail it.
 priv fn ts_comments(x: TsExtraction, s: TsText, unit: u64) -> str {
-    let whole = ts_whole_declaration(s.tree, x.nodes[unit])
+    let whole = ts_whole_declaration(s, x.nodes[unit])
     let texts: Vec<str> = []
     if !x.module.units[unit].documentation.is_empty() { texts.push(x.module.units[unit].documentation.clone()) }
     let nodes: Vec<SyntaxNode> = x.decorators.lookup(unit) ?? []

@@ -140,3 +140,18 @@ A configuration that you already have gets none of them by itself. When it revie
 Checks of one target go out together, so all eight questions about a function are one request. Functions in test files are asked about as well; to leave them out, set `include` of those questions to `["**/!(*_tests).blood"]`. A preset whose questions no pattern of `include` can reach is saved with a note.
 
 See [source and context](source-and-context.md) for evidence selection and request limits.
+
+## JavaScript
+
+New configurations include `**/*.js`, `**/*.mjs`, `**/*.cjs` and `**/*.jsx` in `include`, and so does a configuration without an `include`; an existing explicit `include` is kept as it is. When a project has JavaScript that its `include` leaves out, `argus run --dry-run` ends with a line that names the four patterns and says to add them to `include`. The JSON document of `--dry-run` does not have that line. `argus config set` replaces the whole list, so name the patterns that you have as well, for example:
+
+```sh
+argus config set include '["**/*.ts", "**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx"]'
+argus run --dry-run
+```
+
+**Leave out what a tool has built.** Argus does not read `.gitignore`, and each function of a bundle or a minified file is a check that costs a request. `exclude` holds `node_modules` and `dist` by default; add the other directories of your project, and the patterns of the JavaScript that you do not want reviewed, which also ends the line of `--dry-run`:
+
+```sh
+argus config set exclude '["**/.git/**", "**/.argus/**", "**/node_modules/**", "**/dist/**", "**/build/**", "**/coverage/**", "**/*.min.js"]'
+```

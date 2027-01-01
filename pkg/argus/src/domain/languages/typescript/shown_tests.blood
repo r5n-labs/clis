@@ -106,6 +106,7 @@ priv fn ts_expression_number(mut d: TsShown, m: TsModule, expression: Option<u64
             .Member { receiver, name } => "[\"member\",${ts_count_or_null(d.expressions.lookup(receiver))},${js_string(name)}]",
             .Call(callee) => "[\"call\",${ts_count_or_null(d.expressions.lookup(callee))}]",
             .New(callee) => "[\"new\",${ts_count_or_null(d.expressions.lookup(callee))}]",
+            .Require { module } => "[\"require\",${js_string(module)}]",
         }
         d.expressions.insert(e, d.expressions.len())
         d.lines.push("expression $line")

@@ -12,7 +12,7 @@ priv const REVIEW_QUEUES: [str; 3] = ["findings", "context", "documentation"]
 priv const GROUPS: [str; 7] = ["methods", "classes", "files", "tests", "resources", "translations", "changes"]
 priv const SETTINGS: [str; 8] = ["root", "model", "include", "exclude", "maxQuestions", "maxRequestBytes", "keepRunReports", "keepRequestPayloads"]
 priv const DEFAULT_EXCLUDE: [str; 6] = ["**/.git/**", "**/.godot/**", "**/.argus/**", "**/addons/**", "**/node_modules/**", "**/dist/**"]
-priv const DEFAULT_INCLUDE: [str; 9] = ["**/*.gd", "**/*.tres", "**/*.tscn", "**/*.po", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.blood"]
+priv const DEFAULT_INCLUDE: [str; 13] = ["**/*.gd", "**/*.tres", "**/*.tscn", "**/*.po", "**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts", "**/*.js", "**/*.mjs", "**/*.cjs", "**/*.jsx", "**/*.blood"]
 
 /// A validated configuration. `questions[i]` holds the questions of `GROUPS[i]`.
 priv struct Config {

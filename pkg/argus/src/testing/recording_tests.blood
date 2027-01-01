@@ -42,18 +42,20 @@ priv fn recorded_entries(file: str) -> Vec<(str, str)> {
     out
 }
 
-/// `text` of TypeScript with what docs/changes-from-ts.md adds to it for Blood: `**/*.blood` at the end
-/// of the default `include`, in a document on one line or several and in the menu of `argus config`,
-/// the preset `blood` after the last of the presets, what `argus init` does for a project with
-/// Blood code, and the SARIF export in the help of `argus report export`.
+/// `text` of TypeScript with what the Blood and JavaScript additions put in a recorded text by
+/// design: the four JavaScript patterns and `**/*.blood` after the TypeScript patterns of the
+/// default `include`, in a document on one line or several and in the menu of `argus config`, the
+/// preset `blood` after the last of the presets, what `argus init` does for a project with Blood
+/// code, and the SARIF export in the help of `argus report export`.
 priv fn with_blood(text: str) -> str {
-    let out = text.replace("**/*.mts\n**/*.cts\n", "**/*.mts\n**/*.cts\n**/*.blood\n")
+    let out = text.replace("**/*.mts\n**/*.cts\n", "**/*.mts\n**/*.cts\n**/*.js\n**/*.mjs\n**/*.cjs\n**/*.jsx\n**/*.blood\n")
     out = out.replace("test-promises or all", "test-promises, blood or all").replace("[ ] test-promises\n", "[ ] test-promises\n[ ] blood\n")
     let along = "naming or all; a project with Blood code gets the questions about it as well"
     out = out.replace("\"naming or all\"", "\"$along\"").replace("naming or all (default", "$along (default")
     for between in ["", "\n", "\n    "] {
         let listed = "\"**/*.mts\",$between\"**/*.cts\""
-        out = out.replace(listed, "$listed,$between\"**/*.blood\"")
+        let added = ",$between\"**/*.js\",$between\"**/*.mjs\",$between\"**/*.cjs\",$between\"**/*.jsx\",$between\"**/*.blood\""
+        out = out.replace(listed, "$listed$added")
     }
     let export_text = "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html"
     let export_sarif = "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html or SARIF with --sarif"

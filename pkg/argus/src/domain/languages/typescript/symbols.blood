@@ -8,6 +8,7 @@ priv enum TsExpression {
     Member { receiver: u64, name: str }
     Call { callee: u64 }
     New { callee: u64 }
+    Require { module: str }
 }
 
 @derive(Copy, Eq)
@@ -46,6 +47,7 @@ priv struct TsScope {
     this_boundary: bool = false
     this_owner: Option<u64> = .None
     declaration_boundary: bool = false
+    prototype: bool = false
 }
 
 /// A name or a call that a unit rests on. `unresolved` is how a report calls it when it leads
@@ -85,6 +87,8 @@ priv struct TsExport {
     from: Option<str> = .None
     imported: Option<str> = .None
     unit: Option<u64> = .None
+    value: Option<u64> = .None
+    scope: u64 = 0
 }
 
 /// The symbols of one TypeScript file, a plain value: scopes, units, bindings, expressions and uses
@@ -147,9 +151,10 @@ priv fn ts_bind(mut m: TsModule, scope: u64, move binding: TsBinding) {
     }
 }
 
-/// `ts_bind` for a declaration, which is a member when `scope` holds the members of its owner.
+/// `ts_bind` for a declaration, which is a member when `scope` holds the members of its owner or
+/// stands for the prototype of a class or constructor.
 priv fn ts_bind_declaration(mut m: TsModule, scope: u64, move binding: TsBinding) {
-    let member: bool = match m.scopes[scope].owner {
+    let member: bool = m.scopes[scope].prototype || match m.scopes[scope].owner {
         .Some(owner) => m.units[owner].members == .Some(scope),
         .None => false,
     }

@@ -7,6 +7,8 @@ priv struct TsReader {
     known: Map<SyntaxNode, u64>
     names: Map<str, u64>
     types: Map<str, u64>
+    require_places: Map<str, u64>
+    javascript: bool
 }
 
 /// What a node is to its expression: the whole of it, nothing of its own around the inner node, or
@@ -21,8 +23,17 @@ priv enum TsForm {
 
 priv const TS_UNKNOWN: u64 = 0
 
-priv fn ts_reader() -> TsReader {
-    TsReader { expressions: [.Unknown], known: Map.new(), names: Map.new(), types: Map.new() }
+priv fn ts_reader(javascript: bool) -> TsReader {
+    TsReader { expressions: [.Unknown], known: Map.new(), names: Map.new(), types: Map.new(), require_places: Map.new(), javascript }
+}
+
+/// The expression of a literal `require("./relative")`.
+priv fn ts_require_expression(mut r: TsReader, module: str) -> u64 {
+    if r.require_places.lookup(module) is .Some(known) { return known }
+    r.expressions.push(.Require { module: module[0..].clone() })
+    let place = r.expressions.len() - 1
+    r.require_places.insert(module[0..].clone(), place)
+    place
 }
 
 /// The expression of the name `name`.
@@ -94,7 +105,12 @@ priv fn ts_form(mut r: TsReader, t: SyntaxTree, f: TsFields, n: SyntaxNode) -> T
             let .Some(receiver) = child_in_field(t, n, f.object) else { return .Whole(TS_UNKNOWN) }
             .Member { receiver, name }
         }
-        "call_expression" => .Call(ts_child_in_either(t, n, f.function, f.constructor)),
+        "call_expression" => {
+            if r.javascript {
+                if ts_require_module_of(t, f, n) is .Some(module) { return .Whole(ts_require_expression(mut r, module)) }
+            }
+            .Call(ts_child_in_either(t, n, f.function, f.constructor))
+        },
         "new_expression" => .New(ts_child_in_either(t, n, f.function, f.constructor)),
         "type_annotation" | "parenthesized_expression" | "non_null_expression" | "await_expression" | "parenthesized_type" | "satisfies_expression" => .Around(ts_first_named(t, n)),
         "as_expression" => .Around(ts_last_named(t, n)),
