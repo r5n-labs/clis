@@ -24,6 +24,13 @@ priv fn gl_mr_record(iid: u64, label_list: [str], target: str, source: Option<u6
     "{\"iid\": $iid, \"title\": \"Release\", \"description\": null, \"web_url\": \"https://gitlab.example.com/acme/tools/-/merge_requests/$iid\", \"state\": \"opened\", \"target_branch\": ${quote(target)}, \"source_branch\": \"sisyphus/release\", \"merge_commit_sha\": null, \"author\": {\"username\": \"bot\"}, \"labels\": [${join(labels, ", ")}]$source_field$target_field}"
 }
 
+/// `count` commits as GitLab lists them, from `c<newest>` down.
+priv fn gl_commits(newest: u64, count: u64) -> str {
+    let items: Vec<str> = []
+    for i in 0..count { items.push("{\"id\": \"c${newest - i}\"}") }
+    "[${join(items, ", ")}]"
+}
+
 /// A GitLab provider for `acme/tools` against the fake `g`, with the fixture token.
 priv fn gitlab_at(root: str, api: str) -> GitProvider needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
     let vars = std.sys.EnvMap.from([("GITLAB_TOKEN", FIXTURE_GITLAB_TOKEN)]) catch {
@@ -63,7 +70,9 @@ test "provider: runs GitLab requests through curl with the token kept off its ar
                 route("PUT $mrs/5", 200, "OK", gl_record("opened")),
                 route("GET $mrs/5", 200, "OK", gl_record("merged")),
                 route("GET $mrs?per_page=1&source_branch=main&state=opened", 200, "OK", "[${gl_record("opened")}]"),
-                route("GET $mrs/5/commits", 200, "OK", "[{\"id\": \"a1\"}, {\"id\": \"b2\"}]"),
+                route("GET $mrs/5/commits?per_page=100&page=1", 200, "OK", gl_commits(101, 100)),
+                route("GET $mrs/5/commits?per_page=100&page=2", 200, "OK", gl_commits(1, 1)),
+                route("GET $mrs/8/commits?per_page=100&page=1", 500, "Internal Server Error", "boom"),
                 route("GET $mrs/5/changes", 200, "OK", "{\"changes\": [{\"old_path\": \"a.ts\", \"new_path\": \"a.ts\"}, {\"old_path\": \"old.ts\", \"new_path\": \"new.ts\"}], \"overflow\": false}"),
                 route("GET $mrs/6/changes", 200, "OK", "{\"changes\": [], \"overflow\": true}"),
                 route("GET $mrs/7/changes", 200, "OK", "{\"changes\": [{\"old_path\": \"\", \"new_path\": \"a.ts\"}], \"overflow\": false}"),
@@ -81,7 +90,9 @@ test "provider: runs GitLab requests through curl with the token kept off its ar
             provider_update_pr(p, 5, "T", "")?
             assert provider_get_pr(p, 5)?.merged
             assert provider_pr_from_branch(p)?.number == 5
-            assert provider_pr_commits(p, 5)? == ["a1", "b2"] && provider_pr_commits(p, 9)?.is_empty()
+            let hashes = provider_pr_commits(p, 5)?
+            assert hashes.len() == 101 && hashes[0] == "c1" && hashes[1] == "c2" && hashes[100] == "c101"
+            assert provider_pr_commits(p, 9)?.is_empty()
             assert provider_pr_files(p, 5)? == ["a.ts", "old.ts", "new.ts"]
             provider_ensure_label(p, "release", "0e8a16", "Release PR")
             assert release_outcome(try provider_get_release(p, "@fixture/public@1.0.1")) == "false @fixture/public@1.0.1 [Release] "
@@ -95,8 +106,9 @@ test "provider: runs GitLab requests through curl with the token kept off its ar
                 "PUT $mrs/5 $auth {\"title\":\"T\"}",
                 "GET $mrs/5 $auth",
                 "GET $mrs?per_page=1&source_branch=main&state=opened $auth",
-                "GET $mrs/5/commits $auth",
-                "GET $mrs/9/commits $auth",
+                "GET $mrs/5/commits?per_page=100&page=1 $auth",
+                "GET $mrs/5/commits?per_page=100&page=2 $auth",
+                "GET $mrs/9/commits?per_page=100&page=1 $auth",
                 "GET $mrs/5/changes $auth",
                 "POST $GL_PROJECT/labels $auth {\"name\":\"release\",\"description\":\"Release PR\",\"color\":\"#0e8a16\"}",
                 "GET $GL_PROJECT/releases/$RELEASE_TAG_PATH $auth",
@@ -104,6 +116,7 @@ test "provider: runs GitLab requests through curl with the token kept off its ar
                 "POST $GL_PROJECT/releases $auth {\"description\":\"line\\n\\\"quoted\\\" \\\\ end\",\"name\":\"T\",\"tag_name\":\"v1\"}",
             ]
             assert provider_outcome(try { let _ = provider_get_pr(p, 6)? }) == "Exit: Failed to fetch MR !6 | Make sure the MR exists and you have access"
+            assert list_outcome(try provider_pr_commits(p, 8)) == "$PROVIDER_REQUEST_FAILED: Failed to fetch MR !8 commits on acme/tools: GitLab API error: 500 Internal Server Error — boom | Check GitLab access and retry"
             assert list_outcome(try provider_pr_files(p, 6)) == "Exit: GitLab file list is incomplete for MR !6 | Create the stone from a complete local checkout; GitLab reported truncated changes"
             assert list_outcome(try provider_pr_files(p, 7)) == "Exit: Failed to fetch MR !7 files | Check GitLab access and retry the analysis"
             assert release_outcome(try provider_get_release(p, "shape")) == "Error: GitLab release response for shape did not contain tag_name, name, and description | "

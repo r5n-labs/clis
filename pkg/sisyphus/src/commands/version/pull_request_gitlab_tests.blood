@@ -1,0 +1,112 @@
+namespace sisyphus
+
+/// The hashes, in short form, of the commits that the analysis of a merged request found.
+priv fn analysed(found: PrAnalysis) -> Vec<str> {
+    found.commits.map(|c| c.hash.clone())
+}
+
+/// A merged request of GitLab as its API returns it, without a merge commit.
+priv fn gl_landed(head: str, squashed: Option<str>) -> std.json.Value {
+    let squash: str = if squashed is .Some(sha) { quote(sha) } else { "null" }
+    parse_json("{\"iid\": 5, \"title\": \"feat: land it\", \"state\": \"merged\", \"merge_commit_sha\": null, \"squash_commit_sha\": $squash, \"sha\": ${quote(head)}}") ?? std.json.Value.Null
+}
+
+@timeout(ms: 300000)
+test "version: a GitLab request merged without a merge commit gives its commits, oldest first" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-version-gitlab")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let (g, server) = start_fake_gitlab(t.path(), "{}")?
+            defer stop_fake_registry(move server)
+            let root = "${t.path()}/repo"
+            let _ = version_repo(root, "{}\n")?
+            commit_file(root, "packages/a/one.ts", "export const one = 1;\n", "feat: add one")?
+            let first = head_of(root)?
+            commit_file(root, "packages/b/two.ts", "export const two = 2;\n", "fix: add two")?
+            let second = head_of(root)?
+            commit_file(root, "packages/a/both.ts", "export const both = 3;\n", "feat: land it (squashed)")?
+            let squashed = head_of(root)?
+            let p = gitlab_at(root, g.api)?
+            let mr = "$GL_PROJECT/merge_requests/5"
+            gitlab_routes(g, [
+                route("GET $mr/commits?per_page=100&page=1", 200, "OK", "[{\"id\": \"$second\"}, {\"id\": \"$first\"}]"),
+                route("GET $mr/changes", 200, "OK", "{\"changes\": [{\"old_path\": \"packages/a/both.ts\", \"new_path\": \"packages/a/both.ts\"}], \"overflow\": false}"),
+            ])?
+            let dirs = [("packages/a", "@fixture/a"), ("packages/b", "@fixture/b")]
+            let forwarded = analyse_merged_pr(root, p, gitlab_mr(gl_landed(second, .None)), dirs, false)?
+            assert analysed(forwarded) == [short_hash(first), short_hash(second)]
+            assert forwarded.packages == ["@fixture/a", "@fixture/b"]
+            let one = analyse_merged_pr(root, p, gitlab_mr(gl_landed(second, .Some(squashed.clone()))), dirs, false)?
+            assert analysed(one) == [short_hash(squashed)] && one.packages == ["@fixture/a"]
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "version: a commit at the cut of a shallow clone leaves the packages to GitLab's list of files" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-version-gitlab")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let (g, server) = start_fake_gitlab(t.path(), "{}")?
+            defer stop_fake_registry(move server)
+            let root = "${t.path()}/repo"
+            let _ = version_repo(root, "{}\n")?
+            commit_file(root, "packages/a/one.ts", "export const one = 1;\n", "feat: add one")?
+            let head = head_of(root)?
+            let mr = "$GL_PROJECT/merge_requests/5"
+            gitlab_routes(g, [
+                route("GET $mr/commits?per_page=100&page=1", 200, "OK", "[{\"id\": \"$head\"}]"),
+                route("GET $mr/changes", 200, "OK", "{\"changes\": [{\"old_path\": \"packages/a/one.ts\", \"new_path\": \"packages/a/one.ts\"}], \"overflow\": false}"),
+            ])?
+            let dirs = [("packages/a", "@fixture/a"), ("packages/b", "@fixture/b")]
+            let cut = clone_origin(root, "${t.path()}/cut", ["--depth", "1"])?
+            let at_cut = analyse_merged_pr(cut, gitlab_at(cut, g.api)?, gitlab_mr(gl_landed(head, .None)), dirs, false)?
+            assert at_cut.packages == ["@fixture/a"]
+            assert analysed(at_cut) == [short_hash(head)] && at_cut.commits[0].subject == "feat: land it"
+            let deeper = clone_origin(root, "${t.path()}/deeper", ["--depth", "2"])?
+            let above_cut = analyse_merged_pr(deeper, gitlab_at(deeper, g.api)?, gitlab_mr(gl_landed(head, .None)), dirs, false)?
+            assert above_cut.packages == ["@fixture/a"]
+            assert analysed(above_cut) == [short_hash(head)] && above_cut.commits[0].subject == "feat: add one"
+        }
+    }
+}
+
+@timeout(ms: 300000)
+test "version: a request that GitLab rebased while merging gives one commit, or the source branch's own" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-version-gitlab")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(provider_env(f)) } {
+            let (g, server) = start_fake_gitlab(t.path(), "{}")?
+            defer stop_fake_registry(move server)
+            let root = "${t.path()}/repo"
+            let _ = version_repo(root, "{}\n")?
+            let _ = tgit(root, ["checkout", "-q", "-b", "source"])?
+            commit_file(root, "packages/a/one.ts", "export const one = 1;\n", "feat: add one")?
+            let first = head_of(root)?
+            commit_file(root, "packages/b/two.ts", "export const two = 2;\n", "fix: add two")?
+            let second = head_of(root)?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            commit_file(root, "README.md", "moved on\n", "docs: move main on")?
+            let _ = tgit(root, ["cherry-pick", first.clone(), second.clone()])?
+            let mr = "$GL_PROJECT/merge_requests/5"
+            gitlab_routes(g, [
+                route("GET $mr/commits?per_page=100&page=1", 200, "OK", "[{\"id\": \"$second\"}, {\"id\": \"$first\"}]"),
+                route("GET $mr/changes", 200, "OK", "{\"changes\": [{\"old_path\": \"packages/a/one.ts\", \"new_path\": \"packages/a/one.ts\"}, {\"old_path\": \"packages/b/two.ts\", \"new_path\": \"packages/b/two.ts\"}], \"overflow\": false}"),
+            ])?
+            let dirs = [("packages/a", "@fixture/a"), ("packages/b", "@fixture/b")]
+            let target_only = clone_origin(root, "${t.path()}/target", ["--single-branch"])?
+            let without_source = analyse_merged_pr(target_only, gitlab_at(target_only, g.api)?, gitlab_mr(gl_landed(second, .None)), dirs, false)?
+            assert without_source.packages == ["@fixture/a", "@fixture/b"]
+            assert analysed(without_source) == [short_hash(second)] && without_source.commits[0].subject == "feat: land it"
+            let with_source = analyse_merged_pr(root, gitlab_at(root, g.api)?, gitlab_mr(gl_landed(second, .None)), dirs, false)?
+            assert with_source.packages == ["@fixture/a", "@fixture/b"]
+            assert analysed(with_source) == [short_hash(first), short_hash(second)]
+        }
+    }
+}

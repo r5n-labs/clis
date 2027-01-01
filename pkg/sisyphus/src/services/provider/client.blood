@@ -17,6 +17,10 @@ pub struct ProviderPr {
     pub base_branch: str
     pub merged: bool = false
     pub merge_commit_sha: Option<str> = .None
+    /// For a request that was merged without a merge commit: its squash commit, or else the head of its
+    /// source branch, which is not on the target branch when GitLab rebased the request while merging.
+    /// Only GitLab gives it: GitHub has a `merge_commit_sha` in every case.
+    pub landed_commit_sha: Option<str> = .None
 }
 
 /// A release a provider holds for a tag.
@@ -150,7 +154,7 @@ priv fn provider_pr_from_branch(p: GitProvider) -> ProviderPr needs { std.sys.Fs
 
 /// The commit hashes of pull request `number`.
 priv fn provider_pr_commits(p: GitProvider, number: u64) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
-    if p.info.provider == "gitlab" { return gitlab_pr_commits(p, number) }
+    if p.info.provider == "gitlab" { return gitlab_pr_commits(p, number)? }
     gh_pr_commits(p, number)?
 }
 

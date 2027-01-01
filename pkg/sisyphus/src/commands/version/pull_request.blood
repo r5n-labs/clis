@@ -239,16 +239,20 @@ priv fn pr_commits_analysis(pr: ProviderPr, commits: [GitCommit], dirs: [(str, s
 /// A merged request: the commits of a merge commit, or of a squash or rebase when they can be
 /// found, else its changed files and one commit standing for the squash.
 priv fn analyse_merged_pr(root: str, p: GitProvider, pr: ProviderPr, dirs: [(str, str)], single: bool) -> PrAnalysis needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, Child } fails { clikit.Fault } {
-    let sha = pr.merge_commit_sha ?? ""
-    if !sha.is_empty() && parent_count(root, sha) == MERGE_PARENT_COUNT {
-        return pr_commits_analysis(pr, commits_from_merge(root, sha)?, dirs, single)
+    let merge = pr.merge_commit_sha ?? ""
+    if !merge.is_empty() && parent_count(root, merge) == MERGE_PARENT_COUNT {
+        return pr_commits_analysis(pr, commits_from_merge(root, merge)?, dirs, single)
     }
+    let sha = if merge.is_empty() { pr.landed_commit_sha ?? "" } else { merge }
     let hashes = provider_pr_commits(p, pr.number)?
     if !sha.is_empty() {
         let landed: Option<Vec<str>> = if hashes.contains(sha) { .Some(hashes.clone()) } else { rebased_commits(root, sha, hashes) }
         if landed is .Some(list) {
+            let shallow = is_shallow(root)
             let commits: Vec<GitCommit> = []
             let complete = for h in list {
+                // Git shows the commit at the cut without its parents, so its whole tree would count as changed.
+                if shallow && parent_count(root, h) == 0 { break false }
                 let .Some(c) = commit_from_hash(root, h) else { break false }
                 commits.push(c)
             } else { true }
@@ -263,6 +267,14 @@ priv fn analyse_merged_pr(root: str, p: GitProvider, pr: ProviderPr, dirs: [(str
     let body: Option<str> = if pr.body.is_empty() { .None } else { .Some(pr.body.clone()) }
     out.commits.push(stone_commit(short_hash(sha), pr.title, move body, title_type(pr.title), .None, pr.title, move touched))
     out
+}
+
+priv fn is_shallow(root: str) -> bool needs { std.sys.Fs, std.sys.Process, Child } {
+    let r = try git_out(root, ["rev-parse", "--is-shallow-repository"])
+    match r {
+        .Ok(out) => js_trim(out) == "true",
+        .Err(_) => false,
+    }
 }
 
 priv fn parent_count(root: str, sha: str) -> u64 needs { std.sys.Fs, std.sys.Process, Child } {
