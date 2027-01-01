@@ -29,12 +29,14 @@ priv fn workflow_next_steps(provider: str) -> Vec<str> {
     ]
 }
 
-/// The provider of `cwd` when Sisyphus has workflows for it, as `requireCiProvider`.
-priv fn ci_provider(cwd: str) -> str needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
+/// The provider of `cwd` when Sisyphus has workflows for it, as `requireCiProvider`, and whether
+/// `release.replaceWaiting` is on.
+priv fn ci_provider(cwd: str) -> (str, bool) needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, Child } fails { clikit.Fault } {
     let config = load_config(cwd)?
     write_warnings(config.warnings.clone())
+    let replace_waiting = config.release.replace_waiting
     let provider = detect_provider(cwd, config.provider)?
-    if provider == "github" || provider == "gitlab" { return provider }
+    if provider == "github" || provider == "gitlab" { return (provider, replace_waiting) }
     fail clikit.Fault {
         tag: "UnsupportedCiProvider",
         message: "CI generation is not supported for $provider",
@@ -62,10 +64,10 @@ priv fn keep_gitlab_jobs(cwd: str, selection: Vec<WorkflowKind>, mut log: Vec<st
 /// `sis init --ci`: the workflows of `selection` written for the provider of `cwd`, or only
 /// reported with `dry_run`; existing files need `yes` or the word of the person at the terminal.
 priv fn run_init_ci(cwd: str, selection: Vec<WorkflowKind>, dry_run: bool, yes: bool, interactive: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
-    let provider = ci_provider(cwd)?
+    let (provider, replace_waiting) = ci_provider(cwd)?
     log.push("Detected ${if provider == "github" { "GitHub Actions" } else { "GitLab CI" }} repository")
     let kinds: Vec<WorkflowKind> = if provider == "gitlab" { keep_gitlab_jobs(cwd, selection, mut log)? } else { selection.clone() }
-    let files = generate_workflows(provider, VERSION, kinds)
+    let files = generate_workflows(provider, VERSION, kinds, replace_waiting)
     let next_steps = workflow_next_steps(provider)
     let existing: Vec<str> = []
     let docs: Vec<std.json.Value> = []

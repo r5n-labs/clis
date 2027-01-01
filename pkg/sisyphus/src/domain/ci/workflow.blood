@@ -2,6 +2,7 @@ namespace sisyphus
 
 pub const GITHUB_CREATE_STONE_WORKFLOW: str = ".github/workflows/sis-create-stone.yml"
 pub const GITHUB_RELEASE_WORKFLOW: str = ".github/workflows/sis-release.yml"
+pub const GITHUB_REPLACE_RELEASE_WORKFLOW: str = ".github/workflows/sis-replace-release.yml"
 pub const GITLAB_SISYPHUS_FILE: str = ".gitlab-ci-sisyphus.yml"
 pub const GITLAB_STAGE: str = "sisyphus"
 priv const VERSION_PLACEHOLDER: str = "__SISYPHUS_VERSION__"
@@ -60,8 +61,9 @@ priv fn workflow_template(provider: str, kind: WorkflowKind) -> str {
 
 /// The workflow files of `kinds` for `provider` (`github` or `gitlab`), installing the Sisyphus
 /// `version`, as `generateWorkflows`: one file per workflow on GitHub, one include with the jobs of
-/// all of them on GitLab.
-priv fn generate_workflows(provider: str, version: str, kinds: [WorkflowKind]) -> Vec<WorkflowFile> {
+/// all of them on GitLab. GitHub also gets the replace-release workflow when `replace_waiting` is
+/// on and the release workflow is selected; GitLab has no generated equivalent.
+priv fn generate_workflows(provider: str, version: str, kinds: [WorkflowKind], replace_waiting: bool) -> Vec<WorkflowFile> {
     let files: Vec<WorkflowFile> = []
     let texts: Vec<str> = []
     for kind in kinds {
@@ -69,5 +71,9 @@ priv fn generate_workflows(provider: str, version: str, kinds: [WorkflowKind]) -
         texts.push(content.clone())
         files.push(WorkflowFile { path: github_path(kind), content })
     }
-    if provider == "github" { files } else { [WorkflowFile { path: GITLAB_SISYPHUS_FILE, content: join(texts, "\n") }] }
+    if provider == "github" {
+        if replace_waiting && kinds.any(|k| k == .Release) { files.push(WorkflowFile { path: GITHUB_REPLACE_RELEASE_WORKFLOW, content: GITHUB_REPLACE_RELEASE_TEMPLATE.clone() }) }
+        return files
+    }
+    [WorkflowFile { path: GITLAB_SISYPHUS_FILE, content: join(texts, "\n") }]
 }

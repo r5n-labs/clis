@@ -14,18 +14,25 @@ Run `sis init --ci all` and commit the generated workflows to review every relea
 | | `release-pr` | then runs `sis roll --pr`, which creates or updates the release PR |
 | | `handle-push` | runs `sis roll --pr` for commits pushed without a PR |
 | `sis-release.yml` | `release` | when the release PR merges, or when you start it by hand, runs `sis roll --publish-only --yes`, or `sis roll --resume` when an earlier attempt left a release unfinished |
+| `sis-replace-release.yml` | `cancel-waiting` | when a release PR merges, cancels older `Release` runs that still wait for approval and whose packages the newer release holds; a run that is publishing, or that alone holds a package, is left alone |
 
-Every job installs Bun with `oven-sh/setup-bun@v2` and then the exact Sisyphus version that wrote the file, with `bun add --global @r5n/sisyphus@<version>`; the stone job also reads its result with `bun -e`. The publish job adds Node 24 and npm 11 and installs your dependencies with `bun install`. Sisyphus itself does not need Bun, but these workflows do, so keep that step.
+Every job installs Bun with `oven-sh/setup-bun@v2` and then the exact Sisyphus version that wrote the file, with `bun add --global @r5n/sisyphus@<version>`; the stone job also reads its result with `bun -e`. The publish job adds Node 24 and npm 11 and installs your dependencies with `bun install`. Sisyphus itself does not need Bun, but these workflows do, so keep that step. The replace-release job needs no Bun, Node or install step.
 
 ### Before you commit the workflows
 
 - **Turn the operations on.** The publish job does only what the config allows, and all of it is off by default: `sis init --npm --tags --force` turns on npm and tags, and `--create-release` adds GitHub releases. With everything off the job stops with `Nothing to publish`.
-- **Check the branch.** Both files name `main`. For another base branch, change every `branches: [main]`.
+- **Check the branch.** The generated workflows name `main`. For another base branch, change every `branches: [main]`.
 - **Let Actions open pull requests.** Turn on "Allow GitHub Actions to create and approve pull requests" at `https://github.com/<owner>/<repo>/settings/actions`, otherwise `sis roll --pr` cannot create the release PR.
 - **Give the job access to npm.** Either configure [trusted publishing](https://docs.npmjs.com/trusted-publishers) for each package with `sis-release.yml` as the workflow, or store a granular token as the `NPM_TOKEN` secret.
 - **Use your own package manager.** If the project does not use Bun, replace `bun install` in `sis-release.yml` with your command, such as `npm ci`: `bun install` would write a `bun.lock` there, and an npm release refuses files that are not committed. Set [`release.build`](configuration.md#build) too when `bun run build` is not your build command.
 
 Running `sis init --ci all --yes` again, to move to another Sisyphus version, writes the files anew, so repeat your edits afterwards.
+
+### A release that waits for approval
+
+A generated release publishes as soon as its pull request merges. To approve each publication, add an [`environment`](https://docs.github.com/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments) with required reviewers to the `release` job of `sis-release.yml`.
+
+A newer release can then merge while an older one waits. With [`release.replaceWaiting`](commands.md#release-pull-request) on, the newer one carries the changes of the older one, and `sis init --ci release` also writes `sis-replace-release.yml`, which cancels the older run. It cancels only a run that still waits and whose packages the newer release all holds; any other run stays as it is, with a line in the log that says why. It needs `actions: write`, `contents: read` and `pull-requests: read`. Without an `environment` no release waits, and the workflow has nothing to do.
 
 ### What the release PR shows
 

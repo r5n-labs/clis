@@ -1,16 +1,23 @@
 #!/bin/sh
 # Cancels the release runs that wait for their approval when the release of a commit replaces them.
 #
-#   sh scripts/cancel-waiting-releases.sh <commit>
+#   sh scripts/cancel-waiting-releases.sh [<commit>]
+#
+# Without a commit it uses RELEASE_COMMIT, then GITHUB_SHA, as the generated workflow runs it.
 #
 # Only a run with the status `waiting` is cancelled: one that publishes must end, or some of its versions stay
 # unpublished. A release that holds a package which the newer one does not hold keeps waiting, since nothing
 # else would publish that package. Needs git with the full history, gh with GH_TOKEN, jq and GITHUB_REPOSITORY.
+# RELEASE_WORKFLOW names the release workflow file, `release.yml` by default.
 set -eu
 
-[ $# -eq 1 ] || { echo "usage: sh scripts/cancel-waiting-releases.sh <commit>" >&2; exit 2; }
-commit=$(git rev-parse --verify "$1^{commit}")
-runs=repos/$GITHUB_REPOSITORY/actions
+[ $# -le 1 ] || { echo "usage: sh scripts/cancel-waiting-releases.sh <commit>" >&2; exit 2; }
+target=${1:-${RELEASE_COMMIT:-${GITHUB_SHA:-}}}
+[ -n "$target" ] || { echo "usage: sh scripts/cancel-waiting-releases.sh <commit>" >&2; exit 2; }
+commit=$(git rev-parse --verify "$target^{commit}")
+repo=repos/$GITHUB_REPOSITORY
+runs=$repo/actions
+workflow=${RELEASE_WORKFLOW:-release.yml}
 
 # released <commit>: the packages of its release, as a JSON list.
 released() {
@@ -19,11 +26,21 @@ released() {
 }
 
 newest=$(released "$commit")
-answer=$(gh api "$runs/workflows/release.yml/runs?status=waiting&per_page=100")
-waiting=$(printf '%s\n' "$answer" | jq -r '.workflow_runs[] | "\(.id) \(.head_sha)"')
+answer=$(gh api "$runs/workflows/$workflow/runs?status=waiting&per_page=100")
+waiting=$(printf '%s\n' "$answer" | jq -r '.workflow_runs[] | "\(.id) \(.event) \(.head_sha)"')
 [ -n "$waiting" ] || { echo "No release waits for its approval"; exit 0; }
 
-printf '%s\n' "$waiting" | while read -r run sha; do
+printf '%s\n' "$waiting" | while read -r run event sha; do
+  # GitHub names the head of the pull request for such a run, and after a squash merge the base branch lacks it.
+  if [ "$event" = pull_request ]; then
+    prs=$(gh api "$repo/commits/$sha/pulls")
+    merged=$(printf '%s\n' "$prs" | jq -r --arg sha "$sha" '[.[] | select(.head.sha == $sha and .merged_at != null)][0].merge_commit_sha // empty')
+    if [ -z "$merged" ]; then
+      echo "Run $run has no merged pull request for $sha and is left alone"
+      continue
+    fi
+    sha=$merged
+  fi
   [ "$sha" != "$commit" ] || continue
   if ! git merge-base --is-ancestor "$sha" "$commit"; then
     echo "Run $run is not older than $commit and keeps waiting"
