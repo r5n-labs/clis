@@ -3,6 +3,7 @@ namespace atlas
 /// The config `atlas init` writes.
 pub const DEFAULT_CONFIG: str = """
     {
+      "$$schema": "$SCHEMA_URL",
       "defaults": {
         "profiles": [],
         "exportFile": ".env"

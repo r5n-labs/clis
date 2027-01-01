@@ -21,6 +21,82 @@ priv fn schema_problem(text: str) -> str {
     }
 }
 
+/// The keys of the JSON object `v`, sorted.
+priv fn sorted_object_keys(v: std.json.Value) -> Vec<str> {
+    let .Object { keys, .. } = v else { return [] }
+    let out: Vec<str> = []
+    for i in 0..keys.len() {
+        out.push(keys[i].clone())
+    }
+    out.sort()
+    out
+}
+
+/// `items` sorted.
+priv fn sorted_strs(items: [str]) -> Vec<str> {
+    let out: Vec<str> = []
+    for item in items {
+        out.push(item.clone())
+    }
+    out.sort()
+    out
+}
+
+/// The value at `key` of the JSON object `v`, or `null`.
+priv fn field_value(v: std.json.Value, key: str) -> std.json.Value {
+    let .Some(found) = v.get_view(key) else { return std.json.Value.Null }
+    found.to_owned()
+}
+
+/// The string at `key` of the JSON object `v`, or `""`.
+priv fn field_text(v: std.json.Value, key: str) -> str {
+    let .Some(found) = v.get_view(key) else { return "" }
+    found.as_str() ?? ""
+}
+
+/// Whether the JSON object `v` has a non-empty description.
+priv fn described(v: std.json.Value) -> bool {
+    !field_text(v, "description").is_empty()
+}
+
+/// Whether the JSON object `v` refuses keys outside its properties.
+priv fn closed_object(v: std.json.Value) -> bool {
+    v.get_view("additionalProperties") == .Some(std.json.Value.Bool { value: false })
+}
+
+/// The type of the property `key` of the JSON object `properties`.
+priv fn property_type(properties: std.json.Value, key: str) -> str {
+    let property = field_value(properties, key)
+    field_text(property, "type")
+}
+
+/// The item type of the array property `key` of `properties`.
+priv fn items_type(properties: std.json.Value, key: str) -> str {
+    let property = field_value(properties, key)
+    field_text(field_value(property, "items"), "type")
+}
+
+/// The strings of the JSON array `v`.
+priv fn string_values(v: std.json.Value) -> Vec<str> {
+    let .List { items } = v else { return [] }
+    let out: Vec<str> = []
+    for i in 0..items.len() {
+        if items[i].as_str() is .Some(s) { out.push(s) }
+    }
+    out
+}
+
+/// Asserts that the schema object `v` is closed, has exactly `keys` and describes each one.
+priv fn checked_properties(v: std.json.Value, keys: [str]) -> std.json.Value {
+    assert closed_object(v)
+    let properties = field_value(v, "properties")
+    assert sorted_object_keys(properties) == sorted_strs(keys)
+    for key in keys {
+        assert described(field_value(properties, key))
+    }
+    properties
+}
+
 /// The variables profiles `extra` resolve to in the configs of `cwd`, or the failure.
 priv fn resolved_in(cwd: str, extra: [str]) -> Result<Resolved, clikit.Fault> needs { std.sys.Fs, std.sys.Env, clikit.Sys } {
     try {
@@ -336,6 +412,100 @@ test "config: takes former prototype keys as ordinary profile names" {
     assert schema_problem("{\"profiles\":{\"constructor\":{},\"__proto__\":{},\"toString\":{}}}") == ""
 }
 
+test "config: takes every form of a field and refuses each wrong one" {
+    let table: Vec<(str, bool)> = [
+        ("{}", true),
+        ("{\"$$schema\":\"https://example.test/atlas.json\"}", true),
+        ("{\"defaults\":{\"exportFile\":\".env\",\"profiles\":[\"team\"]},\"profiles\":{}}", true),
+        ("{\"profiles\":{\"app\":{\"description\":\"App\",\"extends\":[\"base\"],\"envFiles\":[\"app.env\"],\"vars\":{\"A\":\"1\"},\"secrets\":{\"S\":{\"env\":\"SRC\"},\"O\":{\"env\":\"OPT\",\"optional\":true},\"F\":{\"file\":\"secret.txt\",\"optional\":true,\"trim\":false}}}}}", true),
+        ("[]", false),
+        ("{\"x\":1}", false),
+        ("{\"$$schema\":1}", false),
+        ("{\"defaults\":{\"x\":1}}", false),
+        ("{\"defaults\":{\"exportFile\":\" \"}}", false),
+        ("{\"defaults\":{\"profiles\":[\"\"]}}", false),
+        ("{\"defaults\":{\"profiles\":[1]}}", false),
+        ("{\"profiles\":{\"app\":{\"x\":1}}}", false),
+        ("{\"profiles\":{\"app\":{\"extends\":[\"\"]}}}", false),
+        ("{\"profiles\":{\"app\":{\"envFiles\":\"a.env\"}}}", false),
+        ("{\"profiles\":{\"app\":{\"vars\":{\"BAD-KEY\":\"x\"}}}}", false),
+        ("{\"profiles\":{\"app\":{\"vars\":{\"A\":1}}}}", false),
+        ("{\"profiles\":{\"app\":{\"secrets\":{\"9K\":{\"env\":\"A\"}}}}}", false),
+        ("{\"profiles\":{\"app\":{\"secrets\":{\"K\":{}}}}}", false),
+        ("{\"profiles\":{\"app\":{\"secrets\":{\"K\":{\"env\":\"A\",\"file\":\"f\"}}}}}", false),
+        ("{\"profiles\":{\"app\":{\"secrets\":{\"K\":{\"env\":\"A\",\"trim\":true}}}}}", false),
+        ("{\"profiles\":{\"app\":{\"secrets\":{\"K\":{\"file\":\"\"}}}}}", false),
+        ("{\"profiles\":{\"app\":{\"secrets\":{\"K\":{\"file\":\"f\",\"optional\":\"yes\"}}}}}", false),
+        ("{\"profiles\":{\"app\":{\"secrets\":{\"K\":{\"file\":\"f\",\"trim\":true,\"extra\":1}}}}}", false),
+    ]
+    for case in table {
+        assert schema_problem(case.0).is_empty() == case.1
+    }
+}
+
+test "config: the editor schema has the keys, types and name patterns of the parser" {
+    provide { std.sys.Host } {
+        let schema = std.json.Value.parse(std.sys.Fs.read_text("schema.json")?)?
+        assert field_text(schema, "$$schema") == "http://json-schema.org/draft-07/schema#"
+        assert field_text(schema, "$$id") == SCHEMA_URL
+        assert field_text(schema, "$$comment").contains(SCHEMA_URL)
+        assert field_text(schema, "type") == "object"
+        let root = checked_properties(schema, CONFIG_KEYS)
+        assert property_type(root, "$$schema") == "string"
+        assert field_text(field_value(root, "defaults"), "$$ref") == "#/definitions/defaults"
+        let profiles = field_value(root, "profiles")
+        assert field_text(profiles, "type") == "object"
+        assert field_text(field_value(profiles, "additionalProperties"), "$$ref") == "#/definitions/profile"
+        let definitions = field_value(schema, "definitions")
+        let defaults = checked_properties(field_value(definitions, "defaults"), DEFAULTS_KEYS)
+        assert property_type(defaults, "exportFile") == "string"
+        assert property_type(defaults, "profiles") == "array"
+        assert items_type(defaults, "profiles") == "string"
+        let profile = checked_properties(field_value(definitions, "profile"), PROFILE_KEYS)
+        assert property_type(profile, "description") == "string"
+        assert property_type(profile, "envFiles") == "array"
+        assert property_type(profile, "extends") == "array"
+        assert property_type(profile, "secrets") == "object"
+        assert property_type(profile, "vars") == "object"
+        assert items_type(profile, "envFiles") == "string"
+        assert items_type(profile, "extends") == "string"
+        let env_pattern = "^[A-Za-z_][A-Za-z0-9_]*$"
+        let vars = field_value(profile, "vars")
+        let secrets = field_value(profile, "secrets")
+        assert field_text(field_value(vars, "propertyNames"), "pattern") == env_pattern
+        assert field_text(field_value(secrets, "propertyNames"), "pattern") == env_pattern
+        assert field_text(field_value(vars, "additionalProperties"), "type") == "string"
+        assert field_text(field_value(secrets, "additionalProperties"), "$$ref") == "#/definitions/secret"
+        let secret = field_value(definitions, "secret")
+        let forms = field_value(secret, "oneOf")
+        let .List { items } = forms else { assert false; return }
+        assert items.len() == 2
+        let env_form = items[0].clone()
+        let file_form = items[1].clone()
+        let env_props = checked_properties(env_form, ["env", "optional"])
+        let file_props = checked_properties(file_form, ["file", "optional", "trim"])
+        assert property_type(env_props, "env") == "string"
+        assert field_text(field_value(env_props, "env"), "pattern") == env_pattern
+        assert property_type(env_props, "optional") == "boolean"
+        assert property_type(file_props, "file") == "string"
+        assert property_type(file_props, "optional") == "boolean"
+        assert property_type(file_props, "trim") == "boolean"
+        assert string_values(field_value(env_form, "required")) == ["env"]
+        assert string_values(field_value(file_form, "required")) == ["file"]
+        let secret_keys: Vec<str> = []
+        for key in sorted_object_keys(env_props) {
+            secret_keys.push(key.clone())
+        }
+        for key in sorted_object_keys(file_props) {
+            if !secret_keys.contains(key) {
+                secret_keys.push(key.clone())
+            }
+        }
+        secret_keys.sort()
+        assert secret_keys == sorted_strs(SECRET_KEYS)
+    }
+}
+
 test "config: reports invalid JSON and schema faults with the config path" {
     provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         put(PROJECT_CONFIG, "{\"profiles\": ")?
@@ -346,6 +516,31 @@ test "config: reports invalid JSON and schema faults with the config path" {
         let bad_field = load_fault(MEM_WORK)
         assert bad_field.message == "Invalid Atlas config at $PROJECT_CONFIG: profiles[\"a\"].vars[\"K\"] must be a string"
         assert bad_field.hint == "Fix the reported field in the config file"
+    }
+}
+
+test "config: an unknown key hints that a newer Atlas may have written it" {
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
+        let unknown_hint = "Remove the key or correct its spelling. If a newer Atlas wrote it, update this one ($VERSION): npm install -g @r5n/atlas@latest"
+        let cases: Vec<(str, str)> = [
+            ("{\"typo\":1}", "config has unknown key \"typo\""),
+            ("{\"defaults\":{\"typo\":1}}", "defaults has unknown key \"typo\""),
+            ("{\"profiles\":{\"app\":{\"typo\":1}}}", "profiles[\"app\"] has unknown key \"typo\""),
+            ("{\"profiles\":{\"app\":{\"secrets\":{\"K\":{\"env\":\"A\",\"typo\":1}}}}}", "profiles[\"app\"].secrets[\"K\"] has unknown key \"typo\""),
+        ]
+        for case in cases {
+            put(PROJECT_CONFIG, case.0)?
+            let f = load_fault(MEM_WORK)
+            assert f.tag == "AtlasInvalidConfig"
+            assert f.message == "Invalid Atlas config at $PROJECT_CONFIG: ${case.1}"
+            assert f.hint == unknown_hint
+        }
+        put(PROJECT_CONFIG, "{\"defaults\":{\"exportFile\":7}}")?
+        let wrong_type = load_fault(MEM_WORK)
+        assert wrong_type.tag == "AtlasInvalidConfig"
+        assert wrong_type.hint == "Fix the reported field in the config file"
+        put(PROJECT_CONFIG, "{\"profiles\": ")?
+        assert load_fault(MEM_WORK).hint == "Fix the JSON syntax in the config file"
     }
 }
 

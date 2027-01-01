@@ -87,6 +87,8 @@ Run `atlas` without arguments at any point: it reads the configs that it would u
 
 The default profiles apply first, then those that you name with `-p`; a later value replaces an earlier one. Atlas finds the nearest `.atlas/config.json` from the working directory upward and combines it with `~/.atlas/config.json`, where you keep what belongs to you or your machine. It reads no `.env` file that a profile does not name. See [configuration](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#configuration) for the exact order, optional secrets and the dotenv syntax.
 
+A config may name the [editor schema](https://github.com/r5n-labs/clis/blob/develop/pkg/atlas/schema.json) in `$schema` for completion and checks; `atlas init` writes its address as the first key.
+
 ### Running commands
 
 Put the options of Atlas before the command. Everything from the first word of the command on goes to it unchanged, so `atlas run aws s3 ls --profile prod` gives `--profile prod` to `aws`. The command gets your environment with the profiles on top. Atlas passes signals on, without a terminal also to what the command leaves behind, and exits with the command's exit code. See [`run`](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#run) for the details.

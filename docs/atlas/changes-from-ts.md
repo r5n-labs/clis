@@ -24,6 +24,8 @@ Atlas 0.8 and earlier were written in TypeScript and ran on Bun. Since 0.9 Atlas
 ## Configuration and environment
 
 - `HOME` must be set; 0.8 fell back to the password database.
+- A new config names its editor schema in `$schema` as the first key, which `atlas init` writes; [schema.json](../../pkg/atlas/schema.json) describes the configuration. 0.8 had no schema.
+- The hint for an unknown key also names the running version and the update, because a newer Atlas may have written the config.
 - Former prototype names such as `constructor` and `__proto__` are ordinary profile names.
 - A project config that cannot be inspected, such as an unreadable `.atlas` or a `config.json` link loop, fails with `AtlasUntrustedConfig` instead of being skipped for an ancestor or the global config. A dangling `config.json` link still counts as no config.
 - A global config that cannot be inspected fails with `AtlasReadFailed` instead of being skipped.

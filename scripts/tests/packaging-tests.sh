@@ -98,11 +98,13 @@ done
 rm "$bin/uname"
 
 it "keeps the editor schemas at the addresses that configurations name"
-for case in argus:questions hydra:profiles sisyphus:units; do
+for case in argus:questions atlas:profiles hydra:profiles sisyphus:units; do
   holds "the schema of ${case%:*}" "pkg/${case%:*}/schema.json" --arg key "${case#*:}" '.properties | has($key)'
 done
-for unit in hydra sisyphus; do holds "the address of $unit" "pkg/$unit/schema.json" --arg id "$develop/pkg/$unit/schema.json" '.["$id"] == $id'; done
+for unit in atlas hydra sisyphus; do holds "the address of $unit" "pkg/$unit/schema.json" --arg id "$develop/pkg/$unit/schema.json" '.["$id"] == $id'; done
+has "the comment for atlas" "$(jq -r '.["$comment"]' pkg/atlas/schema.json)" "$develop/pkg/atlas/schema.json"
 has "the comment for hydra" "$(jq -r '.["$comment"]' pkg/hydra/schema.json)" "$develop/pkg/hydra/schema.json"
+has "what atlas writes" "$(cat pkg/atlas/src/domain/config.blood)" "pub const SCHEMA_URL: str = \"$develop/pkg/atlas/schema.json\""
 has "what sis writes" "$(cat pkg/sisyphus/src/services/config/config.blood)" "pub const SCHEMA_URL: str = \"$develop/pkg/sisyphus/schema.json\""
 holds "this repository" "$config" --arg id "$develop/pkg/sisyphus/schema.json" '.["$schema"] == $id'
 

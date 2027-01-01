@@ -41,10 +41,11 @@ Usage errors never repeat an operand or value that was given, and name an option
 
 ### `init`
 
-Writes this config with mode `0600` to `.atlas/config.json` in the current directory, or to `~/.atlas/config.json` with `--global`:
+Writes this config with mode `0600` to `.atlas/config.json` in the current directory, or to `~/.atlas/config.json` with `--global`. The first key names the [editor schema](../../pkg/atlas/schema.json):
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/atlas/schema.json",
   "defaults": {
     "profiles": [],
     "exportFile": ".env"
@@ -106,6 +107,7 @@ Atlas reads two configs: the global `~/.atlas/config.json` and the nearest `.atl
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/atlas/schema.json",
   "defaults": { "profiles": ["team"], "exportFile": ".env.generated" },
   "profiles": {
     "team": {
@@ -148,7 +150,7 @@ Where both configs say something:
 - The text of a secret file is trimmed at both ends, of Unicode spaces such as U+00A0 and of a byte order mark too, unless the secret has `"trim": false`. `trim` applies to files only.
 - Env files and secret files must be valid UTF-8. A value that holds a NUL byte fails, naming the key and its source but never the value.
 
-The schema is closed: an unknown key, a wrong type or a bad variable name fails with `AtlasInvalidConfig` and the path of the field, never its value. Variable names match `[A-Za-z_][A-Za-z0-9_]*`. A `$schema` string at the top is accepted and not used.
+The schema is closed: an unknown key, a wrong type or a bad variable name fails with `AtlasInvalidConfig` and the path of the field, never its value. For an unknown key the hint also names the running version and the update, because a newer Atlas may have written the config. Variable names match `[A-Za-z_][A-Za-z0-9_]*`. A `$schema` string at the top is accepted and not used; [schema.json](../../pkg/atlas/schema.json) describes the configuration for editors, and `atlas init` writes its address as the first key.
 
 ### Order
 

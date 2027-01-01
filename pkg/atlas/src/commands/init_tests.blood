@@ -1,6 +1,6 @@
 namespace atlas
 
-priv const EXPECTED_CONFIG: str = "{\n  \"defaults\": {\n    \"profiles\": [],\n    \"exportFile\": \".env\"\n  },\n  \"profiles\": {}\n}\n"
+priv const EXPECTED_CONFIG: str = "{\n  \"$$schema\": \"$SCHEMA_URL\",\n  \"defaults\": {\n    \"profiles\": [],\n    \"exportFile\": \".env\"\n  },\n  \"profiles\": {}\n}\n"
 
 priv fn run_mem(cwd: str, args: [str]) -> clikit.Ran needs { std.os.Libc, std.sys.Fs } {
     provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(cwd.clone(), TEST_UID, Map.new()) } {
@@ -28,7 +28,26 @@ test "init: the binary writes the default config with mode 0600" {
         let global_path = std.path.join(home, ".atlas/config.json")
         assert global.code == 0
         assert clikit.str_at(clikit.doc_of(global.out), "path") == global_path
+        assert std.sys.Fs.read_text(global_path)? == EXPECTED_CONFIG
         assert clikit.mode_bits(global_path)? == 0o600
+        let loaded = spawn_atlas(work, home, ["profiles", "--json"], [])?
+        assert loaded.code == 0
+        assert clikit.str_at(clikit.doc_of(loaded.out), "projectPath") == path
+    }
+}
+
+test "init: writes the schema address first and the written config parses" {
+    provide { std.os.Libc, std.sys.MemFs } {
+        let ran = run_mem(MEM_WORK, ["init"])
+        assert ran.code == 0
+        let text = std.sys.Fs.read_text("/work/app/.atlas/config.json")?
+        assert text.starts_with("{\n  \"$$schema\": \"$SCHEMA_URL\",\n")
+        let value = std.json.Value.parse(text)?
+        let config = parse_config(value)?
+        assert config.profiles.len() == 0
+        let global = run_mem(MEM_WORK, ["init", "--global"])
+        assert global.code == 0
+        assert std.sys.Fs.read_text("/home/ada/.atlas/config.json")? == EXPECTED_CONFIG
     }
 }
 

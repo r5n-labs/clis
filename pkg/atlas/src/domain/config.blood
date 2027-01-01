@@ -27,9 +27,11 @@ pub struct Config {
 /// A field of a config that breaks the schema; `reason` names the field, never its value.
 pub struct ConfigProblem {
     pub reason: str
+    pub unknown_key: bool = false
 }
 
 pub const ENV_KEY_EXPECTATION: str = "must be a valid environment variable name matching [A-Za-z_][A-Za-z0-9_]*"
+pub const SCHEMA_URL: str = "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/atlas/schema.json"
 
 priv fn problem(path: str, expectation: str) -> ConfigProblem {
     ConfigProblem { reason: "$path $expectation" }
@@ -63,7 +65,7 @@ priv fn closed_members(path: str, v: std.json.Value, allowed: [str]) -> Vec<(str
     for field in fields {
         if !contains_str(allowed, field.0) {
             let quoted = std.json.encode(std.json.Value.Str { value: field.0.clone() })
-            fail problem(path, "has unknown key $quoted")
+            fail ConfigProblem { reason: "$path has unknown key $quoted", unknown_key: true }
         }
     }
     fields
@@ -213,7 +215,14 @@ pub fn read_config(path: str) -> Config needs { std.sys.Fs } fails { clikit.Faul
         },
     }
     try { parse_config(value)? } catch {
-        ConfigProblem { reason } => fail clikit.fault("AtlasInvalidConfig", "Invalid Atlas config at $path: $reason", "Fix the reported field in the config file"),
+        ConfigProblem { reason, unknown_key } => {
+            let hint: str = if unknown_key {
+                "Remove the key or correct its spelling. If a newer Atlas wrote it, update this one ($VERSION): npm install -g @r5n/atlas@latest"
+            } else {
+                "Fix the reported field in the config file"
+            }
+            fail clikit.fault("AtlasInvalidConfig", "Invalid Atlas config at $path: $reason", hint)
+        },
     }
 }
 
