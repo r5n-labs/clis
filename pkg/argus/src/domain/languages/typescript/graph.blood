@@ -9,6 +9,7 @@ priv struct TsRecord {
     depth: u64 = 0
     full: bool = false
     links: Option<Vec<TsLink>> = .None
+    workspace: bool = false
     outside: Option<u64> = .None
     omitted: Option<u64> = .None
     source_bytes: Option<u64> = .None
@@ -35,13 +36,17 @@ priv fn ts_links(mut p: TsProject, modules: [TsModule], record: u64) -> Vec<TsLi
     if p.records[record].links is .Some(known) { return known.clone() }
     let m = p.records[record].module
     let links: Set<TsLink> = Set.new()
+    let workspace = false
     for use in modules[m].units[p.records[record].unit].uses {
         let answer = ts_answer(mut p, modules, m, ts_followed(modules[m], use), modules[m].uses[use].scope)
+        if p.answers[answer].workspace { workspace = true }
         for included in ts_taken(mut p, answer, record + 1) { links.insert(.Unit(included)) }
+        for diagnostic in ts_taken_diagnostics(mut p, answer, record + 1) { links.insert(.Note(diagnostic)) }
         if modules[m].uses[use].unresolved is .Some(text) {
             if p.answers[answer].resolved.is_none() { links.insert(.Note(ts_note(mut p, m, "Unresolved expression: $text"))) }
         }
     }
+    p.records[record].workspace = workspace
     let out = links.items()
     p.records[record].links = .Some(out.clone())
     out

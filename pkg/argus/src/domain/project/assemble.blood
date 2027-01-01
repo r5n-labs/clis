@@ -16,7 +16,7 @@ priv struct ProjectParts {
 
 /// The project that `sources` hold as they are now. A file whose syntax is not understood is left out
 /// and named. Its modules are added to `modules`.
-priv fn current_project(sources: [ProjectFile], selection: Selection, mut modules: Vec<TsModule>) -> Project needs { NativeTrees } fails { clikit.Fault } {
+priv fn current_project(sources: [ProjectFile], selection: Selection, configs: [TsConfigFile], mut modules: Vec<TsModule>) -> Project needs { NativeTrees } fails { clikit.Fault } {
     let parts = ProjectParts {}
     for f in sources {
         if !any_glob_matches(selection.wanted, f.path) { continue }
@@ -28,12 +28,12 @@ priv fn current_project(sources: [ProjectFile], selection: Selection, mut module
             },
         }
     }
-    built_project(move parts, modules, godot_settings(configuration_text(sources)))?
+    built_project(move parts, modules, godot_settings(configuration_text(sources)), ts_workspace(configs))?
 }
 
 /// The project that `sources` hold in the base commit, which messages call `label`. A file that is the
 /// same in `current` is taken from there. One that cannot be parsed is text, and a note says so.
-priv fn baseline_project(sources: [ProjectFile], selection: Selection, current: Project, label: str, mut modules: Vec<TsModule>) -> Project needs { NativeTrees } fails { clikit.Fault } {
+priv fn baseline_project(sources: [ProjectFile], selection: Selection, current: Project, label: str, configs: [TsConfigFile], mut modules: Vec<TsModule>) -> Project needs { NativeTrees } fails { clikit.Fault } {
     let parts = ProjectParts {}
     for f in sources {
         if !any_glob_matches(selection.wanted, f.path) { continue }
@@ -53,7 +53,7 @@ priv fn baseline_project(sources: [ProjectFile], selection: Selection, current: 
     }
     let text = configuration_text(sources)
     let settings = if text == current.indexes.settings.text { current.indexes.settings.clone() } else { godot_settings(text) }
-    built_project(move parts, modules, move settings)?
+    built_project(move parts, modules, move settings, ts_workspace(configs))?
 }
 
 /// The text of the file among `sources` that a framework asks for, empty when it is not there.
@@ -109,7 +109,7 @@ priv fn add_source(mut parts: ProjectParts, selection: Selection, kind: SourceKi
 
 /// The project of `parts` with its indexes. Two targets with one id could not be told apart in the
 /// cache, so they are refused.
-priv fn built_project(move parts: ProjectParts, modules: [TsModule], move settings: GodotSettings) -> Project fails { clikit.Fault } {
+priv fn built_project(move parts: ProjectParts, modules: [TsModule], move settings: GodotSettings, workspace: TsWorkspace) -> Project fails { clikit.Fault } {
     let ProjectParts { files, kinds, included, modules: places, scripts, blood, sections, notes, skipped } = move parts
     let ids: Set<str> = Set.new()
     for file in 0..files.len() {
@@ -126,7 +126,7 @@ priv fn built_project(move parts: ProjectParts, modules: [TsModule], move settin
     let resources = resource_index(sources, move sections, { file => is_included(sources, included, file) })
     let runtime = godot_runtime(sources, resources, settings)
     Project {
-        indexes: ProjectIndexes { typescript: typescript_project(modules, held, sources), blood: blood_index(sources, move blood), resources, scripts: script_index(sources, move scripts, move runtime), settings },
+        indexes: ProjectIndexes { typescript: typescript_project_with_workspace(modules, held, sources, workspace), blood: blood_index(sources, move blood), resources, scripts: script_index(sources, move scripts, move runtime), settings },
         files: sources,
         kinds,
         included,

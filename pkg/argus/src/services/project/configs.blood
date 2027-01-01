@@ -1,0 +1,125 @@
+namespace argus
+
+/// The tsconfig and package.json files of the working tree, with every relative `extends` target
+/// that they name, or why one could not be read.
+priv fn read_current_config_files(root: str, selection: Selection) -> Vec<TsConfigFile> needs { std.sys.Fs } fails { clikit.Fault } {
+    let project = project_root(root)?
+    let initial: Vec<str> = []
+    let walk = project_walk(root, selection.exclude)
+    while next_project_path(mut walk)? is .Some(path) {
+        if ts_config_candidate(path) { initial.push(path) }
+    }
+    let files: Vec<TsConfigFile> = []
+    let attempted: Set<str> = Set.new()
+    for path in sorted_paths(initial) {
+        if attempted.insert(path.clone()) {
+            files.push(read_current_config(project, path))
+        }
+    }
+    let cursor: u64 = 0
+    while cursor < files.len() {
+        let targets = ts_config_extends_targets(files[cursor].path.clone(), files[cursor].source.clone())
+        for target in targets {
+            if !attempted.insert(target.clone()) { continue }
+            files.push(read_current_config(project, target))
+        }
+        cursor += 1
+    }
+    files
+}
+
+/// The tsconfig and package.json files of the baseline commit, with every relative `extends`
+/// target that they name, or why one could not be read. Each round of bases goes through one
+/// `read_blobs` process.
+priv fn read_baseline_config_files(root: str, selection: Selection, snapshot: GitSnapshot) -> Vec<TsConfigFile> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    let entries: Map<str, str> = Map.new()
+    let initial: Vec<str> = []
+    for entry in baseline_entries(root, snapshot)? {
+        entries.insert(entry.path.clone(), entry.id.clone())
+        if ts_config_candidate(entry.path) && is_accepted(selection, entry.path, true) { initial.push(entry.path.clone()) }
+    }
+    let ordered = sorted_paths(initial)
+    let attempted: Set<str> = Set.new()
+    for path in ordered { attempted.insert(path.clone()) }
+    let files: Vec<TsConfigFile> = read_baseline_config_batch(root, entries, ordered)
+    let cursor: u64 = 0
+    while cursor < files.len() {
+        let round_end = files.len()
+        let wanted: Vec<str> = []
+        let at = cursor
+        while at < round_end {
+            let targets = ts_config_extends_targets(files[at].path.clone(), files[at].source.clone())
+            for target in targets {
+                if attempted.insert(target.clone()) { wanted.push(target.clone()) }
+            }
+            at += 1
+        }
+        if wanted.len() > 0 {
+            let added = read_baseline_config_batch(root, entries, wanted)
+            files.append_move(added)
+        }
+        cursor = round_end
+    }
+    files
+}
+
+/// The configuration files of the working tree or, with `snapshot`, of the baseline commit.
+priv fn read_config_files(root: str, selection: Selection, snapshot: Option<GitSnapshot>) -> Vec<TsConfigFile> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } fails { clikit.Fault } {
+    match snapshot {
+        .None => read_current_config_files(root, selection)?,
+        .Some(git) => read_baseline_config_files(root, selection, git)?,
+    }
+}
+
+priv fn sorted_paths(paths: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    let places = sorted_places(paths)
+    for place in places { out.push(paths[place].clone()) }
+    out
+}
+
+priv fn read_current_config(project: ProjectRoot, path: str) -> TsConfigFile needs { std.sys.Fs } {
+    if ts_in_node_modules(path) {
+        return TsConfigFile { path: path.clone(), error: .Some("Not read in node_modules: $path") }
+    }
+    let version = read_project_file(project, path) catch {
+        f => return TsConfigFile { path: path.clone(), error: .Some(f.message.clone()) },
+    }
+    TsConfigFile { path: path.clone(), source: version.source }
+}
+
+priv fn read_baseline_config_batch(root: str, entries: Map<str, str>, paths: Vec<str>) -> Vec<TsConfigFile> needs { std.sys.Fs, std.sys.Env, std.sys.Process, Child } {
+    let files: Vec<TsConfigFile> = []
+    let pending: Vec<u64> = []
+    let pending_ids: Vec<str> = []
+    let ids: Vec<str> = []
+    let seen: Set<str> = Set.new()
+    for path in paths {
+        if ts_in_node_modules(path) {
+            files.push(TsConfigFile { path: path.clone(), error: .Some("Not read in node_modules: $path") })
+            continue
+        }
+        match entries.lookup(path.clone()) {
+            .Some(id) => {
+                files.push(TsConfigFile { path: path.clone() })
+                pending.push(files.len() - 1)
+                pending_ids.push(id.clone())
+                if seen.insert(id.clone()) { ids.push(id) }
+            },
+            .None => files.push(TsConfigFile { path: path.clone(), error: .Some("Cannot read baseline file: $path") }),
+        }
+    }
+    if ids.len() == 0 { return files }
+    let texts = read_blobs(root, ids) catch {
+        f => {
+            for at in pending { files[at].error = .Some(f.message.clone()) }
+            return files
+        },
+    }
+    for i in 0..pending.len() {
+        let at = pending[i]
+        let id = pending_ids[i].clone()
+        files[at].source = texts.lookup(id) ?? ""
+    }
+    files
+}

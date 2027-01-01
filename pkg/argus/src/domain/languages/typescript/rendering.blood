@@ -73,7 +73,8 @@ priv fn ts_rendered(mut s: TsSelection, mut p: TsProject, modules: [TsModule], m
     }
     let texts: Vec<(str, str)> = []
     for i in 0..related.len() { texts.push((related.keys_view()[i].clone(), std.text.join(related.values_view()[i], "\n\n"))) }
-    ReferenceSelection { source: std.text.join(local, "\n\n"), related: texts, unresolved: .Some(ts_unresolved(s, p)), scope: .Some(TS_SELECTION_SCOPE.clone()) }
+    let scope: str = if s.workspace { TS_SELECTION_SCOPE_WORKSPACE.clone() } else { TS_SELECTION_SCOPE.clone() }
+    ReferenceSelection { source: std.text.join(local, "\n\n"), related: texts, unresolved: .Some(ts_unresolved(s, p)), scope: .Some(scope) }
 }
 
 /// The documentation, the comments and the source of the target.

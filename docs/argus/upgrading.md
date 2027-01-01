@@ -6,7 +6,7 @@ Update with `npm install -g @r5n/argus@latest`, then read the sections from the 
 
 ## From 0.11 to 0.12
 
-Argus 0.12 reads [JavaScript](source-and-context.md#javascript): `.js`, `.mjs`, `.cjs` and `.jsx` files. Nothing in `.argus/` has to be converted, and saved answers about other files keep counting.
+Argus 0.12 reads [JavaScript](source-and-context.md#javascript), the files `.js`, `.mjs`, `.cjs` and `.jsx`, and follows imports through [path aliases and the packages of the repository](source-and-context.md#typescript). Nothing in `.argus/` has to be converted.
 
 | Your configuration | What happens to JavaScript files |
 | --- | --- |
@@ -15,6 +15,8 @@ Argus 0.12 reads [JavaScript](source-and-context.md#javascript): `.js`, `.mjs`, 
 | has an `include` that matches them | the questions of `files` and `changes` are asked again, because Argus read these files as plain text before, and those of `methods`, `classes` and `tests` are asked for the first time |
 
 Run `argus run --dry-run` to see how much a run would ask, and [leave out what a tool has built](configuration.md#javascript) before the first run.
+
+In TypeScript, an import such as `@/queue` or `@acme/queue` was a name without code before. Now the model sees the code behind it, so the questions about each method, class or test that uses one are asked again, once. In a repository of many packages that can be half of them. The questions about everything else keep their answers.
 
 ## From 0.9 to 0.10
 

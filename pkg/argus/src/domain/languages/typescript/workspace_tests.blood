@@ -1,0 +1,503 @@
+namespace argus
+
+/// The selection of the method `name` of `path` in the project `files` with the configuration
+/// files `configs`.
+priv fn ws_selection(files: [(str, str)], configs: [(str, str)], path: str, name: str) -> ReferenceSelection needs { NativeTrees } fails { clikit.Fault, std.NotFound } {
+    let sources: Vec<(str, str)> = []
+    let config_files: Vec<TsConfigFile> = []
+    for (file_path, source) in files {
+        if ts_config_candidate(file_path) {
+            config_files.push(TsConfigFile { path: file_path.clone(), source: source.clone() })
+        } else {
+            sources.push((file_path.clone(), source.clone()))
+        }
+    }
+    for (config_path, source) in configs {
+        config_files.push(TsConfigFile { path: config_path.clone(), source: source.clone() })
+    }
+    let t = ts_parsed(sources)?
+    let p = typescript_project_with_workspace(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files, ts_workspace(config_files))
+    let at = file_place(t.files, path).get()?
+    for target in t.files.files[at].targets {
+        if target.group == "methods" && target.name == name {
+            return typescript_selection(mut p, t.modules, target, ReferenceOptions { depth: .Some(1) }).get()?
+        }
+    }
+    fail clikit.fault("Test", "No function $name in $path", "Check the sample source")
+}
+
+/// The related text of `s` for `path`, empty when it is not supplied.
+priv fn ws_related(s: ReferenceSelection, path: str) -> str {
+    for pair in s.related {
+        if pair.0 == path { return pair.1.clone() }
+    }
+    ""
+}
+
+/// Every unresolved expression of `s`, in order.
+priv fn ws_notes(s: ReferenceSelection) -> Vec<str> {
+    let out: Vec<str> = []
+    for entry in s.unresolved ?? [] {
+        for expression in entry.expressions { out.push(expression.clone()) }
+    }
+    out
+}
+
+test "typescript: tsconfig paths and baseUrl follow extends, comments and trailing commas" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let files: Vec<(str, str)> = [
+            ("src/app/core.ts", "export function coreHelper() { return \"core\"; }\n"),
+            ("src/app/direct.ts", "export function direct() { return \"direct\"; }\n"),
+            ("src/main.ts", "import { coreHelper } from \"@app/core\";\nimport { direct } from \"app/direct\";\nexport function run() { return coreHelper() + direct(); }\n"),
+            ("packages/web/src/util.ts", "export function webUtil() { return \"web\"; }\n"),
+            ("packages/web/src/main.ts", "import { webUtil } from \"@web/util\";\nexport function run() { return webUtil(); }\n"),
+            ("src/legacy.js", "const { coreHelper } = require(\"@app/core\");\nfunction run() { return coreHelper(); }\nmodule.exports = { run };\n"),
+        ]
+        let configs: Vec<(str, str)> = [
+            ("tsconfig.base.json", "{ // shared\n  \"compilerOptions\": {\n    \"baseUrl\": \"./src\",\n    \"paths\": {\n      \"@app/*\": [\"app/*\"],\n    },\n  },\n}\n"),
+            ("tsconfig.json", "{ /* root */ \"extends\": \"./tsconfig.base.json\", \"references\": [{\"path\": \"./gone\"}], }\n"),
+            ("packages/web/tsconfig.json", "{ \"compilerOptions\": { \"baseUrl\": \".\", \"paths\": { \"@web/*\": [\"src/*\"], }, }, }\n"),
+        ]
+        let root = ws_selection(files.clone(), configs.clone(), "src/main.ts", "run")?
+        assert ws_related(root, "src/app/core.ts").contains("coreHelper")
+        assert ws_related(root, "src/app/direct.ts").contains("direct")
+        let web = ws_selection(files.clone(), configs.clone(), "packages/web/src/main.ts", "run")?
+        assert ws_related(web, "packages/web/src/util.ts").contains("webUtil")
+        let legacy = ws_selection(files, configs, "src/legacy.js", "run")?
+        assert ws_related(legacy, "src/app/core.ts").contains("coreHelper")
+    }
+}
+
+test "typescript: workspace packages resolve by package.json exports, conditions, wildcard and fields" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let files: Vec<(str, str)> = [
+            ("packages/core/package.json", "{\"name\":\"@app/core\",\"exports\":\"./src/index.ts\"}\n"),
+            ("packages/core/src/index.ts", "export function core() { return 1; }\n"),
+            ("packages/cond/package.json", "{\"name\":\"@app/cond\",\"exports\":{\".\":{\"types\":\"./types.d.ts\",\"import\":\"./src/index.ts\",\"default\":\"./src/default.ts\"}}}\n"),
+            ("packages/cond/types.d.ts", "export declare function cond(): number;\n"),
+            ("packages/cond/src/index.ts", "export function cond() { return 2; }\n"),
+            ("packages/cond/src/default.ts", "export function cond() { return 3; }\n"),
+            ("packages/wild/package.json", "{\"name\":\"@app/wild\",\"exports\":{\"./utils/*\":\"./src/utils/*.ts\"}}\n"),
+            ("packages/wild/src/utils/math.ts", "export function add() { return 4; }\n"),
+            ("packages/typesrc/package.json", "{\"name\":\"@app/typesrc\",\"exports\":{\".\":{\"types\":\"./src/types.ts\",\"import\":\"./src/index.ts\"}}}\n"),
+            ("packages/typesrc/src/types.ts", "export function typesrc() { return 9; }\n"),
+            ("packages/typesrc/src/index.ts", "export function typesrc() { return 10; }\n"),
+            ("packages/ft/package.json", "{\"name\":\"@app/ft\",\"types\":\"./types/index.d.ts\",\"module\":\"./esm/index.js\",\"main\":\"./lib/index.js\"}\n"),
+            ("packages/ft/types/index.d.ts", "export declare function ft(): number;\n"),
+            ("packages/ft/esm/index.js", "export function ft() { return 5; }\n"),
+            ("packages/fm/package.json", "{\"name\":\"@app/fm\",\"module\":\"./esm/index.js\",\"main\":\"./lib/index.js\"}\n"),
+            ("packages/fm/esm/index.js", "export function fm() { return 6; }\n"),
+            ("packages/fm/lib/index.js", "export function fm() { return 7; }\n"),
+            ("packages/fmain/package.json", "{\"name\":\"@app/fmain\",\"main\":\"./lib/index.js\"}\n"),
+            ("packages/fmain/lib/index.js", "export function fmain() { return 8; }\n"),
+            ("node_modules/@app/core/package.json", "{\"name\":\"@app/core\",\"exports\":\"./index.ts\"}\n"),
+            ("node_modules/@app/core/index.ts", "export function wrong() { return 0; }\n"),
+            ("src/main.ts", "import { core } from \"@app/core\";\nimport { cond } from \"@app/cond\";\nimport { typesrc } from \"@app/typesrc\";\nimport { add } from \"@app/wild/utils/math\";\nimport { ft } from \"@app/ft\";\nimport { fm } from \"@app/fm\";\nimport { fmain } from \"@app/fmain\";\nexport function run() { return core() + cond() + typesrc() + add() + ft() + fm() + fmain(); }\n"),
+            ("src/main.js", "const { core } = require(\"@app/core\");\nfunction run() { return core(); }\nmodule.exports = { run };\n"),
+        ]
+        let configs: Vec<(str, str)> = [("tsconfig.json", "{\"compilerOptions\":{}}\n")]
+        let ts = ws_selection(files.clone(), configs.clone(), "src/main.ts", "run")?
+        assert ws_related(ts, "packages/core/src/index.ts").contains("function core")
+        assert ws_related(ts, "packages/cond/src/index.ts").contains("function cond")
+        assert ws_related(ts, "packages/typesrc/src/types.ts").contains("function typesrc")
+        assert ws_related(ts, "packages/wild/src/utils/math.ts").contains("function add")
+        assert ws_related(ts, "packages/ft/esm/index.js").contains("function ft")
+        assert ws_related(ts, "packages/fm/esm/index.js").contains("function fm")
+        assert ws_related(ts, "packages/fmain/lib/index.js").contains("function fmain")
+        assert ws_related(ts, "node_modules/@app/core/index.ts") == ""
+        let js = ws_selection(files, configs, "src/main.js", "run")?
+        assert ws_related(js, "packages/core/src/index.ts").contains("function core")
+    }
+}
+
+test "typescript: a broken tsconfig gives a diagnostic for the import and not a failed run" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let source = "import { x } from \"@app/x\";\nexport function run() { return x(); }\n"
+        let files: Vec<(str, str)> = [("src/main.ts", source)]
+        let loop_configs: Vec<(str, str)> = [
+            ("tsconfig.json", "{\"extends\":\"./a.json\"}"),
+            ("a.json", "{\"extends\":\"./b.json\"}"),
+            ("b.json", "{\"extends\":\"./a.json\"}"),
+        ]
+        let notes = ws_notes(ws_selection(files.clone(), loop_configs, "src/main.ts", "run")?)
+        assert notes.any { note => note.contains("Unresolved import: @app/x") && note.contains("loop") }
+        let broken_configs: Vec<(str, str)> = [("tsconfig.json", "{\"compilerOptions\": {")]
+        let notes = ws_notes(ws_selection(files.clone(), broken_configs, "src/main.ts", "run")?)
+        assert notes.any { note => note.contains("Unresolved import: @app/x") && note.contains("tsconfig.json") && note.contains("not valid JSON") }
+        let missing_configs: Vec<(str, str)> = [("tsconfig.json", "{\"extends\":\"./missing.json\"}")]
+        let notes = ws_notes(ws_selection(files, missing_configs, "src/main.ts", "run")?)
+        assert notes.any { note => note.contains("Unresolved import: @app/x") && note.contains("missing.json") }
+    }
+}
+
+test "typescript: a target without an aliased import keeps its selection when a tsconfig and package are added" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let files: Vec<(str, str)> = [
+            ("src/main.ts", "import { helper } from \"./helper\";\nexport function plain() { return helper(); }\nimport { alias } from \"@app/alias\";\nexport function aliased() { return alias(); }\n"),
+            ("src/helper.ts", "export function helper() { return 1; }\n"),
+            ("src/alias.ts", "export function alias() { return 2; }\n"),
+        ]
+        let configs: Vec<(str, str)> = [
+            ("tsconfig.json", "{\"compilerOptions\":{\"baseUrl\":\".\",\"paths\":{\"@app/*\":[\"src/*\"]}}}"),
+            ("package.json", "{\"name\":\"@app/root\"}"),
+        ]
+        let t = ts_parsed(files)?
+        let config_files: Vec<TsConfigFile> = []
+        for (config_path, source) in configs { config_files.push(TsConfigFile { path: config_path.clone(), source: source.clone() }) }
+        let plain = typescript_project(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files)
+        let with_workspace = typescript_project_with_workspace(t.modules, Vec.from_fn(t.modules.len(), { i => i }), t.files, ts_workspace(config_files))
+        let at = file_place(t.files, "src/main.ts").get()?
+        let plain_target = t.files.files[at].targets.find_index { target => target.group == "methods" && target.name == "plain" }.get()?
+        let alias_target = t.files.files[at].targets.find_index { target => target.group == "methods" && target.name == "aliased" }.get()?
+        let before = typescript_selection(mut plain, t.modules, t.files.files[at].targets[plain_target], ReferenceOptions { depth: .Some(1) }).get()?
+        let after = typescript_selection(mut with_workspace, t.modules, t.files.files[at].targets[plain_target], ReferenceOptions { depth: .Some(1) }).get()?
+        assert checksum(std.bytes.of_str(ts_selection_line(before))) == "4b62992f0804416f9130238f68d7ec4921af70bc88b2516455388885e356662a"
+        assert ts_selection_line(before) == ts_selection_line(after)
+        let unresolved = typescript_selection(mut with_workspace, t.modules, t.files.files[at].targets[alias_target], ReferenceOptions { depth: .Some(1) }).get()?
+        assert ws_related(unresolved, "src/alias.ts").contains("function alias")
+    }
+}
+
+test "typescript: a scan reads tsconfig and package data from the project" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-workspace")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        put(std.path.join(root, "tsconfig.json"), "{\"compilerOptions\":{\"baseUrl\":\".\",\"paths\":{\"@app/*\":[\"src/app/*\"]}}}")?
+        put(std.path.join(root, "src/app/core.ts"), "export function core() { return 1; }\n")?
+        put(std.path.join(root, "packages/lib/package.json"), "{\"name\":\"@app/lib\",\"exports\":\"./src/index.js\"}")?
+        put(std.path.join(root, "packages/lib/src/index.js"), "export function lib() { return 2; }\n")?
+        put(std.path.join(root, "src/main.ts"), "import { core } from \"@app/core\";\nimport { lib } from \"@app/lib\";\nexport function run() { return core() + lib(); }\n")?
+        let config = std.path.join(root, ".argus/config.json")
+        put(config, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\",\"**/*.js\"],\"questions\":{}}")?
+        let v = scan_project(load_config(.Some(config))?, .None)?
+        let at = file_place(v.current.files, "src/main.ts").get()?
+        let target = v.current.files.files[at].targets.find_index { target => target.group == "methods" && target.name == "run" }.get()?
+        let selection = typescript_selection(mut v.current.indexes.typescript, v.modules, v.current.files.files[at].targets[target], ReferenceOptions { depth: .Some(1) }).get()?
+        assert ws_related(selection, "src/app/core.ts").contains("function core")
+        assert ws_related(selection, "packages/lib/src/index.js").contains("function lib")
+    }
+}
+
+test "typescript: a baseline resolves imports with its own tsconfig" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-workspace")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let base: Vec<(str, str)> = [
+                ("tsconfig.json", "{\"compilerOptions\":{\"baseUrl\":\".\",\"paths\":{\"@app/*\":[\"src/*\"]}}}"),
+                ("src/main.ts", "import { a } from \"@app/a\";\nexport function run() { return a(); }\n"),
+                ("src/a.ts", "export function a() { return \"BEFORE\"; }\n"),
+            ]
+            let current: Vec<(str, str)> = [
+                ("src/main.ts", base[1].1.clone()),
+                ("src/a.ts", "export function a() { return \"AFTER\"; }\n"),
+            ]
+            let v = scanned_versions(home, "\"include\":[\"**/*.ts\"]", base, current, .Some("HEAD"))?
+            let .Some(baseline) = v.baseline else { assert false; return }
+            let at = file_place(baseline.files, "src/main.ts").get()?
+            let target = baseline.files.files[at].targets.find_index { target => target.group == "methods" && target.name == "run" }.get()?
+            let selection = typescript_selection(mut baseline.indexes.typescript, v.modules, baseline.files.files[at].targets[target], ReferenceOptions { depth: .Some(1) }).get()?
+            assert ws_related(selection, "src/a.ts").contains("BEFORE")
+        }
+    }
+}
+
+test "typescript: a package manifest with a BOM is read and a broken one touches no unrelated import" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let bom_files: Vec<(str, str)> = [
+            ("packages/bom/package.json", "\u{FEFF}{\"name\":\"@app/bom\",\"exports\":\"./src/index.ts\"}"),
+            ("packages/bom/src/index.ts", "export function bom() { return 1; }\n"),
+            ("src/main.ts", "import { bom } from \"@app/bom\";\nexport function run() { return bom(); }\n"),
+        ]
+        let configs: Vec<(str, str)> = [("tsconfig.json", "{\"compilerOptions\":{}}")]
+        let selection = ws_selection(bom_files, configs.clone(), "src/main.ts", "run")?
+        assert ws_related(selection, "packages/bom/src/index.ts").contains("function bom")
+
+        let source = "import { useState } from \"react\";\nexport function run() { return useState(); }\n"
+        let plain: Vec<(str, str)> = [("src/main.ts", source.clone())]
+        let broken: Vec<(str, str)> = [
+            ("packages/core/package.json", "{\"name\": \"@app/core\""),
+            ("src/main.ts", source),
+        ]
+        let without = ws_selection(plain, configs.clone(), "src/main.ts", "run")?
+        let with_broken = ws_selection(broken, configs, "src/main.ts", "run")?
+        assert ts_selection_line(without) == ts_selection_line(with_broken)
+        assert !ws_notes(with_broken).any { note => note.contains("Unresolved import") || note.contains("package.json") }
+    }
+}
+
+test "typescript: a tsconfig with a missing base still uses its own paths, packages and installed dependencies" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let files: Vec<(str, str)> = [
+            ("src/own/a.ts", "export function own() { return 1; }\n"),
+            ("packages/core/package.json", "{\"name\":\"@app/core\",\"exports\":\"./src/index.ts\"}"),
+            ("packages/core/src/index.ts", "export function core() { return 2; }\n"),
+            ("src/main.ts", "import { own } from \"@own/a\";\nimport { core } from \"@app/core\";\nexport function run() { return own() + core(); }\n"),
+        ]
+        let configs: Vec<(str, str)> = [
+            ("tsconfig.json", "{\"extends\":\"./.svelte-kit/tsconfig.json\",\"compilerOptions\":{\"baseUrl\":\".\",\"paths\":{\"@own/*\":[\"src/own/*\"]}}}"),
+        ]
+        let selection = ws_selection(files, configs, "src/main.ts", "run")?
+        assert ws_related(selection, "src/own/a.ts").contains("function own")
+        assert ws_related(selection, "packages/core/src/index.ts").contains("function core")
+        assert !ws_notes(selection).any { note => note.contains("Unresolved import") }
+
+        let dep_files: Vec<(str, str)> = [("src/main.ts", "import { useState } from \"react\";\nexport function run() { return useState(); }\n")]
+        let bad_configs: Vec<(str, str)> = [
+            ("tsconfig.json", "{\"extends\":\"./.svelte-kit/tsconfig.json\"}"),
+            ("package.json", "{\"name\":\"app\",\"dependencies\":{\"react\":\"^18\"}}"),
+        ]
+        let good_configs: Vec<(str, str)> = [
+            ("tsconfig.json", "{\"compilerOptions\":{}}"),
+            ("package.json", "{\"name\":\"app\",\"dependencies\":{\"react\":\"^18\"}}"),
+        ]
+        let bad = ws_selection(dep_files.clone(), bad_configs, "src/main.ts", "run")?
+        let good = ws_selection(dep_files, good_configs, "src/main.ts", "run")?
+        assert ts_selection_line(bad) == ts_selection_line(good)
+        assert !ws_notes(bad).any { note => note.contains("Unresolved import: react") }
+
+        let builtin_files: Vec<(str, str)> = [("src/main.ts", "import { readFile } from \"node:fs\";\nimport { test } from \"bun:test\";\nexport function run() { return readFile() + test(); }\n")]
+        let builtin_configs: Vec<(str, str)> = [("tsconfig.json", "{\"extends\":\"./.nuxt/tsconfig.json\"}")]
+        let builtin = ws_selection(builtin_files, builtin_configs, "src/main.ts", "run")?
+        assert !ws_notes(builtin).any { note => note.contains("Unresolved import: node:fs") || note.contains("Unresolved import: bun:test") }
+    }
+}
+
+test "typescript: inherited paths resolve against the extending baseUrl or the declaring directory" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let files: Vec<(str, str)> = [
+            ("lib/x.ts", "export function x() { return 1; }\n"),
+            ("src/main.ts", "import { x } from \"@lib/x\";\nexport function run() { return x(); }\n"),
+        ]
+        let configs: Vec<(str, str)> = [
+            ("configs/tsconfig.base.json", "{\"compilerOptions\":{\"paths\":{\"@lib/*\":[\"lib/*\"]}}}"),
+            ("tsconfig.json", "{\"extends\":\"./configs/tsconfig.base.json\",\"compilerOptions\":{\"baseUrl\":\".\"}}"),
+        ]
+        let selection = ws_selection(files, configs, "src/main.ts", "run")?
+        assert ws_related(selection, "lib/x.ts").contains("function x")
+
+        let origin_files: Vec<(str, str)> = [
+            ("src/y.ts", "export function y() { return 2; }\n"),
+            ("src/main.ts", "import { y } from \"@src/y\";\nexport function run() { return y(); }\n"),
+        ]
+        let origin_configs: Vec<(str, str)> = [
+            ("configs/tsconfig.base.json", "{\"compilerOptions\":{\"paths\":{\"@src/*\":[\"../src/*\"]}}}"),
+            ("tsconfig.json", "{\"extends\":\"./configs/tsconfig.base.json\"}"),
+        ]
+        let selection = ws_selection(origin_files, origin_configs, "src/main.ts", "run")?
+        assert ws_related(selection, "src/y.ts").contains("function y")
+    }
+}
+
+test "typescript: package conditions after types, import and default follow the manifest order" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let files: Vec<(str, str)> = [
+            ("packages/bun/package.json", "{\"name\":\"@app/bun\",\"exports\":{\".\":{\"import\":\"./dist/index.js\",\"bun\":\"./src/index.ts\"}}}"),
+            ("packages/bun/src/index.ts", "export function bunHelper() { return 1; }\n"),
+            ("packages/order/package.json", "{\"name\":\"@app/order\",\"exports\":{\".\":{\"default\":\"./dist/default.js\",\"source\":\"./src/source.ts\",\"development\":\"./src/dev.ts\"}}}"),
+            ("packages/order/src/source.ts", "export function order() { return 2; }\n"),
+            ("packages/order/src/dev.ts", "export function order() { return 3; }\n"),
+            ("src/main.ts", "import { bunHelper } from \"@app/bun\";\nimport { order } from \"@app/order\";\nexport function run() { return bunHelper() + order(); }\n"),
+        ]
+        let configs: Vec<(str, str)> = [("tsconfig.json", "{\"compilerOptions\":{}}")]
+        let selection = ws_selection(files, configs, "src/main.ts", "run")?
+        assert ws_related(selection, "packages/bun/src/index.ts").contains("bunHelper")
+        assert ws_related(selection, "packages/order/src/source.ts").contains("order")
+        assert ws_related(selection, "packages/order/src/dev.ts") == ""
+    }
+}
+
+test "typescript: package imports of the nearest package.json resolve # specifiers" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let files: Vec<(str, str)> = [
+            ("package.json", "{\"name\":\"root\",\"imports\":{\"#types/*\":\"./types/*\"}}"),
+            ("types/hmr.ts", "export function payload() { return 1; }\n"),
+            ("src/main.ts", "import { payload } from \"#types/hmr\";\nexport function run() { return payload(); }\n"),
+            ("packages/app/package.json", "{\"name\":\"app\",\"imports\":{\"#local/*\":\"./types/*\"}}"),
+            ("packages/app/types/local.ts", "export function local() { return 2; }\n"),
+            ("packages/app/src/local.ts", "import { local } from \"#local/local\";\nexport function localRun() { return local(); }\n"),
+            ("packages/app/src/nested.ts", "import { payload } from \"#types/hmr\";\nexport function nested() { return payload(); }\n"),
+        ]
+        let configs: Vec<(str, str)> = [("tsconfig.json", "{\"compilerOptions\":{}}")]
+        let root = ws_selection(files.clone(), configs.clone(), "src/main.ts", "run")?
+        assert ws_related(root, "types/hmr.ts").contains("function payload")
+        let local = ws_selection(files.clone(), configs.clone(), "packages/app/src/local.ts", "localRun")?
+        assert ws_related(local, "packages/app/types/local.ts").contains("function local")
+        let nested = ws_selection(files, configs, "packages/app/src/nested.ts", "nested")?
+        assert ws_related(nested, "types/hmr.ts") == ""
+    }
+}
+
+test "typescript: the scope text changes only for selections that use an alias, import or package" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let files: Vec<(str, str)> = [
+            ("src/main.ts", "import { helper } from \"./helper\";\nexport function plain() { return helper(); }\nimport { alias } from \"@app/alias\";\nexport function aliased() { return alias(); }\n"),
+            ("src/helper.ts", "export function helper() { return 1; }\n"),
+            ("src/alias.ts", "export function alias() { return 2; }\n"),
+        ]
+        let configs: Vec<(str, str)> = [("tsconfig.json", "{\"compilerOptions\":{\"baseUrl\":\".\",\"paths\":{\"@app/*\":[\"src/*\"]}}}")]
+        let plain = ws_selection(files.clone(), configs.clone(), "src/main.ts", "plain")?
+        let aliased = ws_selection(files, configs, "src/main.ts", "aliased")?
+        assert plain.scope == .Some(TS_SELECTION_SCOPE.clone())
+        assert aliased.scope == .Some(TS_SELECTION_SCOPE_WORKSPACE.clone())
+        assert TS_SELECTION_SCOPE != TS_SELECTION_SCOPE_WORKSPACE
+        assert TS_SELECTION_SCOPE_WORKSPACE.contains("path aliases") && TS_SELECTION_SCOPE_WORKSPACE.contains("package imports")
+    }
+}
+
+priv layer CountConfigAccess(root: str, marker: str): std.sys.Fs needs { std.sys.Fs } {
+    fn open(path: str, how: std.sys.OpenHow) -> std.os.Fd fails { std.sys.IoError } {
+        if path.ends_with("tsconfig.json") || path.ends_with("package.json") {
+            fail std.sys.io(.Denied, path)
+        }
+        std.sys.Fs.open(path, how)?
+    }
+    fn list_lossless(dir: str) -> std.os.DirListing fails { std.sys.IoError } {
+        if dir == root {
+            std.sys.Fs.stat(marker) catch {
+                _ => {
+                    std.sys.Fs.write_atomic(marker, [65])?
+                    return std.sys.Fs.list_lossless(dir)?
+                },
+            }
+            fail std.sys.io(.Denied, dir)
+        }
+        std.sys.Fs.list_lossless(dir)?
+    }
+    ..
+}
+
+test "typescript: a scan without TypeScript or JavaScript reads no configuration files" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-workspace")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        put(std.path.join(root, "main.blood"), "namespace demo\n\npub fn main() -> u64 { 1 }\n")?
+        put(std.path.join(root, "tsconfig.json"), "{\"compilerOptions\":{}}")?
+        put(std.path.join(root, "package.json"), "{\"name\":\"app\"}")?
+        let config = std.path.join(root, ".argus/config.json")
+        put(config, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.blood\"],\"questions\":{}}")?
+        let loaded = load_config(.Some(config))?
+        let marker = std.path.join(t.path(), "listed")
+        let v = provide { CountConfigAccess(root, marker) } { scan_project(loaded, .None)? }
+        assert v.current.files.files.len() == 1
+        let _ = std.sys.Fs.stat(marker)?
+    }
+}
+
+priv fn config_calls_for(home: str, label: str, count: u64) -> str needs { std.sys.Fs, std.sys.Env, std.sys.Process, FileMode } fails { clikit.Fault, std.sys.IoError, std.Malformed } {
+    let root = std.path.join(home, "repo-$label")
+    let log = std.path.join(home, "calls-$label")
+    for i in 0..count {
+        put(std.path.join(root, "packages/p$i/package.json"), "{\"name\":\"@app/p$i\"}\n")?
+        put(std.path.join(root, "packages/p$i/tsconfig.json"), "{\"extends\":\"../../base/tsconfig.base.json\"}\n")?
+    }
+    put(std.path.join(root, "base/tsconfig.base.json"), "{}\n")?
+    let vars = git_test_vars(home)
+    let real: str = provide { Child.Fixed(vars.clone()) } {
+        commit_all(root)?
+        program_path("git")
+    }
+    let counted = stand_in_git(home, "echo \"$$1\" >> '$log'; exec '$real' \"$$@\"")?
+    for word in vars {
+        if !word.starts_with("PATH=") && !word.starts_with("HOME=") { counted.push(word.clone()) }
+    }
+    provide { Child.Fixed(counted) } {
+        let snapshot = capture_git_snapshot(root, "HEAD")?
+        std.sys.Fs.remove(log)?
+        let selection = Selection { include: [], wanted: globs_of(["**/*.ts"]), exclude: [] }
+        let files = read_baseline_config_files(root, selection, snapshot)?
+        assert files.len() == count * 2 + 1
+        std.sys.Fs.read_text(log)?
+    }
+}
+
+test "typescript: baseline config reads use one git process per round, not per file" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-workspace")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        let one = config_calls_for(home, "one", 1)?
+        let many = config_calls_for(home, "many", 20)?
+        assert one == many
+        assert std.text.count(one, "cat-file") == 2
+    }
+}
+
+test "typescript: extends leaving the project, a symlink and deep exports never trap or read outside" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-workspace")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        put(std.path.join(home, "outside.json"), "{\"compilerOptions\":{\"baseUrl\":\".\",\"paths\":{\"@out/*\":[\"project/src/*\"]}}}")?
+        let root = std.path.join(home, "project")
+        put(std.path.join(root, "tsconfig.json"), "{\"extends\":\"../outside.json\"}")?
+        put(std.path.join(root, "src/x.ts"), "export function x() { return 1; }\n")?
+        put(std.path.join(root, "src/main.ts"), "import { x } from \"@out/x\";\nexport function run() { return x(); }\n")?
+        let config = std.path.join(root, ".argus/config.json")
+        put(config, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{}}")?
+        let v = scan_project(load_config(.Some(config))?, .None)?
+        let at = file_place(v.current.files, "src/main.ts").get()?
+        let target = v.current.files.files[at].targets.find_index { target => target.group == "methods" && target.name == "run" }.get()?
+        let selection = typescript_selection(mut v.current.indexes.typescript, v.modules, v.current.files.files[at].targets[target], ReferenceOptions { depth: .Some(1) }).get()?
+        assert ws_notes(selection).any { note => note.contains("Unresolved import: @out/x") && note.contains("outside.json") }
+        assert ws_related(selection, "src/x.ts") == ""
+
+        put(std.path.join(home, "outside2.json"), "{\"compilerOptions\":{\"baseUrl\":\".\",\"paths\":{\"@sym/*\":[\"project2/src/*\"]}}}")?
+        let root2 = std.path.join(home, "project2")
+        put(std.path.join(root2, "tsconfig.json"), "{\"extends\":\"./link.json\"}")?
+        std.sys.Fs.symlink("../outside2.json", std.path.join(root2, "link.json"))?
+        put(std.path.join(root2, "src/x.ts"), "export function x() { return 1; }\n")?
+        put(std.path.join(root2, "src/main.ts"), "import { x } from \"@sym/x\";\nexport function run() { return x(); }\n")?
+        let config2 = std.path.join(root2, ".argus/config.json")
+        put(config2, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{}}")?
+        let v2 = scan_project(load_config(.Some(config2))?, .None)?
+        let at2 = file_place(v2.current.files, "src/main.ts").get()?
+        let target2 = v2.current.files.files[at2].targets.find_index { target => target.group == "methods" && target.name == "run" }.get()?
+        let selection2 = typescript_selection(mut v2.current.indexes.typescript, v2.modules, v2.current.files.files[at2].targets[target2], ReferenceOptions { depth: .Some(1) }).get()?
+        assert ws_notes(selection2).any { note => note.contains("Unresolved import: @sym/x") && note.contains("link.json") }
+        assert ws_related(selection2, "src/x.ts") == ""
+
+        let nested = "\"./src/index.ts\""
+        for i in 0..80 { nested = "{\"default\":$nested}" }
+        let deep_files: Vec<(str, str)> = [
+            ("packages/deep/package.json", "{\"name\":\"@app/deep\",\"exports\":$nested}"),
+            ("packages/deep/src/index.ts", "export function deep() { return 1; }\n"),
+            ("src/main.ts", "import { deep } from \"@app/deep\";\nexport function run() { return deep(); }\n"),
+        ]
+        let deep_configs: Vec<(str, str)> = [("tsconfig.json", "{\"compilerOptions\":{}}")]
+        let deep = ws_selection(deep_files.clone(), deep_configs.clone(), "src/main.ts", "run")?
+        assert deep.source.contains("function run")
+
+        let deeper = "\"./src/index.ts\""
+        for i in 0..300 { deeper = "{\"default\":$deeper}" }
+        let very_deep: Vec<(str, str)> = [
+            ("packages/deep/package.json", "{\"name\":\"@app/deep\",\"exports\":$deeper}"),
+            ("packages/deep/src/index.ts", "export function deep() { return 1; }\n"),
+            ("src/main.ts", "import { deep } from \"@app/deep\";\nexport function run() { return deep(); }\n"),
+        ]
+        let very_deep_selection = ws_selection(very_deep, deep_configs, "src/main.ts", "run")?
+        assert very_deep_selection.source.contains("function run")
+    }
+}
+
+test "typescript: a malformed tsconfig does not fail a scan and leaves a diagnostic for the import" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-workspace")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        put(std.path.join(root, "tsconfig.json"), "{\"compilerOptions\": {")?
+        put(std.path.join(root, "src/main.ts"), "import { x } from \"@app/x\";\nexport function run() { return x(); }\n")?
+        let config = std.path.join(root, ".argus/config.json")
+        put(config, "{\"version\":1,\"root\":\"..\",\"include\":[\"**/*.ts\"],\"questions\":{}}")?
+        let v = scan_project(load_config(.Some(config))?, .None)?
+        assert v.current.skipped.is_empty() && v.current.files.files.len() == 1
+        let at = file_place(v.current.files, "src/main.ts").get()?
+        let target = v.current.files.files[at].targets.find_index { target => target.group == "methods" && target.name == "run" }.get()?
+        let selection = typescript_selection(mut v.current.indexes.typescript, v.modules, v.current.files.files[at].targets[target], ReferenceOptions { depth: .Some(1) }).get()?
+        let notes = ws_notes(selection)
+        assert notes.any { note => note.contains("Unresolved import: @app/x") && note.contains("tsconfig.json") }
+    }
+}

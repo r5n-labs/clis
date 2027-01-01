@@ -5,14 +5,18 @@ priv fn scan_project(loaded: LoadedConfig, base: Option<str>) -> ProjectVersions
     let selection = selection_of(loaded.config)
     let modules: Vec<TsModule> = []
     let .Some(revision) = base else {
-        let current = current_project(read_sources(loaded.root, selection, .None, needs_source)?, selection, mut modules)?
+        let files = read_sources(loaded.root, selection, .None, needs_source)?
+        let configs: Vec<TsConfigFile> = if has_typescript_sources(files) { read_config_files(loaded.root, selection, .None)? } else { [] }
+        let current = current_project(files, selection, configs, mut modules)?
         return ProjectVersions { root: loaded.root.clone(), modules, current }
     }
     let snapshot = capture_git_snapshot(loaded.root, revision)?
     let files = read_sources(loaded.root, selection, .Some(snapshot.clone()), needs_source)?
-    let current = current_project(files, selection, mut modules)?
-    let old_files = read_baseline_sources(loaded.root, selection, snapshot, needs_source)?
-    let baseline = baseline_project(old_files, selection, current, baseline_label(snapshot.commit), mut modules)?
+    let configs: Vec<TsConfigFile> = if has_typescript_sources(files) { read_config_files(loaded.root, selection, .None)? } else { [] }
+    let current = current_project(files, selection, configs, mut modules)?
+    let old_files = read_baseline_sources(loaded.root, selection, snapshot.clone(), needs_source)?
+    let old_configs: Vec<TsConfigFile> = if has_typescript_sources(old_files) { read_config_files(loaded.root, selection, .Some(snapshot.clone()))? } else { [] }
+    let baseline = baseline_project(old_files, selection, current, baseline_label(snapshot.commit), old_configs, mut modules)?
     let skipped: Vec<str> = []
     for file in current.skipped { skipped.push(file.path.clone()) }
     let changed = changed_files(snapshot, selection, old_files, files, skipped)
@@ -25,6 +29,15 @@ priv fn scan_project(loaded: LoadedConfig, base: Option<str>) -> ProjectVersions
 /// Whether a file is read whatever the configuration includes.
 priv fn needs_source(path: str) -> bool {
     has_text(GODOT_CONFIGURATION, path)
+}
+
+/// Whether `files` holds a TypeScript or JavaScript source, which alone needs the tsconfig and
+/// package manifests of the project.
+priv fn has_typescript_sources(files: [ProjectFile]) -> bool {
+    for file in files {
+        if source_kind(file.path) == .TypeScript { return true }
+    }
+    false
 }
 
 /// The target of the changed file that `changed` describes, which refers to what the file refers to

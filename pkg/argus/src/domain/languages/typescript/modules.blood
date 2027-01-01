@@ -22,7 +22,8 @@ priv struct TsProject {
     answer_places: Vec<Map<(u64, u64), u64>>
     directories: Map<str, u64>
     locations: Vec<Option<u64>>
-    resolutions: Vec<Map<str, Option<u64>>> = []
+    resolutions: Vec<Map<str, TsLookup>> = []
+    workspace: TsWorkspace = TsWorkspace {}
     callers: Option<Map<u64, Vec<TargetPlace>>> = .None
     selections: u64 = 0
     followed: u64 = 0
@@ -31,8 +32,15 @@ priv struct TsProject {
 }
 
 /// The index over the modules at `places` of `modules`, in the order of the project, whose files are
-/// in `files`. A module without a file of the project is passed over.
+/// in `files`, with no tsconfig or package data. A module without a file of the project is passed over.
 priv fn typescript_project(modules: [TsModule], places: [u64], files: SourceFiles) -> TsProject {
+    typescript_project_with_workspace(modules, places, files, TsWorkspace {})
+}
+
+/// The index over the modules at `places` of `modules`, in the order of the project, whose files are
+/// in `files`, with the tsconfig and package data of the project. A module without a file of the
+/// project is passed over.
+priv fn typescript_project_with_workspace(modules: [TsModule], places: [u64], files: SourceFiles, workspace: TsWorkspace) -> TsProject {
     let count = modules.len()
     let p = TsProject {
         order: [],
@@ -48,6 +56,7 @@ priv fn typescript_project(modules: [TsModule], places: [u64], files: SourceFile
         answer_places: Vec.from_fn(count, { _ => Map.new() }),
         directories: Map.new(),
         locations: Vec.filled(count, .None),
+        workspace: workspace.clone(),
     }
     for m in places {
         let .Some(file) = file_place(files, modules[m].path) else { continue }
@@ -92,10 +101,11 @@ priv fn ts_rank(mut p: TsProject, modules: [TsModule], m: u64) -> u64 {
     p.ranks[m]
 }
 
-/// The module that `reference` means in the module `from`. Only a relative reference can mean a file
-/// of the project. Every answer is kept for its directory.
-priv fn ts_module_at(mut p: TsProject, modules: [TsModule], from: u64, reference: str) -> Option<u64> {
-    if !reference.starts_with(".") { return .None }
+/// The module that `reference` means in the module `from`, and the diagnostic of a configuration
+/// that could not be read. A relative reference means a file of the project; another one follows
+/// the nearest tsconfig and the packages of the repository. With `wanted`, the first candidate
+/// module that exports that name wins. Every answer is kept for its directory.
+priv fn ts_module_lookup_named(mut p: TsProject, modules: [TsModule], from: u64, reference: str, wanted: Option<str>) -> TsLookup {
     let directory: u64 = match p.locations[from] {
         .Some(known) => known,
         .None => {
@@ -109,10 +119,64 @@ priv fn ts_module_at(mut p: TsProject, modules: [TsModule], from: u64, reference
             at
         }
     }
-    if p.resolutions[directory].lookup(reference) is .Some(known) { return known }
-    let found = ts_probe(mut p, ts_joined("${p.directories.keys_view()[directory]}/$reference"))
-    p.resolutions[directory].insert(reference[0..].clone(), found)
+    let cache_key: str = match wanted {
+        .Some(name) => "$reference\u{0}$name",
+        .None => reference[0..].clone(),
+    }
+    if p.resolutions[directory].lookup(cache_key.clone()) is .Some(known) { return known }
+    let dir = p.directories.keys_view()[directory].clone()
+    let found: TsLookup = if reference.starts_with(".") {
+        TsLookup { module: ts_probe(mut p, ts_joined("$dir/$reference")) }
+    } else {
+        let paths = ts_reference_paths(p.workspace, dir, reference)
+        let first: Option<u64> = .None
+        let chosen: Option<u64> = .None
+        for path in paths.paths {
+            let .Some(candidate) = ts_probe(mut p, path) else { continue }
+            if first.is_none() { first = .Some(candidate) }
+            let fits: bool = match wanted {
+                .Some(name) => ts_module_exports(p, modules, candidate, name),
+                .None => true,
+            }
+            if fits {
+                chosen = .Some(candidate)
+                break
+            }
+        }
+        let module: Option<u64> = match chosen {
+            .Some(found) => .Some(found),
+            .None => first,
+        }
+        let reason: Option<str> = if module.is_none() && !ts_import_ignores_config(p.workspace, reference) {
+            match paths.reason {
+                .Some(text) => .Some(text.clone()),
+                .None => .None,
+            }
+        } else {
+            .None
+        }
+        TsLookup { module, reason, workspace: module.is_some() }
+    }
+    p.resolutions[directory].insert(cache_key, found.clone())
     found
+}
+
+/// The module that `reference` means in the module `from`, and its configuration diagnostic.
+priv fn ts_module_lookup(mut p: TsProject, modules: [TsModule], from: u64, reference: str) -> TsLookup {
+    ts_module_lookup_named(mut p, modules, from, reference, .None)
+}
+
+/// Whether the module `m` may export `name`.
+priv fn ts_module_exports(p: TsProject, modules: [TsModule], m: u64, name: str) -> bool {
+    if name == TS_EXPORT_EQUALS { return true }
+    if p.exports[m].contains(name.clone()) { return true }
+    if !modules[m].stars.is_empty() { return true }
+    p.exports[m].contains(TS_EXPORT_EQUALS.clone())
+}
+
+/// The module that `reference` means in the module `from`, without its configuration diagnostic.
+priv fn ts_module_at(mut p: TsProject, modules: [TsModule], from: u64, reference: str) -> Option<u64> {
+    ts_module_lookup(mut p, modules, from, reference).module
 }
 
 /// The module that `path` can mean, the first of these: the TypeScript file that becomes the

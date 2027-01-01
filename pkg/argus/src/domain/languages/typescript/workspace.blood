@@ -1,0 +1,778 @@
+namespace argus
+
+priv const TSCONFIG_FILE: str = "tsconfig.json"
+priv const PACKAGE_FILE: str = "package.json"
+priv const NODE_MODULES: str = "node_modules"
+priv const TS_EXPORT_DEPTH_LIMIT: u64 = 64
+priv const DEPENDENCY_FIELDS: [str; 4] = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"]
+
+/// A tsconfig or package.json file as the scan read it, or why it could not be read.
+priv struct TsConfigFile {
+    path: str
+    source: str = ""
+    error: Option<str> = .None
+}
+
+/// A tsconfig file after JSONC parsing, before its extends chain is merged.
+priv struct TsRawConfig {
+    path: str
+    directory: str
+    error: Option<str> = .None
+    extends: Vec<str> = []
+    has_base_url: bool = false
+    base_url: str = ""
+    has_paths: bool = false
+    paths: Vec<(str, Vec<str>)> = []
+}
+
+/// One `compilerOptions.paths` entry with its raw targets and the directory of the file that holds
+/// them; the targets are resolved against the effective `baseUrl` or that directory.
+priv struct TsPathAlias {
+    pattern: str
+    targets: Vec<str>
+    directory: str
+}
+
+/// The effective compiler options of one tsconfig file after `extends`, and why some bases gave none.
+priv struct TsConfig {
+    base_url: Option<str> = .None
+    paths: Vec<TsPathAlias> = []
+    errors: Vec<str> = []
+}
+
+/// A target of one `exports` entry: a file, or conditions around more targets.
+priv enum TsExportTarget {
+    File(str)
+    Conditions(Vec<(str, TsExportTarget)>)
+}
+
+/// One key of a package's `exports`, such as `.`, `./sub` or `./*`.
+priv struct TsPackageExport {
+    key: str
+    target: TsExportTarget
+}
+
+/// A package of the repository, by the name in its package.json.
+priv struct TsPackage {
+    name: str
+    directory: str
+    exports: Option<Vec<TsPackageExport>> = .None
+    types: Option<str> = .None
+    module: Option<str> = .None
+    main: Option<str> = .None
+}
+
+/// What a valid package.json says for imports, packages and installed dependencies.
+priv struct TsPackageData {
+    directory: str
+    name: Option<str> = .None
+    exports: Option<Vec<TsPackageExport>> = .None
+    imports: Option<Vec<TsPackageExport>> = .None
+    types: Option<str> = .None
+    module: Option<str> = .None
+    main: Option<str> = .None
+    dependencies: Vec<str> = []
+}
+
+/// What one version of a project says about imports besides the files themselves.
+priv struct TsWorkspace {
+    configs: Map<str, TsConfig> = Map.new()
+    packages: Vec<TsPackage> = []
+    package_names: Map<str, u64> = Map.new()
+    manifest_dirs: Set<str> = Set.new()
+    manifest_imports: Map<str, Vec<TsPackageExport>> = Map.new()
+    dependencies: Set<str> = Set.new()
+}
+
+/// The paths that a non-relative reference may mean, in order, and why no path could be made.
+priv struct TsReferencePaths {
+    paths: Vec<str> = []
+    reason: Option<str> = .None
+}
+
+/// What a module reference resolves to, the diagnostic that its configuration gave, and whether
+/// the resolution went through an alias, package import or package.
+priv struct TsLookup {
+    module: Option<u64> = .None
+    reason: Option<str> = .None
+    workspace: bool = false
+}
+
+@derive(Copy)
+priv struct TsConfigFrame {
+    at: u64
+    next: u64 = 0
+}
+
+/// Whether `path` has a `node_modules` segment. Packages there are never read.
+priv fn ts_in_node_modules(path: str) -> bool {
+    for part in path.split("/") {
+        if part == NODE_MODULES { return true }
+    }
+    false
+}
+
+/// Whether the walk needs the file `path` as configuration data.
+priv fn ts_config_candidate(path: str) -> bool {
+    if ts_in_node_modules(path) { return false }
+    let name = ts_file_name(path)
+    name == TSCONFIG_FILE || name == PACKAGE_FILE
+}
+
+/// A path under `base`, or from the project root when `base` is `.`, normalised like `posix.normalize`.
+priv fn ts_join_path(base: str, path: str) -> str {
+    let combined: str = if base == "." || base.is_empty() { path.clone() } else { "$base/$path" }
+    ts_joined(combined)
+}
+
+/// The project-relative directory of `base_url`, which `tsconfig` spells relative to `directory`.
+priv fn ts_normalized_dir(directory: str, base_url: str) -> str {
+    let combined: str = if directory == "." || directory.is_empty() {
+        if base_url.is_empty() { "." } else { base_url.clone() }
+    } else if base_url.is_empty() || base_url == "." {
+        directory.clone()
+    } else {
+        "$directory/$base_url"
+    }
+    ts_joined(combined)
+}
+
+/// The project-relative path that a relative `extends` value in `directory` names, with `.json`
+/// added when it has no extension. A value that is not relative gives none.
+priv fn ts_extends_target(directory: str, spec: str) -> Option<str> {
+    if !spec.starts_with(".") { return .None }
+    let target = ts_join_path(directory, spec)
+    if !target.ends_with(".json") { target = "$target.json" }
+    .Some(target)
+}
+
+priv fn ts_is_json_ws(b: u8) -> bool {
+    b == ' ' || b == '\t' || b == '\n' || b == '\r'
+}
+
+/// Removes the `//` and `/* */` comments of JSONC, keeping strings intact.
+priv fn ts_strip_comments(text: str) -> str {
+    let out = ""
+    let n = text.len()
+    let i: u64 = 0
+    while i < n {
+        let b = text.byte(i)
+        if b == '"' {
+            let start = i
+            i += 1
+            while i < n {
+                let c = text.byte(i)
+                if c == '\\' {
+                    i += 1
+                    if i < n { i += 1 }
+                    continue
+                }
+                if c == '"' { i += 1; break }
+                i += 1
+            }
+            out.push(text[start..std.num.min(i, n)])
+            continue
+        }
+        if b == '/' && i + 1 < n && text.byte(i + 1) == '/' {
+            i += 2
+            while i < n && text.byte(i) != '\n' { i += 1 }
+            out.push(" ")
+            continue
+        }
+        if b == '/' && i + 1 < n && text.byte(i + 1) == '*' {
+            i += 2
+            while i + 1 < n && !(text.byte(i) == '*' && text.byte(i + 1) == '/') { i += 1 }
+            if i + 1 < n { i += 2 } else { i = n }
+            out.push(" ")
+            continue
+        }
+        let start = i
+        while i < n {
+            let c = text.byte(i)
+            if c == '"' { break }
+            if c == '/' && i + 1 < n {
+                let d = text.byte(i + 1)
+                if d == '/' || d == '*' { break }
+            }
+            i += 1
+        }
+        if i == start { i += 1 } else { out.push(text[start..i]) }
+    }
+    out
+}
+
+/// Removes the commas that JSONC allows before `}` or `]`, keeping strings intact.
+priv fn ts_strip_trailing_commas(text: str) -> str {
+    let out = ""
+    let n = text.len()
+    let i: u64 = 0
+    while i < n {
+        let b = text.byte(i)
+        if b == '"' {
+            let start = i
+            i += 1
+            while i < n {
+                let c = text.byte(i)
+                if c == '\\' {
+                    i += 1
+                    if i < n { i += 1 }
+                    continue
+                }
+                if c == '"' { i += 1; break }
+                i += 1
+            }
+            out.push(text[start..std.num.min(i, n)])
+            continue
+        }
+        if b == ',' {
+            let j = i + 1
+            while j < n && ts_is_json_ws(text.byte(j)) { j += 1 }
+            if j < n && (text.byte(j) == '}' || text.byte(j) == ']') {
+                i += 1
+                continue
+            }
+            out.push(",")
+            i += 1
+            continue
+        }
+        let start = i
+        while i < n && text.byte(i) != '"' && text.byte(i) != ',' { i += 1 }
+        out.push(text[start..i])
+    }
+    out
+}
+
+/// `text` without a leading byte order mark, as npm reads package.json.
+priv fn ts_strip_bom(text: str) -> str {
+    if text.starts_with("\u{FEFF}") { text[3..].clone() } else { text.clone() }
+}
+
+priv fn ts_strip_jsonc(text: str) -> str {
+    ts_strip_trailing_commas(ts_strip_comments(ts_strip_bom(text)))
+}
+
+/// The JSONC value of `source`, or none when it is not valid JSONC.
+priv fn ts_parse_jsonc(source: str) -> Option<std.json.Value> {
+    let cleaned = ts_strip_jsonc(source)
+    let parsed = parse_js(cleaned) catch { std.json.Bad { .. } => return .None }
+    .Some(parsed)
+}
+
+/// The last member named `key` of the JSON object `value`, as JavaScript's JSON.parse keeps it.
+priv fn ts_json_member(value: std.json.Value, key: str) -> Option<std.json.Value> {
+    let .Object { keys, values } = value else { return .None }
+    let i = keys.len()
+    while i > 0 {
+        i -= 1
+        if keys[i] == key { return .Some(values[i].clone()) }
+    }
+    .None
+}
+
+/// The string member `key` of the JSON object `value`.
+priv fn ts_json_string(value: std.json.Value, key: str) -> Option<str> {
+    match ts_json_member(value, key) {
+        .Some(.Str { value: text }) => .Some(text.clone()),
+        _ => .None,
+    }
+}
+
+priv fn ts_extends_specs(node: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    match node {
+        .Str { value } => out.push(value.clone()),
+        .List { items } => {
+            for i in 0..items.len() {
+                if items[i] is .Str { value } { out.push(value.clone()) }
+            }
+        },
+        _ => {}
+    }
+    out
+}
+
+priv fn ts_raw_paths(node: std.json.Value) -> Vec<(str, Vec<str>)> {
+    let out: Vec<(str, Vec<str>)> = []
+    let pairs = js_members(node)
+    for i in 0..pairs.len() {
+        let pattern = pairs[i].0.clone()
+        let entry = pairs[i].1.clone()
+        let .List { items } = entry else { continue }
+        let targets: Vec<str> = []
+        for j in 0..items.len() {
+            if items[j] is .Str { value } { targets.push(value.clone()) }
+        }
+        out.push((pattern, targets))
+    }
+    out
+}
+
+/// Reads one tsconfig file into its raw compiler options, with any read or JSON error.
+priv fn ts_raw_config(file: TsConfigFile) -> TsRawConfig {
+    let path = file.path.clone()
+    let directory = ts_directory(path)
+    let raw = TsRawConfig { path: path.clone(), directory: directory.clone() }
+    if file.error is .Some(reason) { return TsRawConfig { error: .Some(reason.clone()), ..raw } }
+    let .Some(value) = ts_parse_jsonc(file.source) else {
+        return TsRawConfig { error: .Some("$path: not valid JSON"), ..raw }
+    }
+    if !(value is .Object { .. }) { return TsRawConfig { error: .Some("$path: not a JSON object"), ..raw } }
+    let extends: Vec<str> = []
+    if ts_json_member(value, "extends") is .Some(extension) {
+        for spec in ts_extends_specs(extension) {
+            if ts_extends_target(directory, spec) is .Some(target) { extends.push(target) }
+        }
+    }
+    let error: Option<str> = .None
+    let has_base_url = false
+    let base_url = ""
+    let has_paths = false
+    let paths: Vec<(str, Vec<str>)> = []
+    if ts_json_member(value, "compilerOptions") is .Some(options) {
+        if options is .Object { .. } {
+            if ts_json_member(options, "baseUrl") is .Some(found) {
+                match found {
+                    .Str { value } => {
+                        has_base_url = true
+                        base_url = value.clone()
+                    },
+                    _ => error = .Some("$path: compilerOptions.baseUrl is not a string"),
+                }
+            }
+            if ts_json_member(options, "paths") is .Some(found) {
+                if found is .Object { .. } {
+                    has_paths = true
+                    paths = ts_raw_paths(found)
+                } else {
+                    error = .Some("$path: compilerOptions.paths is not an object")
+                }
+            }
+        } else {
+            error = .Some("$path: compilerOptions is not an object")
+        }
+    }
+    TsRawConfig { path, directory, error, extends, has_base_url, base_url, has_paths, paths }
+}
+
+/// The relative tsconfig targets that the file at `path` extends, for the scan to read next.
+priv fn ts_config_extends_targets(path: str, source: str) -> Vec<str> {
+    let raw = ts_raw_config(TsConfigFile { path: path.clone(), source: source.clone() })
+    raw.extends
+}
+
+/// The reason that a configuration could not read all of its bases, joined for one diagnostic.
+priv fn ts_config_reason(config: TsConfig) -> Option<str> {
+    if config.errors.is_empty() { return .None }
+    let out = ""
+    for i in 0..config.errors.len() {
+        if i > 0 { out.push("; ") }
+        out.push(config.errors[i].clone())
+    }
+    .Some(out)
+}
+
+/// The effective configuration of a tsconfig whose bases already hold their effective values. A
+/// base that gave an error still contributes what it could read.
+priv fn ts_effective_from(raw: TsRawConfig, raw_at: Map<str, u64>, configs: [TsConfig]) -> TsConfig {
+    let base_url: Option<str> = .None
+    let paths: Vec<TsPathAlias> = []
+    let errors: Vec<str> = []
+    if raw.error is .Some(reason) { errors.push(reason.clone()) }
+    for i in 0..raw.extends.len() {
+        let target = raw.extends[i].clone()
+        match raw_at.lookup(target.clone()) {
+            .Some(base) => {
+                let inherited = configs[base].clone()
+                if inherited.base_url is .Some(url) { base_url = .Some(url) }
+                paths = inherited.paths
+                for error in inherited.errors { errors.push(error.clone()) }
+            },
+            .None => errors.push("${raw.path}: cannot read extends $target"),
+        }
+    }
+    if raw.has_base_url {
+        base_url = .Some(ts_normalized_dir(raw.directory, raw.base_url))
+    }
+    if raw.has_paths {
+        let aliases: Vec<TsPathAlias> = []
+        for i in 0..raw.paths.len() {
+            let pattern = raw.paths[i].0.clone()
+            let targets = raw.paths[i].1.clone()
+            aliases.push(TsPathAlias { pattern, targets, directory: raw.directory.clone() })
+        }
+        paths = aliases
+    }
+    TsConfig { base_url, paths, errors }
+}
+
+/// Resolves the extends graph of every raw tsconfig, keeping readable options and collecting
+/// loops and unreadable bases as errors.
+priv fn ts_effective_configs(raws: Vec<TsRawConfig>, raw_at: Map<str, u64>) -> Map<str, TsConfig> {
+    let configs: Vec<TsConfig> = Vec.from_fn(raws.len(), { _ => TsConfig {} })
+    let loop_errors: Vec<Vec<str>> = Vec.from_fn(raws.len(), { _ => [] })
+    let states: Vec<u8> = Vec.filled(raws.len(), 0)
+    for start in 0..raws.len() {
+        if states[start] != 0 { continue }
+        let stack: Vec<TsConfigFrame> = [TsConfigFrame { at: start }]
+        states[start] = 1
+        while stack.len() > 0 {
+            let top = stack.len() - 1
+            let at = stack[top].at
+            let restart = false
+            while stack[top].next < raws[at].extends.len() {
+                let target = raws[at].extends[stack[top].next].clone()
+                stack[top].next += 1
+                let .Some(base) = raw_at.lookup(target.clone()) else { continue }
+                if states[base] == 1 {
+                    loop_errors[at].push("${raws[at].path}: extends loop through $target")
+                    continue
+                }
+                if states[base] == 0 {
+                    states[base] = 1
+                    stack.push(TsConfigFrame { at: base })
+                    restart = true
+                    break
+                }
+            }
+            if restart { continue }
+            let effective = ts_effective_from(raws[at].clone(), raw_at, configs)
+            for error in loop_errors[at].clone() { effective.errors.push(error.clone()) }
+            configs[at] = effective
+            states[at] = 2
+            stack.truncate(top)
+        }
+    }
+    let out: Map<str, TsConfig> = Map.new()
+    for i in 0..raws.len() { out.insert(raws[i].path.clone(), configs[i].clone()) }
+    out
+}
+
+priv fn ts_export_target(node: std.json.Value, depth: u64) -> Option<TsExportTarget> {
+    if depth >= TS_EXPORT_DEPTH_LIMIT { return .None }
+    match node {
+        .Str { value } => .Some(.File(value.clone())),
+        .Object { .. } => {
+            let conditions: Vec<(str, TsExportTarget)> = []
+            let pairs = js_members(node)
+            for i in 0..pairs.len() {
+                let key = pairs[i].0.clone()
+                let entry = pairs[i].1.clone()
+                if ts_export_target(entry, depth + 1) is .Some(target) { conditions.push((key, target)) }
+            }
+            if conditions.is_empty() { .None } else { .Some(.Conditions(conditions)) }
+        },
+        _ => .None,
+    }
+}
+
+/// Parses `exports` or `imports`: subpath keys start with `.` or `#`, otherwise conditions for `.`.
+priv fn ts_package_entries(node: std.json.Value) -> Option<Vec<TsPackageExport>> {
+    match node {
+        .Str { value } => .Some([TsPackageExport { key: ".", target: .File(value.clone()) }]),
+        .Object { .. } => {
+            let pairs = js_members(node)
+            let has_keys = false
+            for i in 0..pairs.len() {
+                let key = pairs[i].0.clone()
+                if key.starts_with(".") || key.starts_with("#") { has_keys = true }
+            }
+            let entries: Vec<TsPackageExport> = []
+            if has_keys {
+                for i in 0..pairs.len() {
+                    let key = pairs[i].0.clone()
+                    let entry = pairs[i].1.clone()
+                    if !key.starts_with(".") && !key.starts_with("#") { continue }
+                    if ts_export_target(entry, 0) is .Some(target) { entries.push(TsPackageExport { key, target }) }
+                }
+            } else if ts_export_target(node, 0) is .Some(target) {
+                entries.push(TsPackageExport { key: ".", target })
+            }
+            if entries.is_empty() { .None } else { .Some(entries) }
+        },
+        _ => .None,
+    }
+}
+
+/// The dependency names of `node` in the four manifest dependency fields.
+priv fn ts_dependency_names(node: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    for field in DEPENDENCY_FIELDS {
+        if ts_json_member(node, field) is .Some(found) {
+            let pairs = js_members(found)
+            for i in 0..pairs.len() { out.push(pairs[i].0.clone()) }
+        }
+    }
+    out
+}
+
+/// What a valid package.json says, or none when its JSON cannot be read. A manifest that cannot be
+/// read names no package.
+priv fn ts_package_data(file: TsConfigFile) -> Option<TsPackageData> {
+    if file.error is .Some(_) { return .None }
+    let source = ts_strip_bom(file.source)
+    let value = parse_js(source) catch { std.json.Bad { .. } => return .None }
+    if !(value is .Object { .. }) { return .None }
+    let directory = ts_directory(file.path)
+    let found_name = ts_json_string(value, "name")
+    let name: Option<str> = match found_name {
+        .Some(text) => if text.is_empty() { .None } else { .Some(text) },
+        .None => .None,
+    }
+    let exports: Option<Vec<TsPackageExport>> = .None
+    if ts_json_member(value, "exports") is .Some(found) { exports = ts_package_entries(found) }
+    let imports: Option<Vec<TsPackageExport>> = .None
+    if ts_json_member(value, "imports") is .Some(found) { imports = ts_package_entries(found) }
+    let types = ts_json_string(value, "types")
+    let module = ts_json_string(value, "module")
+    let main = ts_json_string(value, "main")
+    let dependencies = ts_dependency_names(value)
+    .Some(TsPackageData { directory, name, exports, imports, types, module, main, dependencies })
+}
+
+/// The configurations and packages of the files that the scan read.
+priv fn ts_workspace(files: [TsConfigFile]) -> TsWorkspace {
+    let raws: Vec<TsRawConfig> = []
+    let raw_at: Map<str, u64> = Map.new()
+    let packages: Vec<TsPackage> = []
+    let package_names: Map<str, u64> = Map.new()
+    let manifest_dirs: Set<str> = Set.new()
+    let manifest_imports: Map<str, Vec<TsPackageExport>> = Map.new()
+    let dependencies: Set<str> = Set.new()
+    for file in files {
+        if ts_in_node_modules(file.path) { continue }
+        if ts_file_name(file.path) == PACKAGE_FILE {
+            let directory = ts_directory(file.path)
+            manifest_dirs.insert(directory.clone())
+            if ts_package_data(file) is .Some(data) {
+                for dependency in data.dependencies { dependencies.insert(dependency.clone()) }
+                if data.imports is .Some(entries) { manifest_imports.insert(directory.clone(), entries.clone()) }
+                if data.name is .Some(name) {
+                    if !package_names.contains(name.clone()) {
+                        package_names.insert(name.clone(), packages.len())
+                        packages.push(TsPackage { name, directory: data.directory.clone(), exports: data.exports.clone(), types: data.types.clone(), module: data.module.clone(), main: data.main.clone() })
+                    }
+                }
+            }
+            continue
+        }
+        let raw = ts_raw_config(file)
+        raw_at.insert(raw.path.clone(), raws.len())
+        raws.push(raw)
+    }
+    let configs = ts_effective_configs(raws, raw_at)
+    TsWorkspace { configs, packages, package_names, manifest_dirs, manifest_imports, dependencies }
+}
+
+/// The nearest `tsconfig.json` of the directory `directory` or a directory above it.
+priv fn ts_nearest_config(workspace: TsWorkspace, directory: str) -> Option<str> {
+    let start = if directory.is_empty() { "." } else { directory.clone() }
+    loop (dir: str = start) {
+        let candidate: str = if dir == "." { TSCONFIG_FILE.clone() } else { "$dir/$TSCONFIG_FILE" }
+        if workspace.configs.contains(candidate) { break .Some(candidate) }
+        if dir == "." { break .None }
+        let parent = ts_directory(dir)
+        if parent == dir { break .None }
+        continue(parent)
+    }
+}
+
+/// The nearest package.json directory of the directory `directory` or a directory above it.
+priv fn ts_nearest_manifest(workspace: TsWorkspace, directory: str) -> Option<str> {
+    let start = if directory.is_empty() { "." } else { directory.clone() }
+    loop (dir: str = start) {
+        if workspace.manifest_dirs.contains(dir) { break .Some(dir) }
+        if dir == "." { break .None }
+        let parent = ts_directory(dir)
+        if parent == dir { break .None }
+        continue(parent)
+    }
+}
+
+/// How a `paths` pattern matches `reference`: whether it is exact, the captured `*` and the length
+/// of the prefix before `*`, which decides precedence.
+priv fn ts_alias_match(pattern: str, reference: str) -> Option<(bool, str, u64)> {
+    match (try pattern.find("*")).ok() {
+        .Some(at) => {
+            let prefix = pattern[..at].clone()
+            let suffix = pattern[at + 1..].clone()
+            if suffix.contains("*") { return .None }
+            if reference.len() < prefix.len() + suffix.len() { return .None }
+            if !reference.starts_with(prefix) || !reference.ends_with(suffix) { return .None }
+            let capture = reference[prefix.len()..reference.len() - suffix.len()].clone()
+            .Some((false, capture, prefix.len()))
+        },
+        .None => if reference == pattern { .Some((true, "", pattern.len())) } else { .None },
+    }
+}
+
+/// The path templates of the best `paths` entry that matches `reference`, resolved against the
+/// effective `baseUrl` or the directory of the file that holds the entry.
+priv fn ts_alias_candidates(config: TsConfig, reference: str) -> Vec<str> {
+    let best: Option<u64> = .None
+    let best_exact = false
+    let best_prefix: u64 = 0
+    let best_capture = ""
+    for i in 0..config.paths.len() {
+        if ts_alias_match(config.paths[i].pattern.clone(), reference) is .Some((exact, capture, prefix)) {
+            if best.is_none() || exact && !best_exact || exact == best_exact && prefix > best_prefix {
+                best = .Some(i)
+                best_exact = exact
+                best_prefix = prefix
+                best_capture = capture
+            }
+        }
+    }
+    let .Some(index) = best else { return [] }
+    let alias = config.paths[index].clone()
+    let base: str = match config.base_url {
+        .Some(url) => url.clone(),
+        .None => alias.directory.clone(),
+    }
+    let out: Vec<str> = []
+    for target in alias.targets {
+        let expanded: str = if best_exact { target.clone() } else { target.replace("*", best_capture) }
+        out.push(ts_join_path(base, expanded))
+    }
+    out
+}
+
+/// The package with the longest name that `reference` names, and its subpath key.
+priv fn ts_find_package(workspace: TsWorkspace, reference: str) -> Option<(u64, str)> {
+    loop (name: str = reference.clone()) {
+        if workspace.package_names.lookup(name.clone()) is .Some(index) {
+            let subpath: str = if reference == name { "." } else { "./${reference[name.len() + 1..]}" }
+            break .Some((index, subpath))
+        }
+        match (try name.rfind("/")).ok() {
+            .Some(at) => continue(name[..at].clone()),
+            .None => break .None,
+        }
+    }
+}
+
+/// The exports entry that serves `subpath`: an exact key first, then the wildcard with the longest
+/// prefix, with its captured `*`.
+priv fn ts_export_entry(entries: [TsPackageExport], subpath: str) -> Option<(TsExportTarget, Option<str>)> {
+    for entry in entries {
+        if !entry.key.contains("*") && entry.key == subpath { return .Some((entry.target.clone(), .None)) }
+    }
+    let best: Option<u64> = .None
+    let best_prefix: u64 = 0
+    let best_capture = ""
+    for i in 0..entries.len() {
+        let key = entries[i].key.clone()
+        match (try key.find("*")).ok() {
+            .Some(at) => {
+                let suffix = key[at + 1..].clone()
+                if suffix.contains("*") { continue }
+                let prefix = key[..at].clone()
+                if subpath.len() < prefix.len() + suffix.len() { continue }
+                if !subpath.starts_with(prefix) || !subpath.ends_with(suffix) { continue }
+                if best.is_none() || prefix.len() > best_prefix {
+                    best = .Some(i)
+                    best_prefix = prefix.len()
+                    best_capture = subpath[prefix.len()..subpath.len() - suffix.len()].clone()
+                }
+            },
+            .None => {}
+        }
+    }
+    let .Some(index) = best else { return .None }
+    .Some((entries[index].target.clone(), .Some(best_capture)))
+}
+
+/// The file targets of an exports or imports value: `types`, `import` and `default` first, then the
+/// remaining conditions in the order of the manifest.
+priv fn ts_export_candidates(target: TsExportTarget, capture: Option<str>) -> Vec<str> {
+    match target {
+        .File(path) => {
+            let resolved: str = match capture {
+                .Some(captured) => path.replace("*", captured),
+                .None => path.clone(),
+            }
+            [resolved]
+        },
+        .Conditions(conditions) => {
+            let out: Vec<str> = []
+            for key in ["types", "import", "default"] {
+                for i in 0..conditions.len() {
+                    if conditions[i].0 == key { out.append_move(ts_export_candidates(conditions[i].1, capture)) }
+                }
+            }
+            for i in 0..conditions.len() {
+                let name = conditions[i].0.clone()
+                if name == "types" || name == "import" || name == "default" { continue }
+                out.append_move(ts_export_candidates(conditions[i].1, capture))
+            }
+            out
+        },
+    }
+}
+
+/// The candidate paths of one package import, in order: exports, then types, module and main.
+priv fn ts_package_candidates(package: TsPackage, subpath: str) -> Vec<str> {
+    let out: Vec<str> = []
+    if package.exports is .Some(entries) {
+        if ts_export_entry(entries, subpath) is .Some((target, capture)) {
+            for candidate in ts_export_candidates(target, capture) {
+                out.push(ts_join_path(package.directory, candidate))
+            }
+        }
+    }
+    if subpath == "." {
+        if package.types is .Some(target) { out.push(ts_join_path(package.directory, target)) }
+        if package.module is .Some(target) { out.push(ts_join_path(package.directory, target)) }
+        if package.main is .Some(target) { out.push(ts_join_path(package.directory, target)) }
+    } else {
+        let rest = subpath[2..].clone()
+        out.push(ts_join_path(package.directory, rest))
+    }
+    out
+}
+
+/// The project-relative paths that a non-relative `reference` may name from `directory`: `imports`
+/// of the nearest package.json, `paths`, `baseUrl`, then packages of the repository.
+priv fn ts_reference_paths(workspace: TsWorkspace, directory: str, reference: str) -> TsReferencePaths {
+    let out = TsReferencePaths {}
+    if reference.starts_with("#") {
+        if ts_nearest_manifest(workspace, directory) is .Some(manifest_dir) {
+            if workspace.manifest_imports.get_view(manifest_dir) is .Some(entries) {
+                if ts_export_entry(entries.view_of(), reference) is .Some((target, capture)) {
+                    for candidate in ts_export_candidates(target, capture) {
+                        out.paths.push(ts_join_path(manifest_dir, candidate))
+                    }
+                }
+            }
+        }
+    }
+    if ts_nearest_config(workspace, directory) is .Some(path) {
+        if workspace.configs.get_view(path) is .Some(config) {
+            out.paths.append_move(ts_alias_candidates(config, reference))
+            if config.base_url is .Some(base) { out.paths.push(ts_join_path(base, reference)) }
+            out.reason = ts_config_reason(config)
+        }
+    }
+    if ts_find_package(workspace, reference) is .Some((index, subpath)) {
+        out.paths.append_move(ts_package_candidates(workspace.packages[index], subpath))
+    }
+    out
+}
+
+/// The package name that `reference` names: `@scope/name` or `name`.
+priv fn ts_package_name(reference: str) -> str {
+    let parts: Vec<str> = []
+    for part in reference.split("/") {
+        if part.is_empty() { continue }
+        parts.push(part.clone())
+        if !reference.starts_with("@") || parts.len() == 2 { break }
+    }
+    if parts.is_empty() { return reference.clone() }
+    std.text.join(parts, "/")
+}
+
+/// Whether `reference` names an installed dependency or a built-in module, which the project
+/// configuration has nothing to say about.
+priv fn ts_import_ignores_config(workspace: TsWorkspace, reference: str) -> bool {
+    if reference.starts_with("node:") || reference.starts_with("bun:") { return true }
+    workspace.dependencies.contains(ts_package_name(reference))
+}
