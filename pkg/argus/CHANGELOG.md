@@ -1,5 +1,138 @@
 # @r5n/argus
 
+## ✨ 0.12.0 (2027-01-01)
+
+### 🪨 Features
+
+- [`22644ce`](https://github.com/r5n-labs/clis/commit/22644ce) feat(argus): follow path aliases and the packages of the repository (#357)
+  <details>
+  <summary>Details</summary>
+
+  An import such as `@/queue` or `@acme/queue` was a name without code, so
+  in a repository of many packages the model judged methods without what
+  they call.
+  
+  Argus now looks such an import up in the `imports` of the nearest
+  package.json, in `paths` and `baseUrl` of the nearest tsconfig.json with
+  its relative `extends`, and in the packages of the repository by their
+  names and `exports`. It reads these files as data, never looks into
+  node_modules and never leaves the project. A file that cannot be read
+  fails nothing and changes no context but that of an import which leads
+  nowhere because of it.
+  
+  A target whose import now leads to code gets a new context, so its
+  questions are asked again once: 3,307 of 7,947 targets in trpc, 9,802 of
+  17,347 in TanStack Query, 2,561 of 5,942 in vite. Projects without such
+  imports keep their plans and hashes. Planning these three takes up to a
+  quarter longer, because the contexts hold more code.
+  </details>
+- [`5272b17`](https://github.com/r5n-labs/clis/commit/5272b17) feat(argus): review JavaScript (#355)
+  <details>
+  <summary>Details</summary>
+
+  Argus read TypeScript and TSX but passed over .js, .mjs, .cjs and .jsx,
+  so a mixed project was reviewed in part.
+  
+  The TSX grammar reads all four; what it refuses is listed under
+  `skipped`. Targets, tests, comments and context are those of TypeScript.
+  JavaScript adds CommonJS (`module.exports`, `exports.name`, a literal
+  `require("./relative")`), methods on prototypes, and functions that are
+  assigned to an object, which are targets named after the object and the
+  property. A dynamic `require` stays unresolved and says so.
+  
+  Existing projects keep their plans: only new configurations, and those
+  without an `include`, take the four patterns. The plans of four
+  TypeScript projects, with more than 100,000 checks and their hashes, are
+  the same as before. `run --dry-run` tells a person when `include` leaves
+  JavaScript out, and the documents say how to keep built files out of a
+  review.
+  </details>
+- [`68ed738`](https://github.com/r5n-labs/clis/commit/68ed738) feat: run on Alpine with a static program in the Linux packages (#350)
+  <details>
+  <summary>Details</summary>
+
+  * feat: run on Alpine with a static program in the Linux packages
+  
+  Every Linux package now holds two programs: the one linked against glibc, as
+  before, and a static one linked against musl. The launcher starts the static
+  one where musl's loader stands or glibc's is missing, and still starts no other
+  program to find out. So the CLIs run on Alpine and in images without any libc.
+  
+  The glibc program stays the default, because the static one is slower at heavy
+  work: a plan of argus takes about a quarter longer, `ari verify --all` up to 90
+  percent longer. Both start equally fast.
+  
+  The platform packages no longer declare `libc`, so npm installs them on Alpine.
+  `pack.sh` refuses a package in which the two programs are swapped or one is
+  missing, and the release checks the digest of both. BLOOD_NOTICES.md holds the
+  licence of musl.
+  
+  * fix: keep glibc's program where a package adds the loader of musl
+  
+  Debian and Ubuntu with the musl package have both loaders, and the launchers
+  then started the static program, which is slower at heavy work. Musl is the
+  libc of the system only where its loader is a file, as in Alpine; those
+  packages add a link.
+  
+  * ci: pack the static programs in the dry run too
+  </details>
+
+### 🪨 Performance
+
+- [`5fe886f`](https://github.com/r5n-labs/clis/commit/5fe886f) perf(argus): plan a review with half the memory and less time (#346)
+  <details>
+  <summary>Details</summary>
+
+  A plan of this repository (1,603 files, 91,710 questions) needed 1.67 GB. It
+  now needs 0.81 GB and about a quarter less processor time, and its documents
+  are the same byte for byte.
+  
+  - Questions about a target that rest on the same evidence share one context,
+    which is built and hashed once. A dry run keeps only the sizes, the notes and
+    the unresolved expressions of a context, and writes its document in chunks.
+  - The sizes of questions and contexts are measured once and kept, and hashing
+    no longer builds the JSON value of a context.
+  - One git process makes the diffs of all changes. Paths that are not plain
+    ASCII, or that differ only in case, which macOS keeps as one file, still get
+    a process each.
+  - Blood files are read without a copy of their syntax tree for each unit.
+  
+  `clikit.Outcome` says with `written` that a command has written its document
+  itself.
+  </details>
+
+### 🪨 Tests
+
+- [`8800e35`](https://github.com/r5n-labs/clis/commit/8800e35) test: wait for what happens instead of for a time (#353)
+  <details>
+  <summary>Details</summary>
+
+  Some tests slept for a moment and expected something to have happened by then,
+  or gave up after a few seconds, and failed on a machine under load. They now
+  wait for the file, the process or the lock that they need: up to 30 seconds
+  or longer, and say what was missing. Files that a test waits for and then reads
+  are written under another name and renamed.
+  </details>
+
+### 🪨 CI
+
+- [`e94153a`](https://github.com/r5n-labs/clis/commit/e94153a) ci: notice every change of the command-line contract (#352)
+  <details>
+  <summary>Details</summary>
+
+  From 1.0.0 on, commands, options, error tags and exit codes are a promise, and
+  nothing noticed when a pull request removed or renamed one.
+  
+  `pkg/<cli>/contract.json` lists them for each CLI. `scripts/contract.sh`
+  writes it from the help documents of the built program and from the tags in the
+  sources, without descriptions, so better wording is no change. CI fails when
+  the file is not current, and compares it with the commit where the pull request
+  left develop. A removal, a new required value or a changed type is breaking:
+  information in the job summary below 1.0.0, and a failure from 1.0.0 on unless
+  a commit is marked as breaking. A removed command that became a retired path
+  still answers, so it is no break.
+  </details>
+
 ## ✨ 0.11.0 (2027-01-01)
 
 ### 🪨 Features

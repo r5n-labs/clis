@@ -1,0 +1,19 @@
+{
+  "commits": [
+    {
+      "body": "Two inputs ended a program with a crash instead of an error or an answer:\n\n- Atlas resolved `extends` by recursion, so a chain of about 3000 profiles\n  overflowed the stack (SIGSEGV, exit 139, nothing on stdout even with\n  --json). The walk now keeps its own list.\n- A prompt on a narrow terminal stopped with a trap when somebody typed a\n  character before one that joins it, such as two regional indicators: the\n  pointer then stands inside a grapheme, and the scrolling went past it.\n\nAtlas also refuses to write a dotenv file with a name that it could not read\nback.\n\nProperty tests now feed random and hand-made input to the readers of clikit\nand atlas: the command line, JSON, keys, prompts, dotenv files,\nconfigurations, profile graphs and paths. CI runs a few cases with fixed\nseeds; `scripts/test.sh <package> -k <area>: --fuzz 120s` runs as many as the\ntime allows.",
+      "hash": "126bd1c",
+      "message": "survive long chains of profiles and marks that join in a prompt (#349)",
+      "packages": [
+        "@r5n/atlas"
+      ],
+      "subject": "fix: survive long chains of profiles and marks that join in a prompt (#349)",
+      "type": "fix"
+    }
+  ],
+  "id": "0002-1b88e2f8",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/atlas"
+  ]
+}

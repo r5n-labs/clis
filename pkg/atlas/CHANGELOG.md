@@ -1,5 +1,121 @@
 # @r5n/atlas
 
+## ✨ 0.13.0 (2027-01-01)
+
+### 🪨 Features
+
+- [`68ed738`](https://github.com/r5n-labs/clis/commit/68ed738) feat: run on Alpine with a static program in the Linux packages (#350)
+  <details>
+  <summary>Details</summary>
+
+  * feat: run on Alpine with a static program in the Linux packages
+  
+  Every Linux package now holds two programs: the one linked against glibc, as
+  before, and a static one linked against musl. The launcher starts the static
+  one where musl's loader stands or glibc's is missing, and still starts no other
+  program to find out. So the CLIs run on Alpine and in images without any libc.
+  
+  The glibc program stays the default, because the static one is slower at heavy
+  work: a plan of argus takes about a quarter longer, `ari verify --all` up to 90
+  percent longer. Both start equally fast.
+  
+  The platform packages no longer declare `libc`, so npm installs them on Alpine.
+  `pack.sh` refuses a package in which the two programs are swapped or one is
+  missing, and the release checks the digest of both. BLOOD_NOTICES.md holds the
+  licence of musl.
+  
+  * fix: keep glibc's program where a package adds the loader of musl
+  
+  Debian and Ubuntu with the musl package have both loaders, and the launchers
+  then started the static program, which is slower at heavy work. Musl is the
+  libc of the system only where its loader is a file, as in Alpine; those
+  packages add a link.
+  
+  * ci: pack the static programs in the dry run too
+  </details>
+- [`0c12c6a`](https://github.com/r5n-labs/clis/commit/0c12c6a) feat(atlas): give the configuration a schema and name the update (#340)
+  <details>
+  <summary>Details</summary>
+
+  Atlas refuses a key that it does not know. Editors had no schema to warn of a
+  typo, and in a team with different versions nobody could tell a typo from a
+  config that a newer Atlas wrote.
+  
+  `pkg/atlas/schema.json` describes the configuration, `atlas init` writes its
+  address as the first key, and the hint for an unknown key names the running
+  version and the command that updates it. The message, the `_tag` and the exit
+  code stay as they were.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`126bd1c`](https://github.com/r5n-labs/clis/commit/126bd1c) fix: survive long chains of profiles and marks that join in a prompt (#349)
+  <details>
+  <summary>Details</summary>
+
+  Two inputs ended a program with a crash instead of an error or an answer:
+  
+  - Atlas resolved `extends` by recursion, so a chain of about 3000 profiles
+    overflowed the stack (SIGSEGV, exit 139, nothing on stdout even with
+    --json). The walk now keeps its own list.
+  - A prompt on a narrow terminal stopped with a trap when somebody typed a
+    character before one that joins it, such as two regional indicators: the
+    pointer then stands inside a grapheme, and the scrolling went past it.
+  
+  Atlas also refuses to write a dotenv file with a name that it could not read
+  back.
+  
+  Property tests now feed random and hand-made input to the readers of clikit
+  and atlas: the command line, JSON, keys, prompts, dotenv files,
+  configurations, profile graphs and paths. CI runs a few cases with fixed
+  seeds; `scripts/test.sh <package> -k <area>: --fuzz 120s` runs as many as the
+  time allows.
+  </details>
+
+### 🪨 Performance
+
+- [`c042133`](https://github.com/r5n-labs/clis/commit/c042133) perf: build the released programs for speed instead of the smallest size (#347)
+  <details>
+  <summary>Details</summary>
+
+  `--opt s` in the place of `--opt z` plans an argus review in a fifth less
+  processor time and answers `ari next` on a large memory in 0.10 s instead of
+  0.13 s. Start-up stays at 2.5 ms. The programs grow by about a third, so
+  sisyphus gets a budget of 4 MB; `--opt 3` gains little more.
+  </details>
+
+### 🪨 Tests
+
+- [`8800e35`](https://github.com/r5n-labs/clis/commit/8800e35) test: wait for what happens instead of for a time (#353)
+  <details>
+  <summary>Details</summary>
+
+  Some tests slept for a moment and expected something to have happened by then,
+  or gave up after a few seconds, and failed on a machine under load. They now
+  wait for the file, the process or the lock that they need: up to 30 seconds
+  or longer, and say what was missing. Files that a test waits for and then reads
+  are written under another name and renamed.
+  </details>
+
+### 🪨 CI
+
+- [`e94153a`](https://github.com/r5n-labs/clis/commit/e94153a) ci: notice every change of the command-line contract (#352)
+  <details>
+  <summary>Details</summary>
+
+  From 1.0.0 on, commands, options, error tags and exit codes are a promise, and
+  nothing noticed when a pull request removed or renamed one.
+  
+  `pkg/<cli>/contract.json` lists them for each CLI. `scripts/contract.sh`
+  writes it from the help documents of the built program and from the tags in the
+  sources, without descriptions, so better wording is no change. CI fails when
+  the file is not current, and compares it with the commit where the pull request
+  left develop. A removal, a new required value or a changed type is breaking:
+  information in the job summary below 1.0.0, and a failure from 1.0.0 on unless
+  a commit is marked as breaking. A removed command that became a retired path
+  still answers, so it is no break.
+  </details>
+
 ## 🐛 0.12.1 (2027-01-01)
 
 ### 🪨 Build

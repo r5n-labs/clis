@@ -1,0 +1,104 @@
+{
+  "commits": [
+    {
+      "body": "An import such as `@/queue` or `@acme/queue` was a name without code, so\nin a repository of many packages the model judged methods without what\nthey call.\n\nArgus now looks such an import up in the `imports` of the nearest\npackage.json, in `paths` and `baseUrl` of the nearest tsconfig.json with\nits relative `extends`, and in the packages of the repository by their\nnames and `exports`. It reads these files as data, never looks into\nnode_modules and never leaves the project. A file that cannot be read\nfails nothing and changes no context but that of an import which leads\nnowhere because of it.\n\nA target whose import now leads to code gets a new context, so its\nquestions are asked again once: 3,307 of 7,947 targets in trpc, 9,802 of\n17,347 in TanStack Query, 2,561 of 5,942 in vite. Projects without such\nimports keep their plans and hashes. Planning these three takes up to a\nquarter longer, because the contexts hold more code.",
+      "hash": "22644ce",
+      "message": "follow path aliases and the packages of the repository (#357)",
+      "packages": [
+        "@r5n/argus"
+      ],
+      "scope": "argus",
+      "subject": "feat(argus): follow path aliases and the packages of the repository (#357)",
+      "type": "feat"
+    },
+    {
+      "body": "Argus read TypeScript and TSX but passed over .js, .mjs, .cjs and .jsx,\nso a mixed project was reviewed in part.\n\nThe TSX grammar reads all four; what it refuses is listed under\n`skipped`. Targets, tests, comments and context are those of TypeScript.\nJavaScript adds CommonJS (`module.exports`, `exports.name`, a literal\n`require(\"./relative\")`), methods on prototypes, and functions that are\nassigned to an object, which are targets named after the object and the\nproperty. A dynamic `require` stays unresolved and says so.\n\nExisting projects keep their plans: only new configurations, and those\nwithout an `include`, take the four patterns. The plans of four\nTypeScript projects, with more than 100,000 checks and their hashes, are\nthe same as before. `run --dry-run` tells a person when `include` leaves\nJavaScript out, and the documents say how to keep built files out of a\nreview.",
+      "hash": "5272b17",
+      "message": "review JavaScript (#355)",
+      "packages": [
+        "@r5n/argus"
+      ],
+      "scope": "argus",
+      "subject": "feat(argus): review JavaScript (#355)",
+      "type": "feat"
+    },
+    {
+      "body": "* feat: run on Alpine with a static program in the Linux packages\n\nEvery Linux package now holds two programs: the one linked against glibc, as\nbefore, and a static one linked against musl. The launcher starts the static\none where musl's loader stands or glibc's is missing, and still starts no other\nprogram to find out. So the CLIs run on Alpine and in images without any libc.\n\nThe glibc program stays the default, because the static one is slower at heavy\nwork: a plan of argus takes about a quarter longer, `ari verify --all` up to 90\npercent longer. Both start equally fast.\n\nThe platform packages no longer declare `libc`, so npm installs them on Alpine.\n`pack.sh` refuses a package in which the two programs are swapped or one is\nmissing, and the release checks the digest of both. BLOOD_NOTICES.md holds the\nlicence of musl.\n\n* fix: keep glibc's program where a package adds the loader of musl\n\nDebian and Ubuntu with the musl package have both loaders, and the launchers\nthen started the static program, which is slower at heavy work. Musl is the\nlibc of the system only where its loader is a file, as in Alpine; those\npackages add a link.\n\n* ci: pack the static programs in the dry run too",
+      "hash": "68ed738",
+      "message": "run on Alpine with a static program in the Linux packages (#350)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne",
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus"
+      ],
+      "subject": "feat: run on Alpine with a static program in the Linux packages (#350)",
+      "type": "feat"
+    },
+    {
+      "body": "A file below `.ari/` with a key that this ari does not know is refused. In a\nteam with different versions nobody could tell a typo from an ari that is too\nold. The hint now also says to update this ari, with its version, when a newer\none wrote the key.\n\n`pkg/ariadne/schema.json` describes `.ari/config.json` for editors, and\n`ari install` names it in a new configuration. An existing one stays as it is:\nit is committed, and no command should change it for an editor. The key changes\nneither the hash of the gates nor the trust record. A test compares the keys of\nthe schema with those of the parser at every level.",
+      "hash": "403269c",
+      "message": "say when a key needs a newer ari, and give editors a schema (#351)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "feat(ariadne): say when a key needs a newer ari, and give editors a schema (#351)",
+      "type": "feat"
+    },
+    {
+      "body": "With `release.replaceWaiting` a newer release carries the changes of one that\nwaits for its approval, but only this repository had the workflow that then\ncancels the older run. `sis init --ci release` and `--ci all` now write it for\nGitHub as `sis-replace-release.yml`.\n\nThe generated release starts when its pull request merges, and GitHub names\nthe head of the pull request for such a run. The script therefore asks which\ncommit merged it, and takes the name of the release workflow from\n`RELEASE_WORKFLOW`. A test compares the template with the script that this\nrepository runs.",
+      "hash": "c6347a7",
+      "message": "generate the workflow that cancels a replaced release (#348)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "feat(sisyphus): generate the workflow that cancels a replaced release (#348)",
+      "type": "feat"
+    },
+    {
+      "body": "A misspelt key in `.sisyphus/config.json` was ignored without a word, so\n`\"relase\"` published nothing and nobody knew why. Each unknown key now gives a\nwarning on stderr with its path and, when one is close, the key that was\nprobably meant. Unknown keys stay allowed, because an older sisyphus has to\nread the config of a newer one. The keys `plugins`, `scripts`, `stones` and\n`changelog.template`, which do nothing since 0.18, warn as well and leave the\nschema, and `init --default --force` no longer keeps `stones`.\n\n`sis check` exits 1 when the pending stones cannot be released together or one\nof them is invalid. It exited 0, so a CI job that ran it stayed green until the\nrelease failed. Its document gains `warnings`.",
+      "hash": "9778aa5",
+      "message": "warn about settings without effect and fail a check that cannot release (#345)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "feat(sisyphus): warn about settings without effect and fail a check that cannot release (#345)",
+      "type": "feat"
+    },
+    {
+      "body": "A `!` or a BREAKING CHANGE footer gave every package a major bump, so one such\ncommit took a package from 0.x to 1.0.0 without anybody deciding it. Semantic\nVersioning promises nothing below 1.0.0, and 1.0.0 is the moment when a project\nstarts to.\n\nA bump that sis derives from commits or from a pull request is now a minor for\na package below 1.0.0, with a warning on stderr that names the command that\nreleases 1.0.0. The change stays under \"Breaking changes\". Bumps that a person\nstates are never lowered, and `commits.breakingBelowOne: \"major\"` releases\n1.0.0 as before.",
+      "hash": "28817bf",
+      "message": "release a minor for a breaking change below 1.0.0 (#343)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "feat(sisyphus): release a minor for a breaking change below 1.0.0 (#343)",
+      "type": "feat"
+    },
+    {
+      "body": "Atlas refuses a key that it does not know. Editors had no schema to warn of a\ntypo, and in a team with different versions nobody could tell a typo from a\nconfig that a newer Atlas wrote.\n\n`pkg/atlas/schema.json` describes the configuration, `atlas init` writes its\naddress as the first key, and the hint for an unknown key names the running\nversion and the command that updates it. The message, the `_tag` and the exit\ncode stay as they were.",
+      "hash": "0c12c6a",
+      "message": "give the configuration a schema and name the update (#340)",
+      "packages": [
+        "@r5n/atlas"
+      ],
+      "scope": "atlas",
+      "subject": "feat(atlas): give the configuration a schema and name the update (#340)",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-f542da85",
+  "message": "Features",
+  "minor": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ]
+}

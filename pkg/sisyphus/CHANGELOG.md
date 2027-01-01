@@ -1,5 +1,160 @@
 # @r5n/sisyphus
 
+## ✨ 0.22.0 (2027-01-01)
+
+### 🪨 Features
+
+- [`68ed738`](https://github.com/r5n-labs/clis/commit/68ed738) feat: run on Alpine with a static program in the Linux packages (#350)
+  <details>
+  <summary>Details</summary>
+
+  * feat: run on Alpine with a static program in the Linux packages
+  
+  Every Linux package now holds two programs: the one linked against glibc, as
+  before, and a static one linked against musl. The launcher starts the static
+  one where musl's loader stands or glibc's is missing, and still starts no other
+  program to find out. So the CLIs run on Alpine and in images without any libc.
+  
+  The glibc program stays the default, because the static one is slower at heavy
+  work: a plan of argus takes about a quarter longer, `ari verify --all` up to 90
+  percent longer. Both start equally fast.
+  
+  The platform packages no longer declare `libc`, so npm installs them on Alpine.
+  `pack.sh` refuses a package in which the two programs are swapped or one is
+  missing, and the release checks the digest of both. BLOOD_NOTICES.md holds the
+  licence of musl.
+  
+  * fix: keep glibc's program where a package adds the loader of musl
+  
+  Debian and Ubuntu with the musl package have both loaders, and the launchers
+  then started the static program, which is slower at heavy work. Musl is the
+  libc of the system only where its loader is a file, as in Alpine; those
+  packages add a link.
+  
+  * ci: pack the static programs in the dry run too
+  </details>
+- [`c6347a7`](https://github.com/r5n-labs/clis/commit/c6347a7) feat(sisyphus): generate the workflow that cancels a replaced release (#348)
+  <details>
+  <summary>Details</summary>
+
+  With `release.replaceWaiting` a newer release carries the changes of one that
+  waits for its approval, but only this repository had the workflow that then
+  cancels the older run. `sis init --ci release` and `--ci all` now write it for
+  GitHub as `sis-replace-release.yml`.
+  
+  The generated release starts when its pull request merges, and GitHub names
+  the head of the pull request for such a run. The script therefore asks which
+  commit merged it, and takes the name of the release workflow from
+  `RELEASE_WORKFLOW`. A test compares the template with the script that this
+  repository runs.
+  </details>
+- [`9778aa5`](https://github.com/r5n-labs/clis/commit/9778aa5) feat(sisyphus): warn about settings without effect and fail a check that cannot release (#345)
+  <details>
+  <summary>Details</summary>
+
+  A misspelt key in `.sisyphus/config.json` was ignored without a word, so
+  `"relase"` published nothing and nobody knew why. Each unknown key now gives a
+  warning on stderr with its path and, when one is close, the key that was
+  probably meant. Unknown keys stay allowed, because an older sisyphus has to
+  read the config of a newer one. The keys `plugins`, `scripts`, `stones` and
+  `changelog.template`, which do nothing since 0.18, warn as well and leave the
+  schema, and `init --default --force` no longer keeps `stones`.
+  
+  `sis check` exits 1 when the pending stones cannot be released together or one
+  of them is invalid. It exited 0, so a CI job that ran it stayed green until the
+  release failed. Its document gains `warnings`.
+  </details>
+- [`28817bf`](https://github.com/r5n-labs/clis/commit/28817bf) feat(sisyphus): release a minor for a breaking change below 1.0.0 (#343)
+  <details>
+  <summary>Details</summary>
+
+  A `!` or a BREAKING CHANGE footer gave every package a major bump, so one such
+  commit took a package from 0.x to 1.0.0 without anybody deciding it. Semantic
+  Versioning promises nothing below 1.0.0, and 1.0.0 is the moment when a project
+  starts to.
+  
+  A bump that sis derives from commits or from a pull request is now a minor for
+  a package below 1.0.0, with a warning on stderr that names the command that
+  releases 1.0.0. The change stays under "Breaking changes". Bumps that a person
+  states are never lowered, and `commits.breakingBelowOne: "major"` releases
+  1.0.0 as before.
+  </details>
+
+### 🪨 Performance
+
+- [`113600f`](https://github.com/r5n-labs/clis/commit/113600f) perf(sisyphus): read many commits with a third of the memory (#356)
+  <details>
+  <summary>Details</summary>
+
+  `sis version --from-commits` compared each file of each commit with the
+  directory of every package, and looked packages up by walking the list.
+  Twice the commits and twice the packages took 3.2 times the memory.
+  
+  The directories are indexed once, and a file asks only for the folders
+  above it. Packages, stones and the files of the workspace are looked up in
+  maps and sets as well. Most of the memory was git's: its cache of trees
+  grows with a wide workspace, so the command now caps it, which costs no
+  time in the histories of vite and changesets either.
+  
+  With 4,000 commits and 600 packages: 233 ms instead of 276, and 25 MB
+  instead of 94. The answers are the same in 240 random workspaces with
+  cycles, nested packages and prereleases, in 1,200 runs of both programs
+  that include real releases.
+  </details>
+- [`c042133`](https://github.com/r5n-labs/clis/commit/c042133) perf: build the released programs for speed instead of the smallest size (#347)
+  <details>
+  <summary>Details</summary>
+
+  `--opt s` in the place of `--opt z` plans an argus review in a fifth less
+  processor time and answers `ari next` on a large memory in 0.10 s instead of
+  0.13 s. Start-up stays at 2.5 ms. The programs grow by about a third, so
+  sisyphus gets a budget of 4 MB; `--opt 3` gains little more.
+  </details>
+
+### 🪨 Tests
+
+- [`8800e35`](https://github.com/r5n-labs/clis/commit/8800e35) test: wait for what happens instead of for a time (#353)
+  <details>
+  <summary>Details</summary>
+
+  Some tests slept for a moment and expected something to have happened by then,
+  or gave up after a few seconds, and failed on a machine under load. They now
+  wait for the file, the process or the lock that they need: up to 30 seconds
+  or longer, and say what was missing. Files that a test waits for and then reads
+  are written under another name and renamed.
+  </details>
+
+### 🪨 CI
+
+- [`e94153a`](https://github.com/r5n-labs/clis/commit/e94153a) ci: notice every change of the command-line contract (#352)
+  <details>
+  <summary>Details</summary>
+
+  From 1.0.0 on, commands, options, error tags and exit codes are a promise, and
+  nothing noticed when a pull request removed or renamed one.
+  
+  `pkg/<cli>/contract.json` lists them for each CLI. `scripts/contract.sh`
+  writes it from the help documents of the built program and from the tags in the
+  sources, without descriptions, so better wording is no change. CI fails when
+  the file is not current, and compares it with the commit where the pull request
+  left develop. A removal, a new required value or a changed type is breaking:
+  information in the job summary below 1.0.0, and a failure from 1.0.0 on unless
+  a commit is marked as breaking. A removed command that became a retired path
+  still answers, so it is no break.
+  </details>
+- [`ef7f1ba`](https://github.com/r5n-labs/clis/commit/ef7f1ba) ci: publish with npm provenance (#341)
+  <details>
+  <summary>Details</summary>
+
+  The release turned provenance off when it ran on a self-hosted runner, which
+  could not sign. GitHub's runners can, so npm now attaches a signed statement to
+  every package that links it to this repository, the release commit and the
+  workflow run.
+  
+  Tests pin that the release turns it on, that sis passes the variable on to
+  npm, and that every published manifest names the repository that npm compares.
+  </details>
+
 ## ✨ 0.21.0 (2027-01-01)
 
 ### 🪨 Features
