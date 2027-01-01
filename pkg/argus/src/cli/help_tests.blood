@@ -10,6 +10,15 @@ test "cli: every help page and the version are those of TypeScript, also as JSON
         for command in argus_commands() { lines.append_cloned(["help ${command.path}", "${command.path} --help"]) }
         for line in ["--version", "run --help", "report --help", "config -h", "help init", "help config question"] { lines.push("$line --json") }
         lines.append_cloned(["-jh", "--json --help report", "run --help=true --json=true", "run --help --no-json", "--version -j", "help run -j"])
-        assert_course("cli-help", runs_each(lines), true)?
+        assert_course_as("cli-help", runs_each(lines), true) { text => without_fail_on_option(text) }?
+    }
+}
+
+test "cli: argus run --fail-on is listed in help and help JSON" {
+    provide { std.sys.Host, Child.Live, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-help")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let text = blood_course(std.sys.Fs.resolve(t.path())?, [runs_line("run --help"), runs_line("run --help --json")], false)?
+        assert text.contains("      --fail-on <value>") && text.contains("\"name\": \"failOn\"") && text.contains("\"flag\": \"--fail-on\"")
     }
 }

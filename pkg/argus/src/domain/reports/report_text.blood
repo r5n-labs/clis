@@ -46,12 +46,17 @@ priv fn with_base(move command: Vec<str>, place: ReportPlace) -> Vec<str> {
     command
 }
 
+/// The command that saves the results of the run in `place` for a review.
+priv fn save_command(place: ReportPlace) -> str {
+    shell_command(with_base(["argus", "report", "create", "--config", place.config.clone()], place))
+}
+
 /// What `argus run` prints.
 priv fn run_summary_text(r: Report, place: ReportPlace) -> str {
     let lines = summary_lines(r)
     lines.push("${review_candidates(r, false).len()} review candidates (unchanged settled verdicts excluded)")
     lines.push("Report: ${place.path}")
-    lines.push("Review queue: ${shell_command(with_base(["argus", "report", "create", "--config", place.config.clone()], place))}")
+    lines.push("Review queue: ${save_command(place)}")
     joined(lines, "\n")
 }
 

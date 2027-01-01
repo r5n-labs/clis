@@ -106,6 +106,7 @@ priv fn review_commands() -> Vec<CommandSpec> {
                 OptionSpec { name: "concurrency", kind: .Number, default: "8", description: "Maximum simultaneous requests (1–32)" },
                 OptionSpec { name: "retries", kind: .Number, default: "3", description: "Retries per failed request (0–10)" },
                 OptionSpec { name: "followUpLimit", kind: .Number, default: "10", description: "Maximum expanded-context requests this run (0 disables them); also counts towards --limit" },
+                text_option("failOn", "Exit 1 when the review has open candidates or saved confirmed verdicts (candidates or confirmed)"),
             ]),
             examples: ["argus run --dry-run", "argus run --dry-run --base HEAD --json", "argus run --limit 5", "argus run --only 'src/**' --limit 5 --json"],
         },

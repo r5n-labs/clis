@@ -78,6 +78,39 @@ priv fn with_blood(text: str) -> str {
     out
 }
 
+/// `text` without the `--fail-on` option of `argus run` in help text and help JSON, so a recording
+/// made before the option still compares.
+priv fn without_fail_on_option(text: str) -> str {
+    let lines = text.split("\n")
+    let out: Vec<str> = []
+    let i: u64 = 0
+    while i < lines.len() {
+        let line = lines[i]
+        let trimmed = line.trim()
+        let next_is_option = i + 1 < lines.len() && lines[i + 1].trim().starts_with("\"name\": \"failOn\"")
+        if line.contains("--fail-on <value>") {
+            i += 1
+        } else if trimmed == "{" && next_is_option {
+            let indent: u64 = 0
+            while indent < line.len() && line.byte(indent) == ' ' { indent += 1 }
+            i += 1
+            while i < lines.len() {
+                let closing = lines[i]
+                i += 1
+                if closing.len() == indent + 1 && closing.byte(indent) == '}' { break }
+            }
+            if out.len() > 0 {
+                let last = out.len() - 1
+                if out[last].ends_with(",") { out[last] = out[last][..out[last].len() - 1].clone() }
+            }
+        } else {
+            out.push(line.clone())
+            i += 1
+        }
+    }
+    joined(out, "\n")
+}
+
 /// What the recording holds for the step `title`, `with_blood`.
 priv fn answer(mut r: Recording, title: str) -> str fails { clikit.Fault } {
     let hint = "The steps of the test changed, and nothing can record them again"
