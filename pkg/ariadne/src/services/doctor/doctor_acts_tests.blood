@@ -58,18 +58,25 @@ priv fn agent_group(root: str, has_leader: bool, runs: bool) -> std.json.Value n
         let _ = std.sys.IoChild.wait(move leader) ?? .Unknown
         let told = try told_group(root, pid, has_leader, runs)
         signal_group(pid, std.sys.SIGKILL)?
-        // Nobody here can wait for the member that is left, and until the system has cleared it away the next look still finds it.
-        for _ in 0..LOOKS_FOR_FILE {
-            if !group_alive(pid) { return told? }
-            std.sys.Clock.sleep(std.time.millis(10))
-        }
-        fail plain_fault("The group $pid is still there after SIGKILL")
+        await_cleared(pid)?
+        return told?
     }
     let told = try told_group(root, pid, has_leader, runs)
     let ended = try signal_group(pid, std.sys.SIGKILL)
     let _ = std.sys.IoChild.wait(move leader) ?? .Unknown
     ended?
+    await_cleared(pid)?
     told?
+}
+
+/// Waits until the killed group `pid` is gone. Nobody here can wait for a member whose parent has ended, and until the
+/// system has cleared it away the next look still finds it.
+priv fn await_cleared(pid: i64) needs { UserPlaces } fails { clikit.Fault } {
+    for _ in 0..LOOKS_FOR_FILE {
+        if !group_alive(pid) { return }
+        std.sys.Clock.sleep(std.time.millis(10))
+    }
+    fail plain_fault("The group $pid is still there after SIGKILL")
 }
 
 priv fn told_group(root: str, pid: i64, has_leader: bool, runs: bool) -> std.json.Value needs { UserPlaces } fails { clikit.Fault } {
