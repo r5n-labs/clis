@@ -116,7 +116,7 @@ Sisyphus stores no credentials and takes them from the tools that it runs:
 | npm | what `npm publish` uses: a login, a token in `.npmrc` or trusted publishing |
 | Pushing | what `git push` uses for the push remote |
 
-A package goes to the registry that npm's settings name for its scope, then to `publishConfig.registry`, then to `NPM_CONFIG_REGISTRY` and npm's own default. A registry or push URL with a user name or token in it is refused.
+A package goes to the registry in its `publishConfig` for its own scope (`publishConfig["<scope>:registry"]`), then to the scope registry in npm's settings, then to `publishConfig.registry`, then to `NPM_CONFIG_REGISTRY` and npm's own default. Scope keys for another scope, or in a package without a scope, are ignored. A registry or push URL with a user name or token in it is refused.
 
 ## Self-hosted providers
 
