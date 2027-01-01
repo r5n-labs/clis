@@ -1,6 +1,8 @@
 namespace sisyphus
 
 pub const STONE_ID_PAD_LENGTH: u64 = 4
+/// Beyond it a number was written by hand.
+priv const STONE_NUMBER_LIMIT: u64 = 1000000000
 pub const SHORT_UUID_BYTES: u64 = 4
 pub const ERROR_TAG: str = "Error"
 
@@ -218,9 +220,22 @@ priv fn hex_byte(b: u8) -> str {
     "$hi$lo"
 }
 
-/// A new stone id: the sequence number after `existing`, padded to four digits, and eight
+/// The highest number that `ids` start with, 0 when none does. An id that a person wrote may start
+/// with anything; a number that no count reaches is not counted on from.
+priv fn highest_stone_number(ids: [str]) -> u64 {
+    let highest: u64 = 0
+    for id in ids {
+        let digits: u64 = 0
+        while digits < id.len() && id.byte(digits) >= '0' && id.byte(digits) <= '9' { digits += 1 }
+        let .Some(number) = parse_number(id[..digits]) else { continue }
+        if number > highest && number <= STONE_NUMBER_LIMIT { highest = number }
+    }
+    highest
+}
+
+/// A new stone id: the number after `highest`, padded to four digits, and eight
 /// random hexadecimal digits.
-priv fn new_stone_id(existing: u64) -> str needs { std.sys.Random } fails { clikit.Fault } {
+priv fn new_stone_id(highest: u64) -> str needs { std.sys.Random } fails { clikit.Fault } {
     let bytes: Vec<u8> = try { std.sys.Random.bytes(SHORT_UUID_BYTES)? } catch {
         std.os.Errno { .. } => fail clikit.fault(ERROR_TAG, "Could not read random bytes for a stone id", ""),
     }
@@ -228,13 +243,13 @@ priv fn new_stone_id(existing: u64) -> str needs { std.sys.Random } fails { clik
     for b in bytes {
         suffix = "$suffix${hex_byte(b)}"
     }
-    "${pad(existing + 1, STONE_ID_PAD_LENGTH)}-$suffix"
+    "${pad(highest + 1, STONE_ID_PAD_LENGTH)}-$suffix"
 }
 
-/// The stone `data` describes under a new id after `existing` stones.
-priv fn create_stone(data: Stone, existing: u64) -> Stone needs { std.sys.Random } fails { clikit.Fault } {
+/// The stone `data` describes under a new id with the number after `highest`.
+priv fn create_stone(data: Stone, highest: u64) -> Stone needs { std.sys.Random } fails { clikit.Fault } {
     let s = data.clone()
-    s.id = new_stone_id(existing)?
+    s.id = new_stone_id(highest)?
     s.message = validate_message(s.id, s.message)?
     if s.tag is .Some(t) { require_prerelease_tag(t)? }
     s

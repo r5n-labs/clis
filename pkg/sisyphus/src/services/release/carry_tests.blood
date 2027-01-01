@@ -163,6 +163,30 @@ test "carry: plans the carried stones and a later package commit together and re
     }
 }
 
+test "carry: numbers generated stones after the highest carried stone across a gap" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-carry-gap")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = release_fixture(t.path())?
+            let calls = "${t.path()}/calls"
+            std.sys.Fs.remove("$root/.sisyphus/stones/0001-testtest.json")?
+            put("$root/.sisyphus/stones/0002-testtest.json", "{\"id\":\"0002-testtest\",\"message\":\"pending\",\"patch\":[\"@fixture/foo\"]}\n")?
+            let _ = land_commit(root, [], "chore: renumber the stone")?
+            let stale = prepare_stale_release(root, calls)?
+            let _ = land_commit(root, [(FIX_FILE, "export const fixed = true;\n")], "fix: repair foo")?
+            let _ = land_commit(root, [("packages/foo/feature.ts", "export const feature = 1;\n")], "feat: add a feature")?
+            put("$calls.body", "")?
+            let result = roll(root, calls, false)?
+            let carried = carried_of(result)
+            assert carried.commit == stale.commit && carried.reason == "ReleaseSourceChanged"
+            assert result.status == "created"
+            assert result.stones.len() == 3 && result.stones[0] == "0002-testtest"
+            assert result.stones[1].starts_with("0003-") && result.stones[2].starts_with("0004-")
+        }
+    }
+}
+
 test "carry: never carries a sound release, at the tip or after later commits" {
     provide { std.sys.Host } {
         provide { Child.Fixed(git_test_env()) } {

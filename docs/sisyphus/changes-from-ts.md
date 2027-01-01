@@ -47,6 +47,7 @@ Sisyphus up to 0.17 was written in TypeScript and ran on Bun. Since 0.18 it is a
 | `commits.skip.authors` is compared without regard to case, as `pr.skip` labels and authors are. 0.17 compared commit authors exactly. | The configuration guide promises case-insensitive authors for both skip rules, and Git author names vary in case. |
 | A breaking note cut at 240 characters is never cut inside a character. | 0.17 could leave half of an emoji in the note. |
 | When the id in a malformed stone file is a list or an object, the message shows it as JSON. | Blood has no JavaScript `String()`. |
+| A new stone is numbered one more than the highest number among the pending stones rather than one more than their count; ids that start with no number, or with one above 1,000,000,000, are ignored. | Deleting a stone no longer lets the next one reuse its number, which could place it before an older stone in listings and changelogs. |
 
 ## Release
 

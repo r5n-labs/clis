@@ -166,8 +166,7 @@ priv fn delete_stone(root: str, config: Config, id: str) needs { std.sys.Fs } fa
 
 /// Creates and saves a stone from `data` under the next id.
 priv fn add_stone(root: str, config: Config, data: Stone) -> Stone needs { std.sys.Fs, std.sys.Random } fails { clikit.Fault } {
-    let count = stone_ids(root, config)?.len()
-    let s = create_stone(data, count)?
+    let s = create_stone(data, highest_stone_number(stone_ids(root, config)?))?
     save_stone(root, config, s)?
     s
 }
