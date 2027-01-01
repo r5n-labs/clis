@@ -38,7 +38,7 @@ ari run --all --json
 state
 turns
 "#),
-("interrupt-setup", r#"project ',"run":{"setup":[["sh","-c","if [ \"$(basename \"$PWD\")\" = b ] && [ ! -e ../../../passed ]; then : >../../../setting; while [ ! -e ../../../passed ]; do sleep 0.1; done; fi"]]}'
+("interrupt-setup", r#"project ',"run":{"setup":[["sh","-c","if [ \"$(basename \"$PWD\")\" = b ] && [ ! -e ../../../passed ]; then : >../../../setting; n=0; while [ ! -e ../../../passed ] && [ $n -lt 1200 ]; do n=$((n + 1)); sleep 0.1; done; if [ ! -e ../../../passed ]; then echo passed did not appear within 120 seconds >&2; exit 1; fi; fi"]]}'
 agent "$WORK"
 ready a
 ready b
@@ -72,7 +72,7 @@ ari run --all
 state
 turns
 "#),
-("interrupt-verify", r#"CHECK="if [ -e other.txt ] && [ ! -e $HOME/passed ]; then : >$HOME/verifying; while [ ! -e $HOME/passed ]; do sleep 0.1; done; fi; ls d/file.txt"
+("interrupt-verify", r#"CHECK="if [ -e other.txt ] && [ ! -e $HOME/passed ]; then : >$HOME/verifying; n=0; while [ ! -e $HOME/passed ] && [ \$n -lt 1200 ]; do n=\$((n + 1)); sleep 0.1; done; if [ ! -e $HOME/passed ]; then echo passed did not appear within 120 seconds >&2; exit 1; fi; fi; ls d/file.txt"
 project "$REVIEWED"
 agent "$DESIGN; $WORK"
 ready d 'pack: "feature"' "criteria: [{ id: \"AC-1\", text: \"d/file.txt exists\", checks: [feature] }]" "checks: { feature: { run: \"$CHECK\" } }"

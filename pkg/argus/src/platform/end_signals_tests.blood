@@ -66,7 +66,7 @@ priv fn ended_run(move child: std.sys.IoChild) -> str needs { std.sys.Process } 
 }
 
 /// Waits until the processes that wrote their numbers into `$home/running` are gone.
-priv fn await_no_requests(home: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError, std.Malformed } {
+priv fn await_no_requests(home: str) needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError, std.Malformed, clikit.Fault } {
     let dir = std.path.join(home, "running")
     for name in names_in(dir)? {
         let pid = std.num.parse_u64(std.sys.Fs.read_text(std.path.join(dir, name))?.trim()) ?? 0
@@ -75,7 +75,7 @@ priv fn await_no_requests(home: str) needs { std.sys.Fs, std.sys.Process, std.sy
             if !process_alive(pid) { break }
             std.sys.Clock.sleep(SIGNAL_POLL)
         }
-        assert !process_alive(pid)
+        if process_alive(pid) { fail clikit.fault("Error", "The request $pid of $name is still running after 15 seconds", "") }
     }
 }
 

@@ -206,7 +206,7 @@ test "presence: the program of the dialog gets its words and three variables, an
             let name = "helper-$sig"
             std.sys.Fs.remove(std.path.join(dir, "dialog.pid")) ?? ()
             start_background(dir, name, ["sh", "-c", "cd \"$$0\"; exec \"$$@\"", dir.clone(), "${package_root()?}/.build/helper", "presence", "dialog", program.clone()], [("HOME", .Some(dir.clone())), ("TMPDIR", .Some(dir.clone()))])?
-            assert appears(std.path.join(dir, "dialog.pid"), LOOKS_FOR_FILE)
+            must_appear(std.path.join(dir, "dialog.pid"), "The dialog of the presence helper")?
             let pid = leading_integer(read_file("$dir/dialog.pid")?) ?? 0
             signal_background(dir, name, sig)?
             assert background_exit(dir, name)? == 128 + sig.to_i64()

@@ -86,7 +86,7 @@ priv fn stop_one_worker(dir: str, script: str) needs { Programs, FileMode } fail
     }
     let ready = appears(std.path.join(dir, "a.ready"), LOOKS_FOR_FILE)
     stop_workers(move started)
-    assert ready
+    if !ready { fail plain_fault("The worker a did not write a.ready") }
 }
 
 test "worker: one that does not end when it is told to is killed after fifteen seconds, and nobody waits for one that does" {

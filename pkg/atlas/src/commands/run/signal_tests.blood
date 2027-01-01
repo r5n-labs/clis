@@ -2,7 +2,7 @@ namespace atlas
 
 /// `atlas run` with no terminal around a recorder of `sig` in `mode`, after `wrapper`, with `sig`
 /// sent to Atlas as `target` says.
-priv fn detached_case(t: std.r#test.TempDir, wrapper: [str], sig: std.sys.Signal, mode: str, target: Target) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Env, std.sys.Clock } fails { std.sys.IoError } {
+priv fn detached_case(t: std.r#test.TempDir, wrapper: [str], sig: std.sys.Signal, mode: str, target: Target) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
     reset_interrupts()
     let f = files_in(t)?
     let argv = atlas_words(recorder_words(f, wrapper, sig, mode))
@@ -10,7 +10,7 @@ priv fn detached_case(t: std.r#test.TempDir, wrapper: [str], sig: std.sys.Signal
 }
 
 /// Like `observe`, but signals the process it started itself: Atlas, run without `script`.
-priv fn observe_atlas(f: Files, argv: [str], sig: std.sys.Signal, target: Target) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+priv fn observe_atlas(f: Files, argv: [str], sig: std.sys.Signal, target: Target) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
     let child = start_detached(f, argv)?
     let atlas = child.pid()
     let .Some(report) = wait_ready(f) else {
@@ -242,14 +242,15 @@ priv fn stderr_of_shell(script: str) -> str needs { std.sys.Process, std.sys.Fs,
     let t = std.r#test.TempDir.with_prefix("atlas-reader")?
     defer std.r#test.TempDir.close_quiet(move t)
     let f = files_in(t)?
-    let _ = exit_of(start_detached(f, ["/bin/sh", "-c", script.clone(), atlas_bin()])?)
+    let marker = std.path.join(f.work, "reader-gone")
+    let _ = exit_of(start_detached(f, ["/bin/sh", "-c", script.clone(), atlas_bin(), marker])?)
     std.sys.Fs.read_text(f.out)?
 }
 
 test "run:signal a reader that went away leaves Atlas with exit code 0, not with a signal" {
     provide { std.sys.Host } {
         for words in ["--help", "--help --json", "--version"] {
-            assert stderr_of_shell("{ sleep 0.3; \"$$0\" $words; echo \"code $$?\" >&2; } | true")? == "code 0\n"
+            assert stderr_of_shell("{ while [ ! -e \"$$1\" ]; do sleep 0.01; done; \"$$0\" $words; echo \"code $$?\" >&2; } | { exec 0<&-; : > \"$$1\"; }")? == "code 0\n"
         }
     }
 }
@@ -257,7 +258,7 @@ test "run:signal a reader that went away leaves Atlas with exit code 0, not with
 test "run:signal a reader of both streams that went away leaves a failure its own exit code" {
     provide { std.sys.Host } {
         for words in ["--nope", "--nope --json"] {
-            assert stderr_of_shell("{ sleep 0.3; \"$$0\" $words 2>&1; echo \"code $$?\" >&2; } | true")? == "code 2\n"
+            assert stderr_of_shell("{ while [ ! -e \"$$1\" ]; do sleep 0.01; done; \"$$0\" $words 2>&1; echo \"code $$?\" >&2; } | { exec 0<&-; : > \"$$1\"; }")? == "code 2\n"
         }
     }
 }

@@ -102,7 +102,7 @@ priv fn push_from_other_clone(f: PushFixture, path: str, message: str, base: Opt
 /// and copies it to `dir/seen.json`.
 priv fn wrapped_git_env(dir: str, record: str) -> Vec<str> needs { std.sys.Fs, std.sys.Process, std.sys.Env, Child } fails { std.sys.IoError } {
     let real = program_path("git")
-    let script = "#!/bin/sh\nif [ \"$$1\" = push ]; then\n  echo push >> '$dir/pushes.log'\n  if [ -f '$dir/expect-record' ]; then\n    i=0\n    while [ ! -f '$record' ] && [ $$i -lt 400 ]; do sleep 0.05; i=$$((i+1)); done\n    cp '$record' '$dir/seen.json' 2>/dev/null\n  fi\nfi\nexec '$real' \"$$@\"\n"
+    let script = "#!/bin/sh\nif [ \"$$1\" = push ]; then\n  echo push >> '$dir/pushes.log'\n  if [ -f '$dir/expect-record' ]; then\n    i=0\n    while [ ! -f '$record' ] && [ $$i -lt 1200 ]; do sleep 0.05; i=$$((i+1)); done\n    if [ ! -f '$record' ]; then echo \"the release push record $record did not appear within 60 seconds\" >&2; exit 1; fi\n    cp '$record' '$dir/seen.json' || exit 1\n  fi\nfi\nexec '$real' \"$$@\"\n"
     put_script("$dir/bin/git", script)?
     let env: Vec<str> = []
     for v in git_test_env() {

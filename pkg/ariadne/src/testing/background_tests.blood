@@ -10,7 +10,7 @@ priv fn start_background(control: str, name: str, argv: [str], vars: [(str, Opti
     let words: Vec<str> = ["sh", "-c", BACKGROUND, std.path.join(control, name)]
     for w in argv { words.push(w.clone()) }
     let _ = run_program(Program { argv: words, vars: vars.to_vec() })?
-    let _ = appears(std.path.join(control, "$name.pid"), LOOKS_FOR_FILE)
+    if !appears(std.path.join(control, "$name.pid"), LOOKS_FOR_FILE) { fail plain_fault("$name did not write its pid file") }
 }
 
 /// Whether the file `path` appears within `looks` hundredths of a second.
@@ -20,6 +20,16 @@ priv fn appears(path: str, looks: u64) -> bool needs { std.sys.Fs, std.sys.Clock
         std.sys.Clock.sleep(std.time.millis(10))
     }
     exists_at(path)
+}
+
+/// Fails with `what` when `path` is not there within thirty seconds.
+priv fn must_appear(path: str, what: str) needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    if !appears(path, LOOKS_FOR_FILE) { fail plain_fault("$what did not appear at $path") }
+}
+
+/// Fails with `what` when `path` is still there after thirty seconds.
+priv fn must_disappear(path: str, what: str) needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    if !disappears(path, LOOKS_FOR_FILE) { fail plain_fault("$what is still there at $path") }
 }
 
 /// Whether the file `path` is gone within `looks` hundredths of a second.

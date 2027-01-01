@@ -71,8 +71,8 @@ test "regression: what git keeps for a worktree it could not finish goes by hand
     }
 }
 
-/// A `git` that says when it begins to remove a worktree, and takes its time for it.
-priv const SLOW_REMOVAL: str = "case \"$$*\" in *'worktree remove'*) : >\"$$CONTROL/removing\"; sleep 0.6;; esac\n"
+/// A `git` that says when it begins to remove a worktree, and waits until the test lets it go.
+priv const SLOW_REMOVAL: str = "case \"$$*\" in *'worktree remove'*) : >\"$$CONTROL/removing\"; n=0; while [ ! -e \"$$CONTROL/release\" ] && [ \"$$n\" -lt 300 ]; do n=$$((n + 1)); sleep 0.1; done; [ -e \"$$CONTROL/release\" ] || { echo \"the test did not release the removal of the worktree\" >&2; exit 1; };; esac\n"
 /// A `git` that says when it has made a worktree, and does not end.
 priv const SLOW_ADDITION: str = "case \"$$*\" in *'worktree add'*) \"$$REAL_GIT\" \"$$@\"; : >\"$$CONTROL/started\"; sleep 60;; esac\n"
 
@@ -87,15 +87,16 @@ priv fn interrupt_regression(dir: str, name: str, sig: i32, shim: str, again: bo
     }
     let .Some(git) = absolute_program("git") else { fail plain_fault("There is no git") }
     put(std.path.join(home, "bin/git"), "#!/bin/sh\nREAL_GIT='$git' CONTROL='$home'\n${shim}exec '$git' \"$$@\"\n")?
-    let check = "case \"$$PWD\" in *ari-base-*) echo $$$$ >'$home/pid'; : >'$home/started'; sleep 60;; esac; exit 1"
+    let check = "case \"$$PWD\" in *ari-base-*) echo $$$$ >'$home/pid.new'; mv '$home/pid.new' '$home/pid'; : >'$home/started'; sleep 60;; esac; exit 1"
     let vars: Vec<(str, Option<str>)> = [("HOME", .Some(home.clone())), ("TMPDIR", .Some(home.clone())), ("PATH", .Some("$home/bin:${std.sys.Env.var("PATH") ?? ""}"))]
     start_background(home, "gate", ["${package_root()?}/.build/helper", "regression", root.clone(), "base", check], vars)?
-    assert appears(std.path.join(home, "started"), LOOKS_FOR_FILE)
+    must_appear(std.path.join(home, "started"), "The check of the base worktree")?
     assert base_leftovers(home)?.len() == 1 && kept_worktrees(root)?.len() == 2
     signal_background(home, "gate", sig)?
     if again {
-        assert appears(std.path.join(home, "removing"), LOOKS_FOR_FILE)
+        must_appear(std.path.join(home, "removing"), "The removal of the worktree")?
         signal_background(home, "gate", sig)?
+        put(std.path.join(home, "release"), "")?
     }
     assert background_exit(home, "gate")? == 128 + sig.to_i64()
     assert_same("$name: what the gate says", "", read_file(std.path.join(home, "gate.err"))?)

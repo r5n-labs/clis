@@ -79,7 +79,7 @@ test "supervise: a TypeScript supervisor refuses beside a Blood one, and a Blood
 
         let held = std.path.join(t.path(), "held")
         spawn_perl(HOLDING_SUPERVISOR, [home.clone(), held.clone()])?
-        assert appears(held)
+        must_appear(held, "The holding supervisor")?
         let holder = text_at(held)
         let mine = try take_supervisor_lock(t.path())
         let theirs_kept = text_at(supervisor_pid_path(home)) == holder

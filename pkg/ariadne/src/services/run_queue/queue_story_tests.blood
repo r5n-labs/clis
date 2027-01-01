@@ -198,9 +198,11 @@ priv fn queue_act(root: str, what: str, args: [std.json.Value]) -> std.json.Valu
                     .Err(f) => { failed = .Some(f) },
                 }
             }
-            for id in ids { let _ = appears(std.path.join(root, "$id.ready"), LOOKS_FOR_FILE) }
+            let missing: Vec<str> = []
+            for id in ids { if !appears(std.path.join(root, "$id.ready"), LOOKS_FOR_FILE) { missing.push(id.clone()) } }
             stop_workers(move started)
             if failed is .Some(f) { fail f.clone() }
+            if !missing.is_empty() { fail plain_fault("The workers ${std.text.join(missing, ", ")} did not become ready") }
             .Null
         },
         _ => if PATHLESS_ACTS.any({ act => act == what }) { git_act(run_paths_under("", ""), root, what, args)? } else { lease_act(root, what, args)? },

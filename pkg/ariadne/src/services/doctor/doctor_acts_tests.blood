@@ -80,7 +80,7 @@ priv fn await_cleared(pid: i64) needs { UserPlaces } fails { clikit.Fault } {
 }
 
 priv fn told_group(root: str, pid: i64, has_leader: bool, runs: bool) -> std.json.Value needs { UserPlaces } fails { clikit.Fault } {
-    let _ = appears(join_path(dir_name(root), "member"), LOOKS_FOR_FILE)
+    if !appears(join_path(dir_name(root), "member"), LOOKS_FOR_FILE) { fail plain_fault("The group did not write the pid of its member") }
     let path = join_path(root, DOCTOR_LEASE)
     let lease = parse_js(read_file(path) ?? "") ?? std.json.Value.Null
     let start: str = if has_leader { start_token(pid)? ?? "" } else { "gone" }

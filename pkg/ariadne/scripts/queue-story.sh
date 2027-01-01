@@ -52,13 +52,13 @@ agent() {
   cat >"$HOME/agent.sh" <<AGENT
 id=\$(basename "\$PWD")
 lead() { echo \$\$ >"$HOME/lead.\$id"; mv "$HOME/lead.\$id" "$HOME/\$id.leader"; }
-hold() { looks=0; until [ -e "$HOME/\$1" ] || [ "\$looks" -ge $LOOKS ]; do looks=\$((looks + 1)); sleep 0.1; done; }
-awaits() { looks=0; until "\$@" 2>/dev/null || [ "\$looks" -ge $LOOKS ]; do looks=\$((looks + 1)); sleep 0.1; done; }
+hold() { looks=0; until [ -e "$HOME/\$1" ]; do looks=\$((looks + 1)); if [ "\$looks" -ge $LOOKS ]; then echo "the file \$1 did not appear within 120 seconds" >&2; return 1; fi; sleep 0.1; done; }
+awaits() { looks=0; until "\$@" 2>/dev/null; do looks=\$((looks + 1)); [ "\$looks" -lt $LOOKS ] || { echo "this does not happen: \$*" >&2; exit 70; }; sleep 0.1; done; }
 say() { echo "\$id \$1" >>"$HOME/order"; }
 heard() { awaits grep -qx "\$1 \$2" "$HOME/order"; }
 landed() { awaits '$GIT' -C "$HOME/project" cat-file -e "ari/integration:\$1/file.txt"; }
 stands() { awaits grep -q "\"state\": *\"\$2\"" "$HOME/project/.git/ari/run/tasks/\$1.json"; }
-noted() { until grep -Eq "\"pgid\": ?\$\$(,|\\$)" "$HOME/project/.git/ari/run/tasks/\$id.json"; do sleep 0.05; done; }
+noted() { looks=0; until grep -Eq "\"pgid\": ?\$\$(,|\\$)" "$HOME/project/.git/ari/run/tasks/\$id.json"; do looks=\$((looks + 1)); [ "\$looks" -lt $LOOKS ] || { echo "the lease of \$id names no process group" >&2; return 1; }; sleep 0.05; done; }
 end_run() { noted; "$HOME/bin/end-run" "\$1"; }
 end_worker() { noted; [ "\$PPID" -gt 1 ] && kill "-\$1" "\$PPID"; }
 printf '%s %s\n' "\$id" "\$ARI_RUN" >>"$HOME/turns"
@@ -75,7 +75,7 @@ notified() { printf ',"run":{"notify":{"command":["sh","-eu","%s/notify.sh"]%s}%
 notifier() {
   cat >"$HOME/notify.sh" <<NOTIFIER
 event=\$(cat)
-hold() { looks=0; until [ -e "$HOME/\$1" ] || [ "\$looks" -ge $LOOKS ]; do looks=\$((looks + 1)); sleep 0.1; done; }
+hold() { looks=0; until [ -e "$HOME/\$1" ]; do looks=\$((looks + 1)); if [ "\$looks" -ge $LOOKS ]; then echo "the file \$1 did not appear within 120 seconds" >&2; return 1; fi; sleep 0.1; done; }
 $1
 printf '%s\n' "\$event" >>"$HOME/events"
 NOTIFIER
@@ -151,7 +151,7 @@ RECORD
 git_with() {
   cat >"$HOME/meddle.sh" <<MEDDLE
 once() { mkdir "$HOME/once-\$1" 2>/dev/null; }
-hold() { looks=0; until [ -e "$HOME/\$1" ] || [ "\$looks" -ge $LOOKS ]; do looks=\$((looks + 1)); sleep 0.1; done; }
+hold() { looks=0; until [ -e "$HOME/\$1" ]; do looks=\$((looks + 1)); if [ "\$looks" -ge $LOOKS ]; then echo "the file \$1 did not appear within 120 seconds" >&2; return 1; fi; sleep 0.1; done; }
 kill_parent() { [ "\$PPID" -gt 1 ] && kill -9 "\$PPID"; }
 $1
 MEDDLE

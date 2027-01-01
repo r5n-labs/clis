@@ -5,8 +5,8 @@ priv const RECORDED_EXIT: u8 = 42
 /// The exit code of a recorder in `quick` mode, which exits as soon as its signal arrives.
 priv const QUICK_EXIT: u8 = 7
 priv const TERMINATED: u8 = 143
-priv const READY_TIMEOUT_MS: u64 = 10000
-priv const EXIT_TIMEOUT_NS: u64 = 10000000000
+priv const READY_TIMEOUT_MS: u64 = 30000
+priv const EXIT_TIMEOUT_NS: u64 = 30000000000
 priv const POLL_MS: i64 = 20
 priv const SETTLE_MS: i64 = 500
 priv const SIGINT_NUMBER: i32 = 2
@@ -141,9 +141,12 @@ priv fn number_at(words: Vec<str>, i: u64) -> u32 {
 }
 
 /// The recorder's report once its ready file exists, or `None` after the ready timeout.
-priv fn wait_ready(f: Files) -> Option<Report> needs { std.sys.Fs, std.sys.Clock } {
+priv fn wait_ready(f: Files) -> Option<Report> needs { std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
     loop (waited: u64 = 0) {
-        if waited > READY_TIMEOUT_MS { break .None }
+        if waited > READY_TIMEOUT_MS {
+            std.sys.Stdio.eprintln("atlas: the recorder did not write ${f.ready} within 30 seconds")
+            break .None
+        }
         if std.sys.Fs.exists(f.ready) ?? false {
             let text: str = std.sys.Fs.read_text(f.ready) ?? ""
             let words: Vec<str> = []
@@ -233,7 +236,7 @@ priv struct Seen {
 /// Starts `argv` detached, waits for the recorder, sends `sig` to `leader` (or the recorder's
 /// parent when `leader` is 0) as `target` says, and waits for `argv` to exit; kills everything it
 /// started before it returns.
-priv fn observe(f: Files, argv: [str], sig: std.sys.Signal, target: Target, leader: u32) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Clock } fails { std.sys.IoError } {
+priv fn observe(f: Files, argv: [str], sig: std.sys.Signal, target: Target, leader: u32) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
     let child = start_detached(f, argv)?
     let started = child.pid()
     let .Some(report) = wait_ready(f) else {

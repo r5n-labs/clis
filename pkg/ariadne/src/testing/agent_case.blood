@@ -81,6 +81,7 @@ priv fn wait_for_go(root: str, pid: i64) -> Result<(), clikit.Fault> needs { std
             if exists_at(std.path.join(root, "go")) { return .Ok(()) }
             pause(10)?
         }
+        fail plain_fault("The held program was not let go")
     }
 }
 

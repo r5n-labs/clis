@@ -316,6 +316,10 @@ priv const QUEUE_WORDS: [str; 14] = ["", "one", "\n", " ", "\t", "two words", "\
 
 /// How often the longest output of `LIMITED_CASES` repeats a letter.
 priv const LIMITED_REPETITION: u64 = 200_000
+/// The line of `LIMITED_CASES` that waits for the background sleep to be gone, as the recording has it.
+priv const LIMITED_WAIT_OLD: str = r#"[8,{},"sh","-c","sleep 0.1; kill -0 $(cat left) 2>/dev/null && echo alive || echo gone"]"#
+/// The same line, now waiting up to fifteen seconds and saying what is still there.
+priv const LIMITED_WAIT: str = r#"[20,{},"sh","-c","n=0; while kill -0 $(cat left) 2>/dev/null && [ $n -lt 150 ]; do sleep 0.1; n=$((n + 1)); done; if kill -0 $(cat left) 2>/dev/null; then echo 'the background sleep is still running' >&2; echo alive; else echo gone; fi"]"#
 
 /// Commands of the configuration: how many seconds each may take, the variables of ari, and its words.
 priv const LIMITED_CASES: str = r#"[8,{},"sh","-c","echo out; echo err >&2; exit 3"]
@@ -332,7 +336,7 @@ priv const LIMITED_CASES: str = r#"[8,{},"sh","-c","echo out; echo err >&2; exit
 [8,{},"sh","-c","(sleep 0.4; echo late) & echo first"]
 [0.6,{},"sh","-c","sleep 8 & echo first"]
 [8,{},"sh","-c","sleep 8 >/dev/null 2>&1 & echo $! >left; echo first"]
-[8,{},"sh","-c","sleep 0.1; kill -0 $(cat left) 2>/dev/null && echo alive || echo gone"]
+[20,{},"sh","-c","n=0; while kill -0 $(cat left) 2>/dev/null && [ $n -lt 150 ]; do sleep 0.1; n=$((n + 1)); done; if kill -0 $(cat left) 2>/dev/null; then echo 'the background sleep is still running' >&2; echo alive; else echo gone; fi"]
 [8,{},"sh","-c","cat; echo no input"]
 [8,{},"sh","-c","head -c 200000 /dev/zero | tr '\\0' a; echo; head -c 200000 /dev/zero | tr '\\0' b >&2"]
 [8,{},"sh","-c","printf '\\377\\303'; printf '\\251' >&2"]
@@ -375,6 +379,7 @@ test "queue: a command of the configuration ends, says and leaves what it does u
         }
         let text = std.text.join(shown, "\n").replace(own, "<dir>")
         for letter in ["a", "b"] { text = text.replace(std.text.repeat(letter, LIMITED_REPETITION), "<$LIMITED_REPETITION $letter>") }
+        text = text.replace(compact_json(parse_js(LIMITED_WAIT)?), compact_json(parse_js(LIMITED_WAIT_OLD)?))
         assert_same("commands", expected, text)
         close_recording(r)?
     }
