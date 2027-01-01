@@ -1,21 +1,35 @@
 namespace hydra
 
-test "alert: a supervisor delivers what a pass raised, and says when the queue is damaged" {
+/// The lines one supervisor pass of the home in `root` logs at `offset_ms` under the virtual clock.
+priv fn pass_lines(mut s: Supervisor, offset_ms: i64) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, clikit.Sys, Child, Groups } {
+    let said: str = provide { std.sys.Clock.Test, std.sys.Stdio.Capture } {
+        std.sys.Clock.Test.advance(std.time.millis(PASSES_START_MS + offset_ms))
+        supervise_pass(mut s)
+        std.sys.Stdio.Capture.stdout_text() ?? "not UTF-8"
+    }
+    without_times(said).split("\n")
+}
+
+test "alert: a supervisor delivers what a pass raised" {
     provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let r = recording("alert-passes")?
+        let expected = answer(mut r, "alert-passes")?
+        close_recording(r)?
         let records = [record_text("r-1", 1, "running"), record_text("r-2", 2, "running")]
         let settings = PASSES_CONFIG.replace("<records>", std.text.join(records.to_vec(), ","))
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path().clone()
+        build_supervised(root, records, ["r-1", "r-2"])?
         let steps = [
             listed([(1, "r-1", "online", false), (2, "r-2", "online", false)]),
             do_with("tool", "sink", KEEPING_SINK),
             do_with("put", ".hydra/config.json", settings.replace("{\"defaultProfile\"", "{\"alerts\":${COMMAND_ALERTS},\"defaultProfile\"")),
             pass_at(0),
             pass_at(15_000),
-            do_with("put", ".hydra/alerts/queue.json", "damaged"),
-            step("kill", "r-1"),
-            pass_at(30_000),
-            pass_at(45_000),
         ]
-        assert_same_passes("alert-passes", records, ["r-1", "r-2"], SuperviseOptions {}, steps)?
+        let mine: str = provide { Child.Fixed(site_vars(root)) } { run_passes(root, SuperviseOptions {}, steps)? }
+        assert_same("alert-passes", expected.split("\n# pass 30000")[0].clone(), mine)
     }
 }
 
@@ -39,20 +53,121 @@ test "alert: a delivery that cannot be kept, and a wrong Discord root, are lines
         let vars = alert_vars(root)?
         provide { Child.Fixed(vars.clone()) } {
             let lines = lines_of_pass(root)
-            assert lines.len() == 2 && lines[0].starts_with("pass failed: Cannot read the alert queue ")
+            assert lines.len() == 2 && lines[0].starts_with("alerts unavailable: Cannot read the alert queue ")
         }
         std.sys.Fs.remove(std.path.join(root, ".hydra/alerts"))?
         put_mode(root, "sink", "0755", "#!/bin/sh\n/bin/rm -rf '$root/.hydra/alerts'\necho x > '$root/.hydra/alerts'\n")?
         put_mode(root, "webhook", "0600", "")?
         provide { Child.Fixed(vars.clone()) } {
             let queue = open_course_queue(root)?
-            raise_alert(mut queue, Alert { reason: .Test })?
+            raise_alert(mut queue, Alert { reason: .Test })
             let lines = lines_of_pass(root)
             assert lines.len() == 2 && lines[0].starts_with("alert delivery failed: Cannot ")
         }
         provide { Child.Fixed(with_var(vars, DISCORD_API_ENV, "ftp://x")) } {
-            assert lines_of_pass(root)[0] == "pass failed: HYDRA_DISCORD_API_URL is not an API root Hydra may send its Discord secrets to"
+            assert lines_of_pass(root)[0] == "alerts unavailable: HYDRA_DISCORD_API_URL is not an API root Hydra may send its Discord secrets to"
         }
+    }
+}
+
+test "alert: a damaged queue does not stop a pass and is left untouched" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path().clone()
+        let records = [record_text("r-1", 1, "running")]
+        build_supervised(root, records, ["r-1"])?
+        let settings = PASSES_CONFIG.replace("<records>", records[0].clone()).replace("<root>", root).replace("{\"defaultProfile\"", "{\"alerts\":${COMMAND_ALERTS.replace("<root>", root)},\"defaultProfile\"")
+        put(std.path.join(root, ".hydra/config.json"), settings)?
+        put_mode(root, "sink", "0755", KEEPING_SINK.replace("<root>", root))?
+        let queue_path = alert_queue_path(std.path.join(root, ".hydra"))
+        put(queue_path, "damaged")?
+        let before = std.sys.Fs.read(queue_path)?
+        let vars = site_vars(root)
+        let s = new_supervisor(Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }, SuperviseOptions { check_interval_ms: 0, reconcile_interval_ms: 0 })
+        let lines = provide { Child.Fixed(vars.clone()) } { pass_lines(mut s, 0) }
+        let pid = read_pid(std.path.join(root, "runners/r-1")) ?? 0
+        provide { Child.Fixed(vars) } { end_and_wait(pid, root)? }
+        assert std.sys.Fs.read(queue_path)? == before
+        assert !std.sys.Fs.exists(std.path.join(root, "sent"))?
+        assert lines[0].starts_with("alerts unavailable: The alert queue ") && lines[0].contains("damaged")
+        assert lines.any(|l| l == "main/r-1 was not running; started it (attempt 1)")
+        assert lines.any(|l| l == "detail it was not running and was started again (attempt 1)")
+    }
+}
+
+test "alert: a refused Discord root does not stop a pass and leaves the queue untouched" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path().clone()
+        let records = [record_text("r-1", 1, "running")]
+        build_supervised(root, records, ["r-1"])?
+        let settings = PASSES_CONFIG.replace("<records>", records[0].clone()).replace("<root>", root).replace("{\"defaultProfile\"", "{\"alerts\":${WEBHOOK_ALERTS.replace("<root>", root)},\"defaultProfile\"")
+        put(std.path.join(root, ".hydra/config.json"), settings)?
+        let queue_path = alert_queue_path(std.path.join(root, ".hydra"))
+        put(queue_path, "{\"messages\":[],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}\n")?
+        let before = std.sys.Fs.read(queue_path)?
+        let vars = with_var(site_vars(root), DISCORD_API_ENV, "ftp://x")
+        let s = new_supervisor(Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }, SuperviseOptions { check_interval_ms: 0, reconcile_interval_ms: 0 })
+        let lines = provide { Child.Fixed(vars.clone()) } { pass_lines(mut s, 0) }
+        let pid = read_pid(std.path.join(root, "runners/r-1")) ?? 0
+        provide { Child.Fixed(vars) } { end_and_wait(pid, root)? }
+        assert std.sys.Fs.read(queue_path)? == before
+        assert lines[0] == "alerts unavailable: HYDRA_DISCORD_API_URL is not an API root Hydra may send its Discord secrets to"
+        assert lines.any(|l| l == "main/r-1 was not running; started it (attempt 1)")
+    }
+}
+
+test "alert: alerts are delivered again once the queue is repaired" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path().clone()
+        let records = [record_text("r-1", 1, "running")]
+        build_supervised(root, records, ["r-1"])?
+        let settings = PASSES_CONFIG.replace("<records>", records[0].clone()).replace("<root>", root).replace("{\"defaultProfile\"", "{\"alerts\":${COMMAND_ALERTS.replace("<root>", root)},\"defaultProfile\"")
+        put(std.path.join(root, ".hydra/config.json"), settings)?
+        put_mode(root, "sink", "0755", KEEPING_SINK.replace("<root>", root))?
+        let queue_path = alert_queue_path(std.path.join(root, ".hydra"))
+        put(queue_path, "damaged")?
+        let vars = site_vars(root)
+        let s = new_supervisor(Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }, SuperviseOptions { check_interval_ms: 0, reconcile_interval_ms: 0 })
+        let first = provide { Child.Fixed(vars.clone()) } { pass_lines(mut s, 0) }
+        let first_pid = read_pid(std.path.join(root, "runners/r-1")) ?? 0
+        provide { Child.Fixed(vars.clone()) } { end_and_wait(first_pid, root)? }
+        assert first[0].starts_with("alerts unavailable: ")
+        put(queue_path, "{\"messages\":[],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}\n")?
+        let second = provide { Child.Fixed(vars.clone()) } { pass_lines(mut s, 15_000) }
+        let second_pid = read_pid(std.path.join(root, "runners/r-1")) ?? 0
+        provide { Child.Fixed(vars) } { end_and_wait(second_pid, root)? }
+        assert second.any(|l| l == "main/r-1 was not running; started it (attempt 2)")
+        assert std.sys.Fs.exists(std.path.join(root, "sent"))?
+        assert text_at(std.path.join(root, "sent")).contains("runner-down")
+    }
+}
+
+test "alert: a queue that cannot be written does not keep the other runners down" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = t.path().clone()
+        let records = [record_text("r-1", 1, "running"), record_text("r-2", 2, "running")]
+        build_supervised(root, records, ["r-1", "r-2"])?
+        let settings = PASSES_CONFIG.replace("<records>", std.text.join(records.to_vec(), ",")).replace("<root>", root).replace("{\"defaultProfile\"", "{\"alerts\":${COMMAND_ALERTS.replace("<root>", root)},\"defaultProfile\"")
+        put(std.path.join(root, ".hydra/config.json"), settings)?
+        std.sys.Fs.symlink(std.path.join(root, "missing"), std.path.join(root, ".hydra/alerts"))?
+        let vars = site_vars(root)
+        let s = new_supervisor(Place { home: std.path.join(root, ".hydra"), cwd: root.clone(), user_home: root.clone() }, SuperviseOptions { check_interval_ms: 0, reconcile_interval_ms: 0 })
+        let lines = provide { Child.Fixed(vars.clone()) } { pass_lines(mut s, 0) }
+        provide { Child.Fixed(vars) } {
+            for id in ["r-1", "r-2"] { end_and_wait(read_pid(std.path.join(root, "runners/$id")) ?? 0, root)? }
+        }
+        for id in ["r-1", "r-2"] {
+            assert lines.any(|l| l == "main/$id was not running; started it (attempt 1)")
+        }
+        assert lines.filter(|l| l.starts_with("alerts unavailable: ")).len() == 1
+        assert lines.filter(|l| l == "detail it was not running and was started again (attempt 1)").len() == 2
     }
 }
 
@@ -88,7 +203,7 @@ test "alert: the secrets of Discord reach curl's standard input alone, whatever 
             answer_with(root, "curl", 3, 0, "HTTP/1.1 404 $secret\r\n\r\n$secret", secret)?
             provide { Child.Fixed(vars), std.sys.Clock.Test } {
                 let queue = open_course_queue(root)?
-                raise_alert(mut queue, Alert { reason: .Test })?
+                raise_alert(mut queue, Alert { reason: .Test })
                 for _ in 0..3 {
                     deliver_alerts(mut queue, true)?
                     std.sys.Clock.Test.advance(std.time.millis(MAX_RETRY_MS))

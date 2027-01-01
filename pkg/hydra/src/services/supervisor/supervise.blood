@@ -86,7 +86,13 @@ priv fn supervise_pass(mut s: Supervisor) needs { std.sys.Fs, std.sys.Env, std.s
 }
 
 priv fn run_pass(mut s: Supervisor, config: Config) needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, clikit.Sys, Child, Groups } fails { clikit.Fault } {
-    let queue = open_alert_queue(s.place.home, config.alerts)?
+    let queue = match (try open_alert_queue(s.place.home, config.alerts)) {
+        .Ok(queue) => queue,
+        .Err(f) => {
+            emit_line("alerts unavailable: ${f.message}")
+            closed_alert_queue(s.place.home)
+        },
+    }
     let alive = supervise_runners(mut s, config, mut queue)?
     let github = connect_github(config)
     let now = wall_ms()

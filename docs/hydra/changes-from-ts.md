@@ -60,6 +60,7 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 | When Discord gives no answer, the reason in brackets is one of Hydra's own (`timed out after 15 s`, `the host was not found`, `no secure connection`, `the connection was closed`, `curl exited with <n>`) instead of Bun's code or number. A refused connection stays `ECONNREFUSED`. | What `curl` says can repeat the webhook URL, so Hydra never passes it on and words the exit code. |
 | Times in `alerts/queue.json` are whole milliseconds, rounded up, and its keys always come in one order. | TypeScript can write fractions when Discord asks for a wait such as 1.0005 seconds. Both versions read both. |
 | A bot sink whose `channelId` stands before its `botTokenFile` in `config.json`, and that Discord refused, is tried once more when a TypeScript Hydra takes over from a Blood one. | TypeScript compares the settings as text, in the order of the file; `hydra alerts discord` writes them in the order both versions agree on. |
+| A supervisor pass still starts and checks runners and reconciles registrations when the alert queue is damaged, unreadable or cannot be written, or a sink cannot be set up. It logs why alerts are unavailable, leaves the queue file untouched and writes alerts it raises to the log. Hydra 2 failed the whole pass. | Trouble with alerts must not leave runners that are down unstarted; a queue file Hydra does not understand must stay as it is, and an alert must not be lost silently. |
 
 ## Command line
 
