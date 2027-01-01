@@ -218,6 +218,27 @@ test "commits: unusual file names are attributed to their package" {
     }
 }
 
+test "commits: a moved file counts for the package that it left" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-moved")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            let _ = analysis_fixture(root, true)?
+            let c = config_since(root, tgit(root, ["rev-parse", "HEAD"])?)?
+            let _ = tgit(root, ["mv", "packages/foo/src/index.ts", "packages/bar/src/moved.ts"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "fix: move the parser"])?
+            let hash = tgit(root, ["rev-parse", "HEAD"])?
+            let _ = tgit(root, ["config", "diff.renames", "copies"])?
+            let groups = analyze_commits(root, c, "", false)?
+            assert groups.len() == 1 && groups[0].commits[0].packages == ["@fixture/bar", "@fixture/foo"]
+            let one = commit_from_hash(root, hash) ?? GitCommit { hash: "", subject: "", author: "", kind: "", message: "" }
+            assert one.files == ["packages/bar/src/moved.ts", "packages/foo/src/index.ts"]
+        }
+    }
+}
+
 test "commits: ranges and single commits keep framing, bodies and exact paths" {
     provide { std.sys.Host } {
         let env = git_test_env()
