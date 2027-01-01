@@ -18,6 +18,7 @@ Atlas 0.8 and earlier were written in TypeScript and ran on Bun. Since 0.9 Atlas
 - `--cwd` resolves symbolic links, as `cd` does: `atlas profiles --cwd link` uses the configs above the link's target, and `atlas run --cwd link` starts the command in the same directory as before.
 - Text output has no colour, except that a terminal shows `error:` in red and dims the hint of a failure. `NO_COLOR` and `TERM=dumb` turn that off.
 - Every expected failure carries a specific `_tag`; nothing uses the generic `Exit` any more. The [reference](reference.md#error-tags) lists them.
+- `atlas check` is new: it reports every problem of a profile resolution without writing a file or running a program.
 
 ## Configuration and environment
 

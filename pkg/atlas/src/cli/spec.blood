@@ -35,6 +35,13 @@ pub enum Cmd {
         @cli.Command(short: "p", value_name: "NAMES", help: "Comma-separated profiles to apply")
         profile: Option<str>,
     },
+    @cli.Command(help: "Check whether the Atlas env resolves, without writing or running anything")
+    Check {
+        @cli.Command(value_name: "DIR", help: "Working directory override")
+        cwd: Option<str>,
+        @cli.Command(short: "p", value_name: "NAMES", help: "Comma-separated profiles to apply")
+        profile: Option<str>,
+    },
     @cli.Command(help: "Run a command with resolved Atlas env; Atlas options go before the command")
     Run {
         @cli.Command(value_name: "DIR", help: "Working directory override")
@@ -62,7 +69,7 @@ pub fn spec() -> cli.Spec {
 pub fn exit_codes() -> Vec<(str, str)> {
     [
         ("0", "success"),
-        ("1", "failure"),
+        ("1", "failure, or check found problems"),
         ("2", "usage error"),
         ("126", "run: the command is not executable"),
         ("127", "run: the command was not found"),
@@ -101,6 +108,11 @@ pub fn command_docs() -> Vec<clikit.CommandDoc> {
                 clikit.OptionDoc { flag: "--out", short: "-o", value: "PATH", description: "Output .env path, or - to print the body to stdout" },
                 profile_doc(),
             ],
+        },
+        clikit.CommandDoc {
+            name: "check",
+            description: "Check whether the Atlas env resolves, without writing or running anything",
+            options: [cwd_doc(), profile_doc()],
         },
         clikit.CommandDoc {
             name: "run",

@@ -1,0 +1,204 @@
+namespace atlas
+
+priv fn check_mem(cwd: str, args: [str], pairs: [(str, str)]) -> clikit.Ran needs { std.sys.Fs } {
+    provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, pairs)), std.sys.Random.Fixed, clikit.Sys.Fixed(cwd.clone(), TEST_UID, Map.new()) } {
+        std.sys.Fs.make_dir_all(cwd) ?? ()
+        std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
+        run_in(args)
+    }
+}
+
+priv layer RefuseRead: std.sys.Fs needs { std.sys.Fs } {
+    fn read(path: str) -> Vec<u8> fails { std.sys.IoError } {
+        if path == "/work/app/denied.env" || path == "/work/app/denied.txt" {
+            fail std.sys.IoError { kind: .Denied, path: path.clone() }
+        }
+        let bytes = std.sys.Fs.read(path)?
+        bytes
+    }
+    ..
+}
+
+priv fn problem_tags(doc: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    let .Some(problems) = doc.get_view("problems") else { return out }
+    for i in 0..problems.len() {
+        if problems.at_view(i) is .Some(p) { out.push(clikit.str_at(p, "_tag")) }
+    }
+    out
+}
+
+test "check: a clean resolution reports the count, profiles and sorted keys without writing" {
+    provide { std.sys.MemFs } {
+        let config = "{\"defaults\":{\"profiles\":[\"base\"],\"exportFile\":\"out/.env\"},\"profiles\":{\"base\":{\"envFiles\":[\"base.env\"],\"vars\":{\"PLAIN\":\"visible-value\"},\"secrets\":{\"TOKEN\":{\"env\":\"CHECK_TOKEN\"},\"OPT\":{\"env\":\"CHECK_UNSET\",\"optional\":true},\"OPTFILE\":{\"file\":\"missing-optional.txt\",\"optional\":true}}}}}"
+        put(PROJECT_CONFIG, config)?
+        put("/work/app/base.env", "ZED_FILE=file-value\n")?
+        let text = check_mem(MEM_WORK, ["check"], [("CHECK_TOKEN", "secret-token-value")])
+        assert text.code == 0
+        assert text.out == "3 variables using base\n"
+        assert text.err == ""
+        assert !text.out.contains("visible-value") && !text.out.contains("secret-token-value") && !text.out.contains("file-value")
+        let json = check_mem(MEM_WORK, ["check", "--json"], [("CHECK_TOKEN", "secret-token-value")])
+        assert json.code == 0
+        let doc = clikit.doc_of(json.out)
+        assert doc.get_view("ok") == .Some(std.json.Value.Bool { value: true })
+        assert clikit.strings_at(doc, "profiles") == ["base"]
+        assert clikit.strings_at(doc, "keys") == ["PLAIN", "TOKEN", "ZED_FILE"]
+        let .Some(problems) = doc.get_view("problems") else { assert false; return }
+        assert problems.len() == 0
+        assert !json.out.contains("visible-value") && !json.out.contains("secret-token-value") && !json.out.contains("file-value")
+        assert !(std.sys.Fs.exists("/work/app/out/.env") ?? true)
+    }
+}
+
+test "check: no profile to apply is an empty, successful resolution" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, EMPTY_CONFIG)?
+        let text = check_mem(MEM_WORK, ["check"], [])
+        assert text.code == 0
+        assert text.out == "0 variables using none\n"
+        let json = check_mem(MEM_WORK, ["check", "--json"], [])
+        assert json.code == 0
+        let doc = clikit.doc_of(json.out)
+        assert doc.get_view("ok") == .Some(std.json.Value.Bool { value: true })
+        assert clikit.strings_at(doc, "profiles") == []
+        assert clikit.strings_at(doc, "keys") == []
+    }
+}
+
+test "check: collects every problem in order and prints no value" {
+    provide { std.sys.MemFs } {
+        let config = r#"{
+            "defaults": {"profiles": ["bad"], "exportFile": "out/.env"},
+            "profiles": {
+                "bad": {
+                    "envFiles": ["missing.env", "broken.env", "nul.env"],
+                    "vars": {"BAD_NUL": "a\u0000b", "OK": "ok-value"},
+                    "secrets": {
+                        "MISSING_ENV": {"env": "CHECK_MISSING"},
+                        "MISSING_FILE": {"file": "absent.txt"},
+                        "OPTIONAL": {"env": "CHECK_ALSO_MISSING", "optional": true}
+                    }
+                },
+                "a": {"extends": ["b"]},
+                "b": {"extends": ["a"]}
+            }
+        }"#
+        put(PROJECT_CONFIG, config)?
+        put("/work/app/broken.env", "OK=2\nline-secret-value\n")?
+        put("/work/app/nul.env", "NUL_FILE=x\u{0}y\n")?
+        let args = ["check", "-p", "a,ghost", "--json"]
+        let json = check_mem(MEM_WORK, args, [])
+        assert json.code == 1
+        assert json.err == ""
+        let doc = clikit.doc_of(json.out)
+        assert doc.get_view("ok") == .Some(std.json.Value.Bool { value: false })
+        assert clikit.strings_at(doc, "profiles") == ["bad", "b", "a"]
+        assert clikit.strings_at(doc, "keys") == ["OK"]
+        assert problem_tags(doc) == [
+            "AtlasEnvFileMissing",
+            "AtlasInvalidDotenv",
+            "AtlasNulValue",
+            "AtlasNulValue",
+            "AtlasMissingSecret",
+            "AtlasMissingSecret",
+            "AtlasProfileCycle",
+            "AtlasUnknownProfile",
+        ]
+        let .Some(problems) = doc.get_view("problems") else { assert false; return }
+        assert problems.len() == 8
+        let .Some(first) = problems.at_view(0) else { assert false; return }
+        assert clikit.str_at(first, "message") == "Atlas env file not found: /work/app/missing.env"
+        assert clikit.str_at(first, "hint") == "Create the file or remove it from the profile's envFiles"
+        let .Some(cycle) = problems.at_view(6) else { assert false; return }
+        assert clikit.str_at(cycle, "message") == "Profile inheritance cycle: a -> b -> a"
+        assert clikit.str_at(cycle, "hint") == "Remove a from the extends of b"
+        assert !json.out.contains("ok-value") && !json.out.contains("line-secret-value")
+        assert !json.out.contains("a\u{0}b") && !json.out.contains("x\u{0}y")
+        let text = check_mem(MEM_WORK, ["check", "-p", "a,ghost"], [])
+        assert text.code == 1
+        assert text.err == ""
+        assert !text.out.contains("ok-value") && !text.out.contains("line-secret-value")
+        assert text.out.contains("Atlas env file not found: /work/app/missing.env")
+        assert text.out.contains("Invalid dotenv file /work/app/broken.env: Invalid dotenv syntax at line 2: expected KEY=VALUE")
+        assert text.out.contains("Value of BAD_NUL from the vars of profile bad contains a NUL byte")
+        assert text.out.contains("Missing required secret MISSING_ENV: env CHECK_MISSING is not set")
+        assert text.out.contains("Profile inheritance cycle: a -> b -> a")
+        assert text.out.contains("Unknown Atlas profile: ghost")
+        assert text.out.contains("hint: Remove a from the extends of b")
+        let first_at = text.out.find("Atlas env file not found: /work/app/missing.env")?
+        let cycle_at = text.out.find("Profile inheritance cycle: a -> b -> a")?
+        let ghost_at = text.out.find("Unknown Atlas profile: ghost")?
+        assert first_at < cycle_at && cycle_at < ghost_at
+        assert !(std.sys.Fs.exists("/work/app/out/.env") ?? true)
+    }
+}
+
+test "check: a problem that two profiles share is reported once" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"profiles\":{\"a\":{\"envFiles\":[\"gone.env\"]},\"b\":{\"envFiles\":[\"gone.env\"]}}}")?
+        let ran = check_mem(MEM_WORK, ["check", "-p", "a,b", "--json"], [])
+        assert ran.code == 1
+        assert problem_tags(clikit.doc_of(ran.out)) == ["AtlasEnvFileMissing"]
+    }
+}
+
+test "check: reports unreadable env and secret files and invalid encoding" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"profiles\":{\"p\":{\"envFiles\":[\"denied.env\",\"latin1.env\"],\"secrets\":{\"S\":{\"file\":\"denied.txt\"}}}}}")?
+        put("/work/app/denied.env", "A=1\n")?
+        put("/work/app/denied.txt", "denied-secret-value\n")?
+        std.sys.Fs.write("/work/app/latin1.env", [65, 61, 233, 10])?
+        provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()), RefuseRead } {
+            std.sys.Fs.make_dir_all(MEM_WORK) ?? ()
+            std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
+            let ran = run_in(["check", "-p", "p", "--json"])
+            assert ran.code == 1
+            let doc = clikit.doc_of(ran.out)
+            assert problem_tags(doc) == ["AtlasReadFailed", "AtlasInvalidEncoding", "AtlasReadFailed"]
+            let .Some(problems) = doc.get_view("problems") else { assert false; return }
+            let .Some(env) = problems.at_view(0) else { assert false; return }
+            assert clikit.str_at(env, "message") == "Failed to read Atlas env file /work/app/denied.env"
+            assert clikit.str_at(env, "hint") == "Check that the path is a readable file"
+            let .Some(secret) = problems.at_view(2) else { assert false; return }
+            assert clikit.str_at(secret, "message") == "Failed to read secret file /work/app/denied.txt for S"
+            assert !ran.out.contains("denied-secret-value")
+        }
+    }
+}
+
+test "check: config failures still fail, and bad options are usage errors" {
+    provide { std.sys.MemFs } {
+        put(PROJECT_CONFIG, "{\"profiles\":")?
+        let invalid = check_mem(MEM_WORK, ["check", "--json"], [])
+        assert invalid.code == 1
+        assert clikit.error_field(invalid.out, "_tag") == "AtlasInvalidConfig"
+        assert clikit.error_field(invalid.out, "message") == "Invalid JSON in Atlas config $PROJECT_CONFIG"
+        let text = check_mem(MEM_WORK, ["check"], [])
+        assert text.code == 1
+        assert text.out == ""
+        assert text.err.contains("error: Invalid JSON in Atlas config $PROJECT_CONFIG")
+        let blank = check_mem(MEM_WORK, ["check", "--cwd", " ", "--json"], [])
+        assert blank.code == 2
+        assert clikit.error_field(blank.out, "_tag") == "UsageError"
+        let empty_profiles = check_mem(MEM_WORK, ["check", "-p", " , ", "--json"], [])
+        assert empty_profiles.code == 2
+        assert clikit.error_field(empty_profiles.out, "message") == "--profile must include at least one profile"
+        let unknown_option = check_mem(MEM_WORK, ["check", "--out", "x", "--json"], [])
+        assert unknown_option.code == 2
+        assert clikit.error_field(unknown_option.out, "message") == "Unknown option --out for check"
+    }
+}
+
+test "check: an untrusted project config is refused" {
+    let owners: Map<str, u32> = Map.new()
+    owners.insert(PROJECT_CONFIG.clone(), OTHER_UID)
+    provide { std.sys.MemFs, std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, move owners) } {
+        put(PROJECT_CONFIG, EMPTY_CONFIG)?
+        std.sys.Fs.make_dir_all(MEM_HOME)?
+        let ran = run_in(["check", "--json"])
+        assert ran.code == 1
+        assert clikit.error_field(ran.out, "_tag") == "AtlasUntrustedConfig"
+        assert ran.err.contains("error: Refusing to use Atlas config $PROJECT_CONFIG")
+    }
+}

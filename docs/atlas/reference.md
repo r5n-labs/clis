@@ -2,7 +2,7 @@
 
 Every command, the configuration, the trust model, and what scripts can rely on. The [README](../../pkg/atlas/README.md) has the installation and a quick start.
 
-- [Commands](#commands): [`init`](#init), [`profiles`](#profiles), [`export`](#export), [`run`](#run)
+- [Commands](#commands): [`init`](#init), [`profiles`](#profiles), [`export`](#export), [`check`](#check), [`run`](#run)
 - [Configuration](#configuration): [profiles](#what-a-profile-holds), [order](#order), [dotenv files](#dotenv-files), [trust model](#trust-model)
 - [Scripts and agents](#scripts-and-agents): [error tags](#error-tags), [exit codes](#exit-codes), [suggestions](#suggestions)
 - [The npm package](#the-npm-package)
@@ -17,13 +17,14 @@ Every command, the configuration, the trust model, and what scripts can rely on.
 | Run a command with the profiles applied | `atlas run [-p a,b] [--cwd <dir>] [--] <command...>` |
 | Export a dotenv file | `atlas export [-p a,b] [--cwd <dir>] [-o <path>] [-f]` |
 | Print the dotenv body | `atlas export -p env:dev --out -` |
+| Check that the profiles resolve, without writing or running anything | `atlas check [-p a,b] [--cwd <dir>]` |
 | Describe the CLI as JSON | `atlas --help --json`, `atlas <command> --help --json` |
 | Print the version | `atlas -V`, `atlas --version [--json]` |
 
 | Option | Commands | Meaning |
 | --- | --- | --- |
-| `-p`, `--profile <names>` | `export`, `run` | Profiles to apply after the default ones, separated by commas |
-| `--cwd <dir>` | `profiles`, `export`, `run` | The directory to work in instead of the current one |
+| `-p`, `--profile <names>` | `check`, `export`, `run` | Profiles to apply after the default ones, separated by commas |
+| `--cwd <dir>` | `profiles`, `check`, `export`, `run` | The directory to work in instead of the current one |
 | `-o`, `--out <path>` | `export` | The file to write, or `-` for stdout |
 | `-f`, `--force` | `export` | Overwrite an existing file |
 | `-g`, `--global` | `init` | Write `~/.atlas/config.json` |
@@ -65,6 +66,12 @@ The file is written to a temporary sibling created with mode `0600`, synced, and
 `--out -` (also `--out=-` and `-o -`) prints only the body to stdout, accepts and ignores `--force`, and is a usage error with `--json`. To write a file named `-`, pass `--out ./-`.
 
 Without a profile to apply the export fails with `AtlasNothingToExport` and writes nothing. A value that would not read back the same, such as one that holds both a newline and a double quote, fails with `DotenvUnrepresentableValue`, naming only its key.
+
+### `check`
+
+Resolves the default profiles and those given with `-p` as `export` does, but goes on after a problem and reports each of them once: an unknown profile, an inheritance cycle, a missing, unreadable or invalid env file, a missing or unreadable secret and a NUL value. Problems of the config itself, such as invalid JSON or an untrusted project config, still fail with their error tags as in every command. It never prints a value, writes a file or starts a program.
+
+Without problems the text is one line with the number of variables and the profiles applied; otherwise it has one entry per problem with its message and hint, in the order they were met. The JSON document is `{ "ok", "profiles", "keys", "problems": [{ "_tag", "message", "hint" }] }`, with the keys sorted and never their values. Exit code 0 means no problems and 1 means some were found; the document is still written to stdout. A missing optional secret is left out without a problem.
 
 ### `run`
 
@@ -182,6 +189,7 @@ ATLAS_TRUSTED_DIRS=/workspace atlas export
 | `profiles` | `{ "globalPath", "projectPath", "defaults": { "profiles", "exportFile" }, "profiles": [{ "name", "description", "layer", "path", "shadows" }] }` |
 | `profiles <profile>` | `{ "name", "layer", "path", "shadows", "profile" }` |
 | `export` | `{ "path", "profiles", "keys" }`, the key names sorted and never their values |
+| `check` | `{ "ok", "profiles", "keys", "problems": [{ "_tag", "message", "hint" }] }`, the key names sorted and never their values |
 | `--version` | `{ "name", "version" }` |
 | `--help` | `{ "name", "version", "description", "exitCodes", "options", "commands", "suggestions", "retired" }`; a command's help gives `{ "name", "description", "json", "usage", "options", "positionals" }` |
 
@@ -222,7 +230,7 @@ A failure writes `{ "error": { "_tag", "message", "hint", "exitCode", "causes" }
 | Exit code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | Failure |
+| 1 | Failure, or `atlas check` found problems |
 | 2 | Usage error or retired command |
 | 126, 127 | `atlas run` could not execute the command, or did not find it |
 | other | `atlas run` returns the command's exit code, or 128 plus the signal that ended it |

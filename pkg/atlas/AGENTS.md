@@ -30,7 +30,7 @@ Atlas is one Blood package, namespace `atlas`, built to one native executable. T
 | `src/cli/spec.blood` | the derived `std.cli` command line, `VERSION`, the hand-written option table, the retired paths, and `info()`, the one `clikit.Info` that describes atlas to the shell |
 | `src/cli/app.blood` | `exec`: argument handling, dispatch, help and the `--help --json` document |
 | `src/cli/suggest.blood` | the suggestions in global help |
-| `src/commands/init.blood`, `profiles.blood`, `export.blood` | one file per command |
+| `src/commands/init.blood`, `profiles.blood`, `export.blood`, `check.blood` | one file per command |
 | `src/commands/run/run.blood` | `atlas run`: environment, `PATH` lookup, terminal probe and the signal-forwarding loop |
 | `src/domain/text.blood`, `paths.blood` | JavaScript white space, `~` expansion, path helpers |
 | `src/domain/dotenv.blood` | dotenv parser and serialiser |
@@ -47,7 +47,7 @@ Keep every file under 1000 lines. Commands return an `Outcome` or fail with a `F
 
 ## Tests
 
-- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:`, `dotenv:`, `config:`, `init:`, `profiles:`, `export:`, and `run:cli`, `run:signal` and `run:terminal` for `atlas run`.
+- Name every test with its area prefix, because the ari checks select areas with `-k`: `cli:`, `dotenv:`, `config:`, `init:`, `profiles:`, `export:`, `check:`, and `run:cli`, `run:signal` and `run:terminal` for `atlas run`.
 - Test in process through `exec` with substituted services, or spawn `.build/atlas` through `spawn_atlas`. Prefer the binary for anything that touches real file modes, owners or concurrency.
 - In-process tests provide `std.sys.MemFs`, `std.sys.Env.Fixed(clikit.env_with(home, pairs))`, `std.sys.Random.Fixed`, `std.sys.Stdio.Capture` (inside `run_in`) and `clikit.Sys.Fixed(cwd, uid, owners)`, which reports `owners[path]` or `uid` for every other path. To make one operation fail, wrap `std.sys.Fs` in a test layer, as `RefuseRemove` in `export_tests.blood` does.
 - Binary tests make a `std.r#test.TempDir`, give it a `home` directory and pass the environment explicitly: `spawn_atlas` replaces it with `HOME`, `PATH=/usr/bin:/bin` and the pairs given. Never read the real home directory, network or user config.
