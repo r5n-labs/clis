@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "A release can wait for its approval while newer changes land. Both were then\npublished one after the other, and the second one held only the packages that\nchanged since, so the first could not simply be cancelled: its other packages\nwould never have been published.\n\nWith `release.replaceWaiting` on, `sis roll --pr` carries the stones of the\nwaiting release into the next release pull request once something newer would\nbe released. It is off by default. A release with any of its tags on origin is\nnever replaced, because a roll pushes the tags before it publishes; without\n`release.tags` and `release.push` nothing would show that, so the setting then\nhas no effect.\n\nVersions roll forward and the replaced ones stay a gap, as for a release that\ncan never be published. Reusing them would break the case in which a person\napproves the waiting release after all.",
+      "hash": "d78a859",
+      "message": "let a newer release replace one that waits for its approval (#336)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "feat(sisyphus): let a newer release replace one that waits for its approval (#336)",
+      "type": "feat"
+    }
+  ],
+  "id": "0001-c7e8c81a",
+  "message": "Features",
+  "minor": [
+    "@r5n/sisyphus"
+  ]
+}
