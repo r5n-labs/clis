@@ -16,6 +16,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. What more than one package ne
 - `notices.sh` writes `BLOOD_NOTICES.md`, the licences of the Blood library in every binary, from the pinned toolchain. Run it when you move the toolchain; CI runs it with `--check`.
 - `release-units.sh`: the release workflow's view of the units in `.sisyphus/config.json`. `plan` writes the released units and one binary job per platform to `$GITHUB_OUTPUT`; `verify <artifacts> <binaries> <commit>` checks each binary against the release commit and its SHA-256, copies them into one directory, and prints one `::error` line for each that fails.
 - `ci-passed.sh <commit>` waits until CI has passed on the files of that commit. The release calls it in place of tests of its own.
+- `cancel-waiting-releases.sh <commit>` cancels the release runs that wait for their approval and whose packages the release of that commit all holds. A run that publishes, or that alone holds a package, is left alone.
 - `file-size.sh` fails on a tracked `.blood`, `.sh`, `.js` or `.mjs` file over 1000 lines, except files that `.gitattributes` calls `linguist-generated`.
 - `pack-stand-ins.sh <directory>` packs all packages of all CLIs with stand-in programs, and `install-test.sh <directory>` installs them and starts every command. Neither needs a toolchain of Blood.
 - `npm-fixture.sh`, `registry.js` and `at-terminal.sh`: for tests that install packages. An npm with a home of its own, a registry on the loopback address that serves a directory of tarballs, and a terminal that types an answer.
@@ -28,7 +29,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. What more than one package ne
 
 | Name | Guards |
 |------|--------|
-| `release-units`, `file-size`, `ci-passed` | the programs above |
+| `release-units`, `file-size`, `ci-passed`, `cancel-waiting-releases` | the programs above |
 | `ci-workflow`, `release-workflow`, `ariadne-verify` | triggers, rights, order and pins of the workflows, and the scripts of their steps, which run in a fixture as GitHub runs them |
 | `blood-installer` | `install-blood.sh` with a stand-in for `curl` |
 | `packaging` | the launchers, manifests, versions and schema addresses of the five CLIs, the digests of the generated tables of ariadne, and that ariadne waits and writes through its `platform/` |
