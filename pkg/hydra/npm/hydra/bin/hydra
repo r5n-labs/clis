@@ -70,7 +70,8 @@ if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _hydra_platform=${_hydra_platform}li
 if [ -e /lib/ld-linux-aarch64.so.1 ]; then _hydra_platform=${_hydra_platform}linux-arm64; fi
 if [ -d /System/Library/CoreServices ]; then _hydra_platform=${_hydra_platform}darwin-arm64; fi
 
-for _hydra_scope in "${_hydra_self%/*}/../.." "${_hydra_self%/*}/../node_modules/@r5n"; do
+# As in Node, its own node_modules comes first: the package beside it can be of another version.
+for _hydra_scope in "${_hydra_self%/*}/../node_modules/@r5n" "${_hydra_self%/*}/../.."; do
   _hydra_binary=$_hydra_scope/hydra-$_hydra_platform/bin/hydra
   if [ -f "$_hydra_binary" ] && [ -s "$_hydra_binary" ] && [ -x "$_hydra_binary" ]; then exec "$_hydra_binary" "$@"; fi
 done

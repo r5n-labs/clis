@@ -151,6 +151,12 @@ check_runs "linked package directory run by sh" sh "$scratch/pnpm/node_modules/@
 hoisted "$scratch/workspace"
 check_runs "platform package hoisted to the workspace root" "$scratch/workspace/packages/web/node_modules/.bin/$bin"
 
+npm_local "$scratch/pinned"
+platform_package "$scratch/pinned/node_modules/@r5n/$bin/node_modules/@r5n/$bin-$platform"
+printf '#!/bin/sh\necho "the other version"\n' > "$scratch/other"
+platform_package "$scratch/pinned/node_modules/@r5n/$bin-$platform" "$scratch/other"
+check_runs "another version of the platform package beside the launcher" "$scratch/pinned/node_modules/.bin/$bin"
+
 shell_vars='^(PWD|OLDPWD|SHLVL|_)='
 environment_of() {
   env -i HOME="$HOME" PATH="$PATH" self=1 target=2 root=3 os=4 machine=5 platform=6 binary=7 loader=8 directory=9 SHLVL=3 \

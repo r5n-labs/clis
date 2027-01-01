@@ -70,7 +70,8 @@ if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _sisyphus_platform=${_sisyphus_platf
 if [ -e /lib/ld-linux-aarch64.so.1 ]; then _sisyphus_platform=${_sisyphus_platform}linux-arm64; fi
 if [ -d /System/Library/CoreServices ]; then _sisyphus_platform=${_sisyphus_platform}darwin-arm64; fi
 
-for _sisyphus_scope in "${_sisyphus_self%/*}/../.." "${_sisyphus_self%/*}/../node_modules/@r5n"; do
+# As in Node, its own node_modules comes first: the package beside it can be of another version.
+for _sisyphus_scope in "${_sisyphus_self%/*}/../node_modules/@r5n" "${_sisyphus_self%/*}/../.."; do
   _sisyphus_binary=$_sisyphus_scope/sisyphus-$_sisyphus_platform/bin/sisyphus
   if [ -f "$_sisyphus_binary" ] && [ -s "$_sisyphus_binary" ] && [ -x "$_sisyphus_binary" ]; then exec "$_sisyphus_binary" "$@"; fi
 done

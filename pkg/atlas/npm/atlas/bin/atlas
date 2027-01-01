@@ -70,7 +70,8 @@ if [ -e /lib64/ld-linux-x86-64.so.2 ]; then _atlas_platform=${_atlas_platform}li
 if [ -e /lib/ld-linux-aarch64.so.1 ]; then _atlas_platform=${_atlas_platform}linux-arm64; fi
 if [ -d /System/Library/CoreServices ]; then _atlas_platform=${_atlas_platform}darwin-arm64; fi
 
-for _atlas_scope in "${_atlas_self%/*}/../.." "${_atlas_self%/*}/../node_modules/@r5n"; do
+# As in Node, its own node_modules comes first: the package beside it can be of another version.
+for _atlas_scope in "${_atlas_self%/*}/../node_modules/@r5n" "${_atlas_self%/*}/../.."; do
   _atlas_binary=$_atlas_scope/atlas-$_atlas_platform/bin/atlas
   if [ -f "$_atlas_binary" ] && [ -s "$_atlas_binary" ] && [ -x "$_atlas_binary" ]; then exec "$_atlas_binary" "$@"; fi
 done
