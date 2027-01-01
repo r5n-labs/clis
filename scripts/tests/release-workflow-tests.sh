@@ -159,6 +159,10 @@ in_work "$release" release "Publish the prepared release" SIS_RELEASE_DIR="$work
 same "a failure of sis" "$status" 3
 rm "$bin/npm"
 
+it "signs the published packages with npm provenance"
+holds "the publish step" "$release" '[.jobs.release.steps[] | select(.id == "roll") | .env.NPM_CONFIG_PROVENANCE] == ["true"]'
+lacks "provenance off" "$(cat "$repository/.github/workflows/release.yml")" 'NPM_CONFIG_PROVENANCE: "false"'
+
 it "keeps the credentials of the job out of the tests"
 ACTIONS_ID_TOKEN_REQUEST_TOKEN=synthetic ACTIONS_ID_TOKEN_REQUEST_URL=http://127.0.0.1:9/token run env ACTIONS_ID_TOKEN_REQUEST_TOKEN=synthetic \
   ACTIONS_ID_TOKEN_REQUEST_URL=http://127.0.0.1:9/token NODE_AUTH_TOKEN=synthetic sh -c '. "$1"; env' "$repository/scripts/tests/probe" "$repository/scripts/tests/testing.sh"

@@ -260,7 +260,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NODE_ENV: production
           NPM_VERSION: "11.21.3"
-          NPM_CONFIG_PROVENANCE: "false"
+          NPM_CONFIG_PROVENANCE: "true"
           NPM_CONFIG_REGISTRY: "https://registry.npmjs.org/"
 
       - name: Inspect release state

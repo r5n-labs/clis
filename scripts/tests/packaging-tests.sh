@@ -63,8 +63,7 @@ for unit in $units; do
       and .files == (["bin/\($unit)"] + (if $notices == "" then [] else [$notices | split("/")[-1]] end) + ["BLOOD_NOTICES.md"])'
   done
   for manifest in "$home"/npm/*/package.json; do
-    holds "$manifest: for the public" "$manifest" '.publishConfig.access == "public" and .license == "Apache-2.0" and .private == null
-      and .repository.url == "git+https://github.com/r5n-labs/clis.git"'
+    holds "$manifest: for the public" "$manifest" '.publishConfig.access == "public" and .license == "Apache-2.0" and .private == null'
   done
 
   it "$unit declares to sisyphus every file that records its version, and each names it once"
@@ -78,6 +77,11 @@ for unit in $units; do
     holds "$path" /dev/null -n --argjson entry "$entry" --arg version "$version" --rawfile text "$path" \
       '[$text | split("\n")[] | match($entry.pattern; "g") | .captures[0].string] == [$version]'
   done < "$scratch/version-files"
+done
+
+it "declares in every published manifest the repository that npm provenance checks"
+for manifest in pkg/*/npm/*/package.json; do
+  holds "$manifest" "$manifest" '.repository.type == "git" and .repository.url == "git+https://github.com/r5n-labs/clis.git"'
 done
 
 it "builds atlas for any x86-64 CPU on Linux, and with the default of Blood elsewhere"
