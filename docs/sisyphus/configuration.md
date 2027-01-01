@@ -80,7 +80,7 @@ Sisyphus reads `.sisyphus/config.json` in the current directory, which must be t
 }
 ```
 
-The file is merged over these defaults: an object adds to the default object key by key, so your own `labelMapping` keeps the built-in labels, and a list or value replaces the default. A setting of the wrong type stops the command; an unknown key is ignored.
+The file is merged over these defaults: an object adds to the default object key by key, so your own `labelMapping` keeps the built-in labels, and a list or value replaces the default. A setting of the wrong type stops the command. An unknown key is ignored with a warning on stderr naming its path and, when one is close, the key that was probably meant; this lets an older pinned sisyphus read the config of a newer one. Objects whose keys you choose (`changelog.sections`, `pr.labelMapping` and `units`) are not checked at that level, but the members of a unit are. `$schema`, `lastStone` and `currentRelease` are known settings.
 
 - `single` — version the root package instead of workspace packages. Otherwise the packages come from the `workspaces` of the root `package.json` (a list or an object with `packages`), or, when that is absent, from the `packages` list of `pnpm-workspace.yaml`; `workspaces` wins when both files exist. pnpm always adds the root package, but Sisyphus includes it only when a pattern names it, as it does for `workspaces` (for example `.` or `**`), so the root package is not versioned in a pnpm workspace by default. `catalog:` specifiers resolve from the root `catalog`/`catalogs` of `package.json` and the `catalog`/`catalogs` of `pnpm-workspace.yaml`, entry by entry, with `package.json` winning when both define one; the default catalog of pnpm may stand under `catalog` or `catalogs.default`, not under both. `pnpm-workspace.yaml` is read with a strict subset of YAML: comments, blank lines, top-level keys, block or flow lists of strings and block maps of strings nested once for `catalogs`; an anchor, tag, multi-line string, repeated key or tab indentation in `packages`, `catalog` or `catalogs` fails with `_tag` `InvalidWorkspaces` naming the file and line, and other top-level keys are skipped unread. An exclusion needs quotes, as YAML asks for: `'!packages/old'`
 - `tag` — npm dist-tag used when publishing
@@ -100,7 +100,7 @@ The file is merged over these defaults: an object adds to the default object key
 - `sisyphusDir` — where the pending stones (`stones/`) and the archives of released stones (`released/`) are kept. The config itself always stays at `.sisyphus/config.json`
 - `stonesPath` — another directory for the pending stones alone
 - `lastStone`, `currentRelease` — managed by the CLI; don't edit them by hand, except to [drop an unpublished release](commands.md#release-pull-request)
-- `plugins`, `scripts`, `stones` and `changelog.template`, which older configs contain, have no effect
+- `plugins`, `scripts`, `stones` and `changelog.template`, which older configs contain, have no effect; a warning asks you to remove them
 
 ### Globs
 

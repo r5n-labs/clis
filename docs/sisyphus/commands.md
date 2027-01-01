@@ -14,7 +14,7 @@ Sisyphus has six commands. `check`, `version`, `stone` and `roll` are the everyd
 - **Menu.** `sis -i` lists the commands and runs the ones you choose, one after another. It needs a terminal and takes no command and no `--json`.
 - **Exit codes:** `0` success (including a cancelled prompt), `1` failure, `2` usage error: an unknown option, a missing or invalid option value, options that cannot be combined, a prompt that cannot be shown because stdin, stdout or stderr is not a terminal or `--json` is set, `roll` run without `--yes` where it cannot ask for consent, `version` with a message but without a package selection (`--major`, `--minor`, `--patch`, or `--bump` with `--all`) outside a terminal, or a [retired command](#migrating-from-015). A signal at a question exits with 128 plus its number. State conflicts, such as an existing config or existing workflow files, and selections that name unknown, ignored or filtered-out packages exit `1`. `version` without a message outside a terminal exits `1` too.
 - **Prompts need a terminal on stdin, stdout and stderr**; they are drawn on stderr. With one of them closed or redirected, a command that needs an answer fails at once.
-- **A broken config fails fast.** Malformed JSON or a wrongly typed key in `.sisyphus/config.json` stops every command that reads the config with the file path and the offending key; `roll --abort` does not read it. `init --ci` reads the `provider` setting, so a broken config stops it too. `stone` refuses to run before `sis init`; the other commands use the defaults when there is no config.
+- **A broken config fails fast.** Malformed JSON or a wrongly typed key in `.sisyphus/config.json` stops every command that reads the config with the file path and the offending key; `roll --abort` does not read it. `init --ci` reads the `provider` setting, so a broken config stops it too. `stone` refuses to run before `sis init`; the other commands use the defaults when there is no config. Unknown keys and the four keys that have no effect since 0.18 are allowed and warn on stderr (see [Configuration](configuration.md#configuration)).
 
 ## Suggestions
 
@@ -111,7 +111,7 @@ sisyphus version --from-pr --url https://github.com/org/repo/pull/123 --bump min
 
 Show the root package, workspace packages, and pending stones with the versions they will produce, then the combined release that `roll` would make from all pending stones together. `--json` for machine-readable output (used in CI).
 
-The `release` section (`{"releasable", "errors", "packages"}` in JSON) merges every pending stone the way `roll` does, so stones that cannot be released together, such as an untagged stone and a `beta` stone, are reported before the release fails. `check` still exits 0 in that case; read `release.releasable` to gate on it.
+The `release` section (`{"releasable", "errors", "packages"}` in JSON) merges every pending stone the way `roll` does, so stones that cannot be released together, such as an untagged stone and a `beta` stone, are reported before the release fails. `check` exits 1 when `release.errors` is not empty or a pending stone is `invalid`; the document is still written to stdout. With no pending stones it exits 0. The JSON document always carries `warnings`, a list of texts; configuration warnings also go to stderr.
 
 ## `sisyphus stone`
 

@@ -130,6 +130,101 @@ test "config: the unused keys plugins, scripts, stones and changelog.template ar
     assert f.tag == ""
 }
 
+/// The warnings `load_config` gives for the config file `over` at MEM_ROOT.
+priv fn warnings_for(over: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError, clikit.Fault } {
+    put(MEM_CONFIG, over)?
+    load_config(MEM_ROOT)?.warnings
+}
+
+test "config: unknown keys warn with their path and a close suggestion" {
+    provide { std.sys.MemFs } {
+        assert warnings_for("{\"release\":{\"npmm\":true}}")? == [
+            "$SETTINGS_FILE: unknown setting release.npmm has no effect; did you mean release.npm?",
+        ]
+        assert warnings_for("{\"relase\":{}}")? == [
+            "$SETTINGS_FILE: unknown setting relase has no effect; did you mean release?",
+        ]
+        assert warnings_for("{\"zzz\":true}")? == [
+            "$SETTINGS_FILE: unknown setting zzz has no effect",
+        ]
+    }
+}
+
+test "config: the did-you-mean distance suggests close keys and ignores far ones" {
+    provide { std.sys.MemFs } {
+        assert warnings_for("{\"release\":{\"npxx\":true}}")? == [
+            "$SETTINGS_FILE: unknown setting release.npxx has no effect; did you mean release.npm?",
+        ]
+        assert warnings_for("{\"release\":{\"npxxx\":true}}")? == [
+            "$SETTINGS_FILE: unknown setting release.npxxx has no effect",
+        ]
+    }
+}
+
+test "config: the four dead keys warn that they have no effect since 0.18" {
+    provide { std.sys.MemFs } {
+        assert warnings_for("{\"plugins\":\"x\",\"scripts\":1,\"stones\":{},\"changelog\":{\"template\":5}}")? == [
+            "$SETTINGS_FILE: plugins has no effect since 0.18; remove it",
+            "$SETTINGS_FILE: scripts has no effect since 0.18; remove it",
+            "$SETTINGS_FILE: stones has no effect since 0.18; remove it",
+            "$SETTINGS_FILE: changelog.template has no effect since 0.18; remove it",
+        ]
+    }
+}
+
+test "config: chosen keys and the known state settings do not warn" {
+    provide { std.sys.MemFs } {
+        let unit = "\"my-unit\": { \"root\": \"u\", \"members\": [\"u/package.json\"], \"versionFiles\": [], \"prebuilt\": { \"command\": [\"true\"], \"tarballs\": \"u/out\" } }"
+        let config = "{\"$$schema\":\"$SCHEMA_URL\",\"changelog\":{\"sections\":{\"custom\":\"Custom\"}},\"pr\":{\"labelMapping\":{\"custom\":\"minor\"}},\"units\":{$unit},\"lastStone\":{\"commit\":\"\",\"date\":\"\"},\"currentRelease\":{\"packages\":{},\"planHash\":\"\",\"sourceHash\":\"\",\"stoneIds\":[],\"timestamp\":\"\"}}"
+        assert warnings_for(config)?.is_empty()
+    }
+}
+
+test "config: an unknown key inside a unit warns with its path and a suggestion" {
+    provide { std.sys.MemFs } {
+        let unit = "\"atlas\": { \"root\": \"atlas\", \"members\": [\"atlas/package.json\"], \"versionFiles\": [], \"prebuilt\": { \"command\": [\"true\"], \"tarballs\": \"atlas/out\" }, \"prebulit\": {} }"
+        assert warnings_for("{\"units\":{$unit}}")? == [
+            "$SETTINGS_FILE: unknown setting units.atlas.prebulit has no effect; did you mean units.atlas.prebuilt?",
+        ]
+    }
+}
+
+/// Every key path the schema declares, in the form `KNOWN_PATHS` uses: `*` for an object whose
+/// keys are additionalProperties and `[]` for the items of an array of objects.
+priv fn schema_paths(value: std.json.Value, prefix: str, mut out: Vec<str>) {
+    let additional = field(value, "additionalProperties")
+    if additional is .Some(schema) && is_object(schema) {
+        schema_paths(schema, "$prefix.*", mut out)
+        return
+    }
+    let properties = field(value, "properties")
+    if properties is .Some(props) && is_object(props) {
+        for m in members(props) {
+            let path = setting_path(prefix, m.0)
+            out.push(path.clone())
+            if path == "changelog.sections" { continue }
+            schema_paths(m.1, path, mut out)
+        }
+        return
+    }
+    let items = field(value, "items")
+    if items is .Some(item) {
+        schema_paths(item, "$prefix[]", mut out)
+    }
+}
+
+test "config: schema.json and the parser know the same keys" {
+    provide { std.sys.Host } {
+        let schema = clikit.doc_of(file_text("${package_root()?}/schema.json"))
+        let theirs: Vec<str> = []
+        schema_paths(schema, "", mut theirs)
+        let ours: Vec<str> = KNOWN_PATHS.to_vec()
+        theirs.sort()
+        ours.sort()
+        assert theirs == ours
+    }
+}
+
 test "config: provider is optional and normalises the host and the API URL" {
     assert provider_of("{}").is_none()
     let p = provider_of("{\"provider\":{\"apiUrl\":\"https://Git.Example.com/api/v4/\",\"host\":\" Git.Example.com:8443 \",\"type\":\"gitlab\"}}")
@@ -344,12 +439,12 @@ test "config: a config path that cannot be read fails instead of giving the defa
     }
 }
 
-test "config: a reset keeps the release state and drops every setting" {
+test "config: a reset keeps the release state and drops every setting and the dead key stones" {
     provide { std.sys.MemFs } {
         let baseline = ConfigChange { path: ["lastStone"], value: .Some(jstr_map([("commit", "c1"), ("date", "d1")])) }
         put(MEM_CONFIG, "{\n\t\"tag\": \"next\",\n\t\"stones\": [\"0001-first\"],\n\t\"units\": { \"atlas\": { \"members\": [] } },\n\t\"lastStone\": { \"commit\": \"\", \"date\": \"\" }\n}\n")?
         reset_config(MEM_ROOT, [baseline.clone()])?
-        assert file_text(MEM_CONFIG) == "{\n\t\"stones\": [\"0001-first\"],\n\t\"lastStone\": { \"commit\": \"c1\", \"date\": \"d1\" },\n\t\"$$schema\": \"$SCHEMA_URL\"\n}\n"
+        assert file_text(MEM_CONFIG) == "{\n\t\"lastStone\": { \"commit\": \"c1\", \"date\": \"d1\" },\n\t\"$$schema\": \"$SCHEMA_URL\"\n}\n"
         assert !std.sys.Fs.exists("$MEM_CONFIG.lock")?
         put(MEM_CONFIG, "{ \"tag\": ")?
         assert fault_of(try reset_config(MEM_ROOT, [])).tag == CONFIG_ERROR_TAG

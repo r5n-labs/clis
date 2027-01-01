@@ -1,0 +1,180 @@
+namespace sisyphus
+
+/// How a warning names the config, which is always there below the project.
+priv const SETTINGS_FILE: str = "$DEFAULT_CONFIG_DIR/$CONFIG_FILE"
+
+/// The four keys older configs contain that have no effect since 0.18.
+priv const DEAD_SETTINGS: [str; 4] = ["plugins", "scripts", "stones", "changelog.template"]
+
+/// Every known setting path, with `*` for a key people choose and `[]` for the objects of an
+/// array. Kept in the schema's order so the schema test compares the two directly.
+priv const KNOWN_PATHS: [str; 68] = [
+    "$$schema",
+    "single",
+    "tag",
+    "sisyphusDir",
+    "stonesPath",
+    "ignore",
+    "dependents",
+    "dependents.kinds",
+    "dependents.updateInternal",
+    "units",
+    "units.*.root",
+    "units.*.members",
+    "units.*.versionFiles",
+    "units.*.versionFiles[].path",
+    "units.*.versionFiles[].pattern",
+    "units.*.prebuilt",
+    "units.*.prebuilt.command",
+    "units.*.prebuilt.tarballs",
+    "units.*.prebuilt.outputs",
+    "lastStone",
+    "lastStone.commit",
+    "lastStone.date",
+    "commit",
+    "commit.author",
+    "commit.email",
+    "commit.message",
+    "release",
+    "release.build",
+    "release.build.command",
+    "release.build.outputs",
+    "release.build.root",
+    "release.createRelease",
+    "release.npm",
+    "release.npmVisibilityTimeout",
+    "release.push",
+    "release.replaceWaiting",
+    "release.tags",
+    "changelog",
+    "changelog.append",
+    "changelog.filename",
+    "changelog.generate",
+    "changelog.packageHeader",
+    "changelog.root",
+    "changelog.rootHeader",
+    "changelog.sections",
+    "commits",
+    "commits.breakingBelowOne",
+    "commits.skip",
+    "commits.skip.authors",
+    "commits.skip.messagePatterns",
+    "pr",
+    "pr.labelMapping",
+    "pr.skip",
+    "pr.skip.authors",
+    "pr.skip.labels",
+    "pr.skip.titlePatterns",
+    "provider",
+    "provider.type",
+    "provider.host",
+    "provider.apiUrl",
+    "currentRelease",
+    "currentRelease.packages",
+    "currentRelease.packages.*.oldVersion",
+    "currentRelease.packages.*.newVersion",
+    "currentRelease.planHash",
+    "currentRelease.sourceHash",
+    "currentRelease.stoneIds",
+    "currentRelease.timestamp",
+]
+
+/// Objects whose keys people choose: their keys are not checked, but the values of `units` and
+/// `currentRelease.packages` are objects whose members are.
+priv const CHOSEN_MAPS: [str; 4] = ["changelog.sections", "pr.labelMapping", "units", "currentRelease.packages"]
+
+/// Array settings whose items are objects whose members are checked.
+priv const ARRAY_OBJECT_PATHS: [str; 1] = ["units.*.versionFiles"]
+
+/// The warnings for the config document `doc`, in file order: unknown settings, with
+/// a close known sibling suggested, and the four settings that have no effect since 0.18.
+priv fn config_warnings(doc: std.json.Value) -> Vec<str> {
+    let out: Vec<str> = []
+    collect_setting_warnings(doc, "", "", mut out)
+    out
+}
+
+/// The known children of the object at `parent`, in table order.
+priv fn known_children(parent: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for path in KNOWN_PATHS {
+        let child = direct_child(path, parent)
+        if child is .Some(key) { out.push(key.clone()) }
+    }
+    out
+}
+
+/// `path`'s key directly under `parent`, `.None` for a descendant or another object.
+priv fn direct_child(path: str, parent: str) -> Option<str> {
+    if parent.is_empty() {
+        if path.contains(".") || path.contains("[") { return .None }
+        return .Some(path.clone())
+    }
+    let prefix = "$parent."
+    if !path.starts_with(prefix) { return .None }
+    let rest: str = path[prefix.len()..].clone()
+    if rest.contains(".") || rest.contains("[") { return .None }
+    .Some(rest)
+}
+
+priv fn is_known_setting(path: str) -> bool {
+    for known in KNOWN_PATHS {
+        if known == path { return true }
+    }
+    false
+}
+
+priv fn setting_path(parent: str, key: str) -> str {
+    if parent.is_empty() { key.clone() } else { "$parent.$key" }
+}
+
+priv fn unknown_setting_warning(parent: str, key: str, candidates: [str]) -> str {
+    let setting = setting_path(parent, key)
+    let message = "$SETTINGS_FILE: unknown setting $setting has no effect"
+    let matches = close_matches(key, candidates)
+    if !matches.is_empty() {
+        message = "$message; did you mean ${setting_path(parent, matches[0])}?"
+    }
+    message
+}
+
+priv fn collect_setting_warnings(value: std.json.Value, pattern: str, actual: str, mut out: Vec<str>) {
+    if !is_object(value) { return }
+    let candidates = known_children(pattern)
+    for pair in members(value) {
+        let key = pair.0.clone()
+        let setting = setting_path(actual, key)
+        if contains_str(DEAD_SETTINGS, setting) {
+            out.push("$SETTINGS_FILE: $setting has no effect since 0.18; remove it")
+            continue
+        }
+        let next_pattern = setting_path(pattern, key)
+        if !is_known_setting(next_pattern) {
+            out.push(unknown_setting_warning(actual, key, candidates))
+            continue
+        }
+        if contains_str(CHOSEN_MAPS, next_pattern) {
+            if !is_object(pair.1) { continue }
+            for entry in members(pair.1) {
+                let child_actual = setting_path(setting, entry.0)
+                collect_setting_warnings(entry.1, "$next_pattern.*", child_actual, mut out)
+            }
+            continue
+        }
+        if contains_str(ARRAY_OBJECT_PATHS, next_pattern) {
+            let .List { items } = pair.1 else { continue }
+            for i in 0..items.len() {
+                collect_setting_warnings(items[i], "$next_pattern[]", "$setting[$i]", mut out)
+            }
+            continue
+        }
+        collect_setting_warnings(pair.1, next_pattern, setting, mut out)
+    }
+}
+
+/// Writes each warning as one line on stderr.
+priv fn write_warnings(warnings: [str]) needs { std.sys.Stdio } {
+    for warning in warnings {
+        clikit.write_stderr(warning)
+    }
+}

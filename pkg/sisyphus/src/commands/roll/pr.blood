@@ -357,11 +357,12 @@ priv fn assert_single_npm_tag(dir: str, config: Config, packages: [Bumped], carr
 priv fn prepare_release(checkout: ReleaseCheckout, dry_run: bool, mut log: Vec<str>) -> ReleasePrResult needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Clock, std.sys.Random, Child, Forge } fails { clikit.Fault } {
     let dir = checkout.dir
     let config = load_config(dir)?
+    let config_warnings = config.warnings.clone()
     let carried = find_unpublishable_release(config, checkout, mut log)?
     let data = collect_release_data(dir, config, carried, dry_run, mut log)?
     if data.stones.is_empty() {
         log.push("No pending stones found, skipping release PR")
-        return ReleasePrResult { status: STATUS_SKIPPED.clone() }
+        return ReleasePrResult { status: STATUS_SKIPPED.clone(), warnings: config_warnings.clone() }
     }
     if config.release.npm { assert_single_npm_tag(dir, config, data.packages, carried)? }
     let released = released_all(data.packages)
@@ -382,7 +383,11 @@ priv fn prepare_release(checkout: ReleaseCheckout, dry_run: bool, mut log: Vec<s
     }
     log.push("Release PR: $title")
     log.push("Packages: ${join(names, ", ")}")
-    let summary = ReleasePrResult { status: STATUS_DRY_RUN.clone(), title: title.clone(), packages: released.clone(), stones: ids, carried: described, warnings: data.warnings.clone() }
+    let warnings: Vec<str> = config_warnings.clone()
+    for warning in data.warnings {
+        warnings.push(warning.clone())
+    }
+    let summary = ReleasePrResult { status: STATUS_DRY_RUN.clone(), title: title.clone(), packages: released.clone(), stones: ids, carried: described, warnings }
     if dry_run {
         log.push("[dry-run] Would create/update release PR")
         log.push("PR Body preview:")

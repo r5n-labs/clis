@@ -89,7 +89,7 @@ test "cli: init records HEAD as the baseline once and merges settings with --for
 }
 
 @timeout(ms: 600000)
-test "cli: init --default --force resets the settings and keeps the release state as TypeScript does" {
+test "cli: init --default --force resets the settings and keeps the release state, but not the dead key stones" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-cli-init-reset")?
         defer std.r#test.TempDir.close_quiet(move t)
@@ -102,8 +102,11 @@ test "cli: init --default --force resets the settings and keeps the release stat
             let guarded = same_init_config(mut r, root, ["init", "--default"])?
             assert guarded.code == 1 && error_line(guarded).ends_with(" | Pass --default --force to reset it | 1")
             assert file_text(config_path(root)) == config
-            assert init_status(same_init_config(mut r, root, ["init", "--default", "--force"])?) == "reset"
-            assert file_text(config_path(root)) == "{\n  \"$$schema\": \"$SCHEMA_URL\",\n  \"currentRelease\": $release,\n  \"lastStone\": { \"commit\": \"abc\", \"date\": \"2026-01-01\" },\n  \"stones\": [\"0001-aaaaaaaa\"]\n}\n"
+            let reset = same_init(mut r, root, ["init", "--default", "--force"])?
+            assert init_status(reset) == "reset" && reset.stderr.is_empty()
+            assert effective_config(root)? == without_keys(clikit.doc_of(next_entry(mut r, "the settings")?), ["stones"])
+            assert load_config(root)?.warnings.is_empty()
+            assert file_text(config_path(root)) == "{\n  \"$$schema\": \"$SCHEMA_URL\",\n  \"currentRelease\": $release,\n  \"lastStone\": { \"commit\": \"abc\", \"date\": \"2026-01-01\" }\n}\n"
             assert file_text("$root/.sisyphus/stones/0001-aaaaaaaa.json") == "{}\n"
             std.sys.Fs.remove(config_path(root))?
             assert init_status(same_init_config(mut r, root, ["init", "--default"])?) == "created"

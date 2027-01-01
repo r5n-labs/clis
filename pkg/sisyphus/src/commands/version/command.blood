@@ -14,6 +14,7 @@ priv fn run_version(cwd: str, a: VersionArgs, interactive: bool, mut log: Vec<st
     }
     if !a.from_commits { check_manual_selection(a, input)? }
     let config = load_config(cwd)?
+    write_warnings(config.warnings.clone())
     let stones: Vec<(Stone, Vec<str>)> = if a.from_commits { version_from_commits(cwd, config, a, input, mut log)? } else { version_manual(cwd, config, a, input, interactive, mut log)? }
     let items: Vec<std.json.Value> = []
     for s in stones {
