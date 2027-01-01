@@ -11,6 +11,10 @@ pub struct CommitGroup {
     pub message: str
     pub bump: Bump
     pub packages: Vec<str> = []
+    /// The bump each package gets, in the order of `packages`.
+    pub package_bumps: Vec<(str, Bump)> = []
+    /// The packages whose derived major bump was lowered to a minor.
+    pub lowered: Vec<str> = []
     pub commits: Vec<StoneCommit> = []
 }
 
@@ -270,6 +274,26 @@ priv fn section_message(config: Config, c: GitCommit) -> str {
     "${c.kind} updates"
 }
 
+priv fn package_version(versions: [(str, str)], name: str) -> str {
+    for v in versions {
+        if v.0 == name { return v.1.clone() }
+    }
+    ""
+}
+
+/// The bump fields of `group` in the order `sis version` writes them.
+priv fn group_bump_keys(group: CommitGroup) -> Vec<str> {
+    let out: Vec<str> = []
+    if group.package_bumps.is_empty() {
+        out.push(bump_name(group.bump))
+        return out
+    }
+    for b in [Bump.Major, Bump.Minor, Bump.Patch] {
+        if group.package_bumps.find_index(|p| p.1 == b).is_some() { out.push(bump_name(b)) }
+    }
+    out
+}
+
 /// The commits since the last release grouped by type, as `CommitAnalyzer.analyze` groups them:
 /// skipped commits and the packages pending stones already cover left out, only the filtered,
 /// non-ignored packages considered.
@@ -285,7 +309,9 @@ priv fn analyze_commits(root: str, config: Config, filter: str, single: bool) ->
     let tracked = tracked_commit_packages(root, config)?
     let w = scan_workspace(root, filter, single, config.units)?
     let dirs: Vec<(str, str)> = []
+    let versions: Vec<(str, str)> = []
     for p in w.packages {
+        versions.push((p.name.clone(), p.version.clone()))
         if w.names.contains(p.name) && !is_ignored_package(p.name, config.ignore) { dirs.push((package_dir(p), p.name.clone())) }
     }
     let keys: Vec<str> = []
@@ -311,6 +337,28 @@ priv fn analyze_commits(root: str, config: Config, filter: str, single: bool) ->
         for n in affected {
             push_unique(mut groups[i].packages, n)
         }
+    }
+    for i in 0..groups.len() {
+        let base = groups[i].bump
+        let bumps: Vec<(str, Bump)> = []
+        let lowered: Vec<str> = []
+        for name in groups[i].packages {
+            let b = derived_bump(base, package_version(versions, name), config.breaking_below_one)
+            bumps.push((name.clone(), b))
+            if b != base { lowered.push(name.clone()) }
+        }
+        let highest: Bump = if bumps.is_empty() {
+            base
+        } else {
+            let top = bumps[0].1
+            for pair in bumps {
+                top = higher_bump(top, pair.1)
+            }
+            top
+        }
+        groups[i].package_bumps = bumps
+        groups[i].lowered = lowered
+        groups[i].bump = highest
     }
     let out: Vec<CommitGroup> = []
     let ranks: Vec<u64> = []

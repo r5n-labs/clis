@@ -56,15 +56,22 @@ priv fn predict_stone_versions(s: Stone, packages: [Package], ignore: [str], kin
     }
 }
 
-/// The stone data of a commit group: its packages under its bump, its commits, the dependents
+/// The stone data of a commit group: its packages under their bumps, its commits, the dependents
 /// the release drags along, its message and the release tag. `create_stone` gives it an id.
 priv fn group_stone(group: CommitGroup, packages: [Package], opts: DependentsOptions) -> Stone needs { std.sys.Clock } fails { clikit.Fault } {
     let seeds: Vec<(str, Bump)> = []
-    for name in group.packages {
-        seeds.push((name.clone(), group.bump))
-    }
     let s = Stone { id: "", message: group.message.clone(), tag: opts.tag.clone(), commits: group.commits.clone() }
-    s = with_packages(s, group.bump, group.packages.clone())
+    if group.package_bumps.is_empty() {
+        for name in group.packages {
+            seeds.push((name.clone(), group.bump))
+        }
+        s = with_packages(s, group.bump, group.packages.clone())
+    } else {
+        for pair in group.package_bumps {
+            seeds.push((pair.0.clone(), pair.1))
+        }
+        s = with_bump_pairs(s, group.package_bumps.clone())
+    }
     s.dependency = collect_dependents(seeds, packages, opts)?
     s
 }

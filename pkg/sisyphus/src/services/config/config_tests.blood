@@ -33,6 +33,7 @@ test "config: a missing file gives the TypeScript defaults" {
         assert c.changelog.sections[0] == ("breaking", "Breaking changes")
         assert c.pr.label_mapping.len() == 8
         assert c.pr.skip.labels == ["sisyphus-release", "skip-stone"]
+        assert c.breaking_below_one == "minor"
         assert c.commits_skip.message_patterns == ["^chore\\(release\\):", "^chore: add stone"]
         assert c.dependents.kinds == ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]
         assert c.dependents.update_internal == "always"
@@ -42,6 +43,15 @@ test "config: a missing file gives the TypeScript defaults" {
         assert c.provider.is_none() && c.current_release.is_none()
         assert stones_dir(c) == ".sisyphus/stones"
         assert released_dir(c) == ".sisyphus/released"
+    }
+}
+
+test "config: commits.breakingBelowOne accepts minor and major" {
+    assert parse_problem("{\"commits\":{\"breakingBelowOne\":\"minor\"}}").tag == ""
+    assert parse_problem("{\"commits\":{\"breakingBelowOne\":\"major\"}}").tag == ""
+    provide { std.sys.MemFs } {
+        put(MEM_CONFIG, "{\"commits\":{\"breakingBelowOne\":\"major\"}}")?
+        assert load_config(MEM_ROOT)?.breaking_below_one == "major"
     }
 }
 
@@ -70,6 +80,8 @@ test "config: a wrongly typed key fails with InvalidConfig and the TypeScript wo
         ("{\"changelog\":[]}", "changelog must be an object"),
         ("{\"commit\":{\"email\":null}}", "commit.email must be a string"),
         ("{\"commits\":{\"skip\":{\"authors\":\"bot\"}}}", "commits.skip.authors must be an array of strings"),
+        ("{\"commits\":{\"breakingBelowOne\":\"patch\"}}", "commits.breakingBelowOne must be \"minor\" or \"major\""),
+        ("{\"commits\":{\"breakingBelowOne\":1}}", "commits.breakingBelowOne must be \"minor\" or \"major\""),
         ("{\"dependents\":{\"kinds\":[\"scripts\"]}}", "dependents.kinds must be an array of dependency sections"),
         ("{\"dependents\":{\"updateInternal\":\"never\"}}", "dependents.updateInternal must be \"always\" or \"outOfRange\""),
         ("{\"ignore\":[1]}", "ignore must be an array of strings"),

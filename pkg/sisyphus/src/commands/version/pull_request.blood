@@ -56,13 +56,30 @@ priv fn run_from_pr(cwd: str, a: VersionArgs, interactive: bool, mut log: Vec<st
     let w = scan_workspace(cwd, "", config.single, config.units)?
     let default_message = "${pr.title} ([#${pr.number}](${pr.url}))"
     let data = Stone { id: "", message: message_flag ?? default_message, description: if pr.body.is_empty() { .None } else { .Some(pr.body.clone()) }, commits: commits_for(analysis.commits, kept) }
-    data = with_packages(data, bump, kept.clone())
+    let package_bumps: Vec<(str, Bump)> = []
+    let lowered: Vec<str> = []
+    for n in kept {
+        let version: str = match find_package(w, n) {
+            .Some(p) => p.version.clone(),
+            .None => "",
+        }
+        let b: Bump = if bump_flag is .Some(_) { bump } else { derived_bump(bump, version, config.breaking_below_one) }
+        package_bumps.push((n.clone(), b))
+        if bump_flag is .None && b != bump { lowered.push(n.clone()) }
+    }
+    data = with_bump_pairs(data, package_bumps.clone())
+    let warned: Vec<str> = []
+    warn_lowered(lowered, mut warned)
     let seeds: Vec<(str, Bump)> = []
-    for n in kept { seeds.push((n.clone(), bump)) }
+    for pair in package_bumps { seeds.push((pair.0.clone(), pair.1)) }
     let opts = DependentsOptions { ignore: config.ignore.clone(), kinds: config.dependents.kinds.clone(), update_internal: config.dependents.update_internal.clone() }
     data.dependency = collect_dependents(seeds, w.packages, opts)?
     log_pr_stone(data, a.dry_run, mut log)
-    let keys: Vec<str> = ["commits", "description", "message", bump_name(bump), "dependency"]
+    let keys: Vec<str> = ["commits", "description", "message"]
+    for b in [Bump.Major, Bump.Minor, Bump.Patch] {
+        if package_bumps.find_index(|p| p.1 == b).is_some() { keys.push(bump_name(b)) }
+    }
+    keys.push("dependency")
     if a.dry_run { return pr_outcome(pr, "dry-run", .None, .Some(stone_data_json(data, keys)), "") }
     if !may_create_stone(a.yes, interactive, mut log)? { return pr_outcome(pr, "declined", .None, .Some(stone_data_json(data, keys)), "") }
     let s = add_stone(cwd, config, data)?

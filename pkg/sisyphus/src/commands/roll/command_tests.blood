@@ -120,6 +120,10 @@ test "cli: roll releases the pending stones locally as TypeScript does" {
 /// top-level value on one line and `release` as in `ROLL_CONFIG`.
 priv fn complete_config() -> str {
     let doc = default_doc()
+    // The TypeScript defaults had no commits.breakingBelowOne, so the recording's complete config
+    // leaves it out.
+    let commits = without_key(field(doc, "commits") ?? jempty(), "breakingBelowOne")
+    doc = with_key(doc, "commits", commits)
     for key in ["plugins", "stones"] {
         doc = with_key(doc, key, jstrs([]))
     }

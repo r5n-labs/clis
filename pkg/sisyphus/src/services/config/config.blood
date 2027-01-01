@@ -98,6 +98,7 @@ pub struct LastStone {
 /// The settings of `.sisyphus/config.json` merged over the defaults and validated.
 pub struct Config {
     pub schema: str = SCHEMA_URL
+    pub breaking_below_one: str = "minor"
     pub changelog: ChangelogConfig = ChangelogConfig {}
     pub commit: CommitConfig = CommitConfig {}
     pub commits_skip: CommitsSkip = CommitsSkip {}
@@ -146,6 +147,7 @@ priv fn default_doc() -> std.json.Value {
     commits_skip.push("authors", jstrs(["r5n-bot[bot]"]))
     commits_skip.push("messagePatterns", jstrs(["^chore\\(release\\):", "^chore: add stone"]))
     let commits = std.json.object()
+    commits.push("breakingBelowOne", clikit.str_json("minor"))
     commits.push("skip", commits_skip.finish())
     let dependents = std.json.object()
     dependents.push("kinds", jstrs(DEPENDENCY_KINDS))
@@ -596,6 +598,11 @@ priv fn parse_config(merged: std.json.Value) -> Config fails { clikit.Fault } {
         authors: texts_at(skip, "authors", "commits.skip.authors")?,
         message_patterns: texts_at(skip, "messagePatterns", "commits.skip.messagePatterns")?,
     }
+    let breaking_below_one: str = match need(commits, "breakingBelowOne") {
+        .Str { value } => value.clone(),
+        _ => fail invalid("commits.breakingBelowOne", "\"minor\" or \"major\""),
+    }
+    if breaking_below_one != "minor" && breaking_below_one != "major" { fail invalid("commits.breakingBelowOne", "\"minor\" or \"major\"") }
     let current_release = parse_current_release(v)?
     let dependents = parse_dependents(v)?
     let ignore = texts_at(v, "ignore", "ignore")?
@@ -606,6 +613,7 @@ priv fn parse_config(merged: std.json.Value) -> Config fails { clikit.Fault } {
     let release = parse_release(v)?
     Config {
         schema,
+        breaking_below_one,
         changelog,
         commit,
         commits_skip,

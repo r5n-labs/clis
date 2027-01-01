@@ -212,6 +212,11 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "breakingBelowOne": {
+          "enum": ["minor", "major"],
+          "default": "minor",
+          "description": "The bump a derived breaking change gives a package whose current version is below 1.0.0: 'minor' (the default) releases a minor version so 0.x never reaches 1.0.0 without a deliberate major bump; 'major' releases 1.0.0. Explicit bumps and stones are never lowered."
+        },
         "skip": {
           "type": "object",
           "additionalProperties": false,

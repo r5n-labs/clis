@@ -45,6 +45,7 @@ pub struct ReleaseData {
     pub stones: Vec<Stone> = []
     pub packages: Vec<Bumped> = []
     pub generated: Vec<Stone> = []
+    pub warnings: Vec<str> = []
 }
 
 /// What `roll --pr` did: `skipped`, `dry-run`, `created` or `updated`, with the title, packages,
@@ -56,6 +57,7 @@ pub struct ReleasePrResult {
     pub stones: Vec<str> = []
     pub pr: Option<PullRequest> = .None
     pub carried: Option<UnpublishedRelease> = .None
+    pub warnings: Vec<str> = []
 }
 
 /// Refuses every roll option `--pr` cannot take, as `rejectReleasePrFlags` does.
@@ -121,19 +123,26 @@ priv fn release_dependents(config: Config) -> DependentsOptions {
 }
 
 /// A stone for each group of commits since the last release, numbered from the one after `highest`.
-priv fn generate_stones_from_commits(dir: str, config: Config, highest: u64, dry_run: bool, mut log: Vec<str>) -> Vec<Stone> needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
+priv fn generate_stones_from_commits(dir: str, config: Config, highest: u64, dry_run: bool, mut log: Vec<str>) -> (Vec<Stone>, Vec<str>) needs { std.sys.Fs, std.sys.Process, std.sys.Clock, std.sys.Random, Child } fails { clikit.Fault } {
     let groups = analyze_commits(dir, config, "", config.single)?
-    if groups.is_empty() { return [] }
+    if groups.is_empty() { return ([], []) }
     let packages = scan_workspace(dir, "", config.single, config.units)?.packages
     let opts = release_dependents(config)
     let label: str = if dry_run { "[dry-run] Would generate stone:" } else { "Generated stone:" }
     let stones: Vec<Stone> = []
+    let warnings: Vec<str> = []
+    let warned: Vec<str> = []
     for i in 0..groups.len() {
         let group = groups[i].clone()
         stones.push(create_stone(group_stone(group, packages, opts)?, highest + i)?)
+        for name in group.lowered {
+            if warned.contains(name) { continue }
+            warned.push(name.clone())
+            warnings.push(below_one_warning(name))
+        }
         log.push("$label ${group.message}")
     }
-    stones
+    (stones, warnings)
 }
 
 /// The carried stones whose id is not pending; the others keep their pending files.
@@ -174,16 +183,17 @@ priv fn collect_release_data(dir: str, config: Config, carried: Option<CarriedRe
     for s in pending { ids.push(s.id.clone()) }
     for s in carried_stones { ids.push(s.id.clone()) }
     let fresh: Vec<Stone> = pending.clone()
-    for s in generate_stones_from_commits(dir, config, highest_stone_number(ids), dry_run, mut log)? {
+    let (fresh_stones, warnings) = generate_stones_from_commits(dir, config, highest_stone_number(ids), dry_run, mut log)?
+    for s in fresh_stones {
         generated.push(s.clone())
         fresh.push(s.clone())
     }
-    if is_left_waiting(carried, fresh, config.ignore) { return ReleaseData {} }
+    if is_left_waiting(carried, fresh, config.ignore) { return ReleaseData { warnings: warnings.clone() } }
     let collected: Vec<Stone> = pending.clone()
     for s in generated {
         collected.push(s.clone())
     }
-    if collected.is_empty() { return ReleaseData {} }
+    if collected.is_empty() { return ReleaseData { warnings: warnings.clone() } }
     let stripped = strip_ignored_from_stones(collected, config.ignore)
     if !stripped.skipped.is_empty() { log.push(excluded_warning(stripped.skipped)) }
     let packages = scan_workspace(dir, "", config.single, config.units)?.packages
@@ -211,9 +221,9 @@ priv fn collect_release_data(dir: str, config: Config, carried: Option<CarriedRe
     }
     if ordered.is_empty() {
         log.push("Pending stones reference no releasable packages")
-        return ReleaseData {}
+        return ReleaseData { warnings: warnings.clone() }
     }
-    ReleaseData { stones: stripped.stones, packages: ordered, generated }
+    ReleaseData { stones: stripped.stones, packages: ordered, generated, warnings }
 }
 
 /// The value of `currentRelease` in the config file for `c`.
@@ -372,7 +382,7 @@ priv fn prepare_release(checkout: ReleaseCheckout, dry_run: bool, mut log: Vec<s
     }
     log.push("Release PR: $title")
     log.push("Packages: ${join(names, ", ")}")
-    let summary = ReleasePrResult { status: STATUS_DRY_RUN.clone(), title: title.clone(), packages: released.clone(), stones: ids, carried: described }
+    let summary = ReleasePrResult { status: STATUS_DRY_RUN.clone(), title: title.clone(), packages: released.clone(), stones: ids, carried: described, warnings: data.warnings.clone() }
     if dry_run {
         log.push("[dry-run] Would create/update release PR")
         log.push("PR Body preview:")

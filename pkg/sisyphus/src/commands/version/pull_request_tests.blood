@@ -98,6 +98,42 @@ test "cli: version --from-pr reads pull requests as TypeScript does" {
 }
 
 @timeout(ms: 600000)
+test "cli: a breaking label on a package below 1.0.0 gives a minor bump and warns" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-below-one-pr")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let f = provider_fakes(t.path(), "exit 1")?
+        provide { Child.Fixed(pr_cli_env(f, t.path())) } {
+            let root = "${t.path()}/repo"
+            let _ = versioned_repo(root, [("a", "0.12.1")], "{}\n")?
+            let _ = tgit(root, ["remote", "add", "origin", "https://github.com/acme/tools.git"])?
+            let _ = tgit(root, ["checkout", "-q", "-b", "feature"])?
+            commit_file(root, "packages/a/src.ts", "export const a = 1;\n", "feat(a): add a thing")?
+            let _ = tgit(root, ["checkout", "-q", "main"])?
+            gh_answers(f, [
+                ("--version", "gh version 2.0.0\n", "", 0),
+                ("auth status", "", "", 0),
+                ("api repos/acme/tools/pulls/10", rest_pr(10, "chore: tidy", ["breaking"], "feature", false, ""), "", 0),
+            ])?
+            let url = "https://github.com/acme/tools/pull/10"
+            let dry = sis(root, ["version", "--from-pr", "--url", url.clone(), "--dry-run", "--json"])?
+            assert dry.code == 0
+            let stone: std.json.Value = field(stdout_doc(dry), "stone") ?? std.json.Value.Null
+            assert strs_field(stone, "minor") == ["a"] && strs_field(stone, "major").is_empty()
+            assert dry.stderr.contains(below_one_line("a"))
+            let text = sis(root, ["version", "--from-pr", "--url", url.clone(), "--dry-run"])?
+            assert text.code == 0 && text.stderr == "${below_one_line("a")}\n"
+            let stated = sis(root, ["version", "--from-pr", "--url", url, "--bump", "major", "--dry-run", "--json"])?
+            assert stated.code == 0
+            let major: std.json.Value = field(stdout_doc(stated), "stone") ?? std.json.Value.Null
+            assert strs_field(major, "major") == ["a"] && strs_field(major, "minor").is_empty()
+            assert !stated.stderr.contains("below 1.0.0")
+            assert saved_stones(root)?.is_empty()
+        }
+    }
+}
+
+@timeout(ms: 600000)
 test "cli: version --from-pr writes the stone TypeScript writes" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-cli-version-pr-write")?
