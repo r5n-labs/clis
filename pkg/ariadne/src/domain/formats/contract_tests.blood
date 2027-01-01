@@ -114,6 +114,14 @@ test "contract: every text is read or refused as in TypeScript, with the same pr
     }
 }
 
+test "contract: an unknown key can be of a newer ari, and the hint says so for no other error" {
+    let unknown = refused(try parse_contract("task", front_matter_text("title: T\nscope: [a]\nscopes: [b]", ""), AriConfig {}))
+    assert unknown.tag == "Exit" && unknown.message.contains("front matter has unknown key \"scopes\"")
+    assert unknown.hint == "Fix the front matter of .ari/tasks/task.md$NEWER_KEY_HINT"
+    let wrong = refused(try parse_contract("task", front_matter_text("title: T", ""), AriConfig {}))
+    assert wrong.hint == "Fix the front matter of .ari/tasks/task.md"
+}
+
 test "contract: a new contract has the text of TypeScript and reads back" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-template")?

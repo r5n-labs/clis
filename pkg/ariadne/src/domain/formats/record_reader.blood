@@ -15,7 +15,7 @@ priv const CHECK_EVIDENCE_KEYS: [str; 9] = ["command", "durationMs", "exitCode",
 
 /// The record of the task `id` in the JSON value `v`.
 priv fn parse_record(id: str, v: std.json.Value) -> TaskRecord fails { clikit.Fault } {
-    with_validation("task record \"$id\"", "Restore .ari/tasks/$id.json from git; only ari writes it", try read_own_record(id, v))?
+    with_shared_validation("task record \"$id\"", "Restore .ari/tasks/$id.json from git; only ari writes it", try read_own_record(id, v))?
 }
 
 priv fn read_own_record(id: str, v: std.json.Value) -> TaskRecord fails { ValidationError } {

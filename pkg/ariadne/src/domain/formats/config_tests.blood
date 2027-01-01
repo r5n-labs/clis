@@ -186,6 +186,73 @@ test "config: argus is called with the arguments and variables of TypeScript" {
     }
 }
 
+/// The value at `path` below `schema`.
+priv fn schema_at(schema: std.json.Value, path: [str]) -> std.json.Value fails { clikit.Fault } {
+    let at = copied(schema)
+    for name in path {
+        let .Some(found) = field(at, name) else { fail plain_fault("The schema has no $name") }
+        at = copied(found)
+    }
+    at
+}
+
+/// The property keys of the schema object at `path`.
+priv fn schema_keys(schema: std.json.Value, path: [str]) -> Vec<str> fails { clikit.Fault } {
+    let object = schema_at(schema, path)?
+    let .Some(properties) = field(object, "properties") else { fail plain_fault("The schema object at ${std.text.join(path.to_vec(), ".")} has no properties") }
+    object_keys(copied(properties))
+}
+
+priv fn assert_schema_keys(schema: std.json.Value, path: [str], expected: [str]) fails { clikit.Fault } {
+    let got = schema_keys(schema, path)?
+    let want = expected.to_vec()
+    got.sort_by { a, b => utf16_cmp(a, b) }
+    want.sort_by { a, b => utf16_cmp(a, b) }
+    assert got == want
+}
+
+test "config: the editor schema names the same keys as the parser at every level" {
+    provide { std.sys.Host } {
+        let text = std.sys.Fs.read_text("${package_root()?}/schema.json") ?? ""
+        let schema = parse_js(text)?
+        assert read_string(field(schema, "$$schema"), "$$schema")? == "http://json-schema.org/draft-07/schema#"
+        assert_schema_keys(schema, [], CONFIG_KEYS)?
+        assert_schema_keys(schema, ["definitions", "agent"], AGENT_KEYS)?
+        assert_schema_keys(schema, ["definitions", "agentRefObject"], AGENT_REF_KEYS)?
+        assert_schema_keys(schema, ["definitions", "context"], CONTEXT_KEYS)?
+        assert_schema_keys(schema, ["definitions", "decisions"], DECISIONS_KEYS)?
+        assert_schema_keys(schema, ["definitions", "hooks"], HOOK_KEYS)?
+        assert_schema_keys(schema, ["definitions", "knowledge"], KNOWLEDGE_KEYS)?
+        assert_schema_keys(schema, ["definitions", "regression"], REGRESSION_KEYS)?
+        assert_schema_keys(schema, ["definitions", "review"], REVIEW_KEYS)?
+        assert_schema_keys(schema, ["definitions", "reviewArgus"], REVIEW_ARGUS_KEYS)?
+        assert_schema_keys(schema, ["definitions", "routing"], ROUTING_KEYS)?
+        assert_schema_keys(schema, ["definitions", "run"], RUN_KEYS)?
+        assert_schema_keys(schema, ["definitions", "runNotify"], NOTIFY_KEYS)?
+        assert_schema_keys(schema, ["definitions", "snapshots"], SNAPSHOT_KEYS)?
+    }
+}
+
+test "config: an unknown key can be of a newer ari, and the hint says so for no other error" {
+    let unknown = refused(try parse_config(parse_js("{\"chekTimeoutSeconds\":10}")?))
+    assert unknown.tag == "Exit" && unknown.message.starts_with("Invalid config: config has unknown key \"chekTimeoutSeconds\"; expected ")
+    assert unknown.hint == "Fix the reported value in .ari/config.json; when a newer ari wrote the key, update this one ($VERSION) with 'ari update --apply'"
+    let nested = refused(try parse_config(parse_js("{\"hooks\":{\"digest\":true}}")?))
+    assert nested.hint == unknown.hint
+    let decisions = refused(try parse_config(parse_js("{\"decisions\":{\"signing\":\"off\",\"quorum\":2}}")?))
+    assert decisions.hint == unknown.hint
+    let wrong = refused(try parse_config(parse_js("{\"pack\":7}")?))
+    assert wrong.hint == CONFIG_HINT
+}
+
+test "config: the schema key changes neither the gates hash nor the trust digest" {
+    let plain = parse_config(parse_js("{}")?)?
+    let named = parse_config(parse_js("{\"$$schema\":\"$SCHEMA_URL\"}")?)?
+    assert gates_hash(builtin_packs()[0], plain) == gates_hash(builtin_packs()[0], named)
+    assert compact_json(trust_document(plain, [])) == compact_json(trust_document(named, []))
+    assert compact_json(config_json(plain)) == compact_json(config_json(named))
+}
+
 test "config: the commands and names that several parts of ari show are those of TypeScript" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-fixed")?

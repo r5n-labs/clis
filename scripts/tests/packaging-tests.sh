@@ -102,14 +102,17 @@ done
 rm "$bin/uname"
 
 it "keeps the editor schemas at the addresses that configurations name"
-for case in argus:questions atlas:profiles hydra:profiles sisyphus:units; do
+for case in argus:questions ariadne:pack atlas:profiles hydra:profiles sisyphus:units; do
   holds "the schema of ${case%:*}" "pkg/${case%:*}/schema.json" --arg key "${case#*:}" '.properties | has($key)'
 done
-for unit in atlas hydra sisyphus; do holds "the address of $unit" "pkg/$unit/schema.json" --arg id "$develop/pkg/$unit/schema.json" '.["$id"] == $id'; done
+for unit in ariadne atlas hydra sisyphus; do holds "the address of $unit" "pkg/$unit/schema.json" --arg id "$develop/pkg/$unit/schema.json" '.["$id"] == $id'; done
 has "the comment for atlas" "$(jq -r '.["$comment"]' pkg/atlas/schema.json)" "$develop/pkg/atlas/schema.json"
 has "the comment for hydra" "$(jq -r '.["$comment"]' pkg/hydra/schema.json)" "$develop/pkg/hydra/schema.json"
+has "the comment for ariadne" "$(jq -r '.["$comment"]' pkg/ariadne/schema.json)" "$develop/pkg/ariadne/schema.json"
+holds "the draft of ariadne" pkg/ariadne/schema.json '.["$schema"] == "http://json-schema.org/draft-07/schema#"'
 has "what atlas writes" "$(cat pkg/atlas/src/domain/config.blood)" "pub const SCHEMA_URL: str = \"$develop/pkg/atlas/schema.json\""
 has "what sis writes" "$(cat pkg/sisyphus/src/services/config/config.blood)" "pub const SCHEMA_URL: str = \"$develop/pkg/sisyphus/schema.json\""
+has "what ari writes" "$(cat pkg/ariadne/src/domain/formats/config.blood)" "SCHEMA_URL: str = \"$develop/pkg/ariadne/schema.json\""
 holds "this repository" "$config" --arg id "$develop/pkg/sisyphus/schema.json" '.["$schema"] == $id'
 
 it "ships the file that the service definitions of Hydra 2 start, and it stands for the program"

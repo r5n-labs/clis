@@ -36,7 +36,7 @@ priv fn config_step(text: str) -> std.json.Value {
 
 /// What the tests of TypeScript check of `ari agents`, and the configurations that people write.
 priv fn agents_story() -> Vec<std.json.Value> fails { clikit.Fault } {
-    let out: Vec<std.json.Value> = [config_step(default_config_text()?)]
+    let out: Vec<std.json.Value> = [config_step(recorded_config_text()?)]
     out.append_move(line_steps(AGENT_LINES, []))
     for text in PEOPLE_CONFIGS {
         out.push(config_step(text))

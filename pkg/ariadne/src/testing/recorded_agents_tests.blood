@@ -94,13 +94,23 @@ priv fn later_option_entries() -> Vec<(str, str)> {
     out
 }
 
-/// `text` as it was before the later agents and options, wherever it lists them.
+/// The schema in a new configuration, as it stands in the file and in a JSON string.
+priv const LATER_SCHEMA: [str; 2] = ["\"$$schema\": \"$SCHEMA_URL\",\n  ", "\\\"$$schema\\\": \\\"$SCHEMA_URL\\\",\\n  "]
+
+/// `text` as it was before the later agents and options, wherever it lists them, before the schema of new
+/// configurations and before the hint for the key of a newer ari.
 priv fn before_later_lists(text: str) -> str {
-    let out = without_later_examples(before_mutants(text))
+    let out = without_later_examples(before_mutants(text)).replace(NEWER_KEY_HINT, "")
+    for schema in LATER_SCHEMA { out = out.replace(schema, "") }
     for (now, then) in LATER_LISTS { out = out.replace(now, then) }
     for (start, end) in LATER_ENTRIES { out = without_entries(out, start, end) }
     for (start, end) in later_option_entries() { out = without_entries(out, start, end) }
     out
+}
+
+/// A new configuration as the recordings know it, for the steps that start from one.
+priv fn recorded_config_text() -> str fails { clikit.Fault } {
+    before_later_lists(default_config_text()?)
 }
 
 /// `text` with `ari check` as it was without its only option, which also makes the column of the others wider.

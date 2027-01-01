@@ -202,7 +202,7 @@ test "store: two projects that go through the same steps stay the same" {
             let shown = std.text.join(expected, "\n").replace(alone, "<dir>")
             let lines = store_lines(mixed, acts)
             for file in project_files(mixed)? { lines.push(file.clone()) }
-            assert_same("turn $round", std.text.join(lines, "\n").replace(mixed, "<dir>"), shown)
+            assert_same("turn $round", before_later_lists(std.text.join(lines, "\n").replace(mixed, "<dir>")), shown)
         }
     }
 }

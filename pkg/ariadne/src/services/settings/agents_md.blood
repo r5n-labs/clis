@@ -37,7 +37,7 @@ priv fn initialise_config(root: str, pack: Option<str>, run_setup: Option<Vec<st
     write_settings(root, CONFIG_PATH, config_text(settings_text(root, CONFIG_PATH)?, pack, run_setup)?)?
 }
 
-/// The configuration `text`, or the usual one, with `pack` and `run_setup`.
+/// The configuration `text`, or a new one that names the editor schema, with `pack` and `run_setup`.
 priv fn config_text(text: Option<str>, pack: Option<str>, run_setup: Option<Vec<str>>) -> str fails { clikit.Fault } {
     let base: str = if text is .Some(given) { given.clone() } else { default_config_text()? }
     let settings = parse_json_object(CONFIG_PATH, base)?

@@ -6,7 +6,7 @@ priv const GATE_KEYS: [str; 8] = ["kind", "select", "expect", "path", "minBytes"
 
 /// The pack in the file `text`, which messages call `source`.
 priv fn parse_pack(text: str, source: str) -> Pack fails { clikit.Fault } {
-    with_validation(source, PACK_HINT, try read_pack(text))?
+    with_shared_validation(source, PACK_HINT, try read_pack(text))?
 }
 
 /// The built-in packs, each replaced by the pack of the project with its name, and the other packs of

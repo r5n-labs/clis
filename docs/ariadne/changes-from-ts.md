@@ -235,6 +235,8 @@ Its lists look like those of the browser below.
 |------------|-------|--------|
 | `knowledge.compactOnStop` is an unknown key, so the configuration is refused | with it, the `stop` hook compacts between two tasks; it is off by default and stands in no configuration that ari writes | see [Compacting](#compacting) |
 | `routing` and `review.agent` may name an agent `constructor` or another property that every JavaScript object has, although `agents` does not define it | refused: `<path> names agent "constructor", which agents does not define` | TypeScript finds the property of the object instead of an agent; the task would only fail when the agent starts |
+| An unknown key in a file below `.ari/` gives the hint to fix or restore the file | the hint also says to update this ari, with its version, when a newer one wrote the key | in a team with different versions the key can be right and the ari too old |
+| `ari install` writes a new `.ari/config.json` without `$schema` | a new configuration names the schema for editors; an existing one stays as it is | editors check and complete new configurations, and committed files stay as they are |
 
 ## Trust
 

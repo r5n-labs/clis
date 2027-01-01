@@ -52,6 +52,14 @@ test "record: a record of any version is read or refused as in TypeScript" {
     }
 }
 
+test "record: an unknown key can be of a newer ari, and the hint says so for no other error" {
+    let unknown = refused(try parse_record("x", parse_js("{\"extra\":1}")?))
+    assert unknown.tag == "Exit" && unknown.message.starts_with("Invalid task record \"x\": record has unknown key \"extra\"")
+    assert unknown.hint == "Restore .ari/tasks/x.json from git; only ari writes it$NEWER_KEY_HINT"
+    let wrong = refused(try parse_record("x", parse_js("{\"id\":\"x\"}")?))
+    assert wrong.hint == "Restore .ari/tasks/x.json from git; only ari writes it"
+}
+
 /// The lines are those of the query `hand-made-records`: the file as JSON, its hash, the hash of the file
 /// that TypeScript writes after reading it, and whether both are equal. The records are signed ones and
 /// ones without a hash of the gates, of which this repository has none.

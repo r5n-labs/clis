@@ -4,7 +4,12 @@ namespace ariadne
 @derive(std.Eq, std.Show)
 priv struct ValidationError {
     message: str
+    /// Whether an object holds a key that this ari does not know.
+    unknown_key: bool = false
 }
+
+/// What a hint adds for an unknown key in a file that several versions of ari read.
+priv const NEWER_KEY_HINT: str = "; when a newer ari wrote the key, update this one ($VERSION) with 'ari update --apply'"
 
 /// The smallest double that a `u64` cannot hold.
 priv const COUNT_END: f64 = 18_446_744_073_709_551_616.0
@@ -20,12 +25,23 @@ priv fn invalid(message: str) -> ValidationError {
     ValidationError { message: message.clone() }
 }
 
+priv fn unknown_key(message: str) -> ValidationError {
+    ValidationError { message: message.clone(), unknown_key: true }
+}
+
 /// What `read` gave, or the failure `Invalid <subject>: ...` with `hint`.
 priv fn with_validation<T>(subject: str, hint: str, move read: Result<T, ValidationError>) -> T fails { clikit.Fault } {
     match move read {
         .Ok(value) => value,
         .Err(e) => fail clikit.fault("Exit", "Invalid $subject: ${e.message}", hint),
     }
+}
+
+/// `with_validation` for a file that several versions of ari read: an unknown key can be a typo, or the work
+/// of a newer ari.
+priv fn with_shared_validation<T>(subject: str, hint: str, move read: Result<T, ValidationError>) -> T fails { clikit.Fault } {
+    let newer = if read is .Err(e) { e.unknown_key } else { false }
+    with_validation(subject, if newer { "$hint$NEWER_KEY_HINT" } else { hint.clone() }, move read)?
 }
 
 /// Whether `text` is a name such as `fix-login`: `/^[a-z0-9]+(?:-[a-z0-9]+)*$/`.
@@ -88,7 +104,7 @@ priv fn require_object(v: Option<view std.json.Value>, path: str) -> view std.js
 priv fn read_object(v: Option<view std.json.Value>, path: str, keys: [str]) -> view std.json.Value from { v } fails { ValidationError } {
     let value = require_object(v, path)?
     for name in object_keys(value) {
-        if !keys.any({ known => known == name }) { fail invalid("$path has unknown key ${js_string(name)}; expected ${std.text.join(keys.to_vec(), ", ")}") }
+        if !keys.any({ known => known == name }) { fail unknown_key("$path has unknown key ${js_string(name)}; expected ${std.text.join(keys.to_vec(), ", ")}") }
     }
     value
 }

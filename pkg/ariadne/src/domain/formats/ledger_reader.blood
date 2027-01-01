@@ -9,7 +9,7 @@ priv const SNAPSHOT_ENCODINGS: [(str, bool); 2] = [("utf8", false), ("base64", t
 
 /// What the file `file` of the sleep ledger holds. `hint` says what to do when it is no entry.
 priv fn parse_ledger_record(v: std.json.Value, file: str, hint: str) -> LedgerRecord fails { clikit.Fault } {
-    with_validation("sleep ledger entry $file", hint, try read_ledger_record(.Some(v)))?
+    with_shared_validation("sleep ledger entry $file", hint, try read_ledger_record(.Some(v)))?
 }
 
 priv fn read_ledger_record(v: Option<view std.json.Value>) -> LedgerRecord fails { ValidationError } {

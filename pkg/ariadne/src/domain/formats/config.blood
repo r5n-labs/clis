@@ -9,10 +9,19 @@ priv const MAX_NOTIFY_TIMEOUT_SECONDS: u64 = 60
 /// The branches of tasks that `ari run` makes.
 priv const TASK_BRANCH_PREFIX: str = "ari/task/"
 priv const CONFIG_HINT: str = "Fix the reported value in .ari/config.json"
+/// The address of the editor schema of `.ari/config.json`.
+priv const SCHEMA_URL: str = "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/ariadne/schema.json"
 priv const CONFIG_KEYS: [str; 15] = [
     "$$schema", "pack", "requireTask", "checkTimeoutSeconds", "testGlobs", "regression", "review", "context", "knowledge", "snapshots", "hooks", "run", "agents",
     "routing", "decisions",
 ]
+priv const CONTEXT_KEYS: [str; 3] = ["budget", "journalTail", "briefBytes"]
+priv const KNOWLEDGE_KEYS: [str; 8] = ["maxEntryBytes", "maxBytes", "decayAfterTasks", "duplicateSimilarity", "mergeSimilarity", "rehearsalTasks", "sleepOnStop", "compactOnStop"]
+priv const SNAPSHOT_KEYS: [str; 2] = ["auto", "keep"]
+priv const REGRESSION_KEYS: [str; 1] = ["setup"]
+priv const HOOK_KEYS: [str; 1] = ["brief"]
+priv const REVIEW_KEYS: [str; 5] = ["command", "agent", "model", "argus", "timeoutSeconds"]
+priv const DECISIONS_KEYS: [str; 1] = ["signing"]
 priv const RUN_KEYS: [str; 11] = [
     "turnTimeoutSeconds", "retries", "retryDelaySeconds", "branch", "worktrees", "copy", "setup", "usage", "workers", "watchIntervalSeconds", "notify",
 ]
@@ -22,12 +31,12 @@ priv const RESERVED_NOTIFY_VARIABLES: [str; 8] = [
 ]
 
 priv fn parse_config(v: std.json.Value) -> AriConfig fails { clikit.Fault } {
-    with_validation("config", CONFIG_HINT, try read_config(.Some(v)))?
+    with_shared_validation("config", CONFIG_HINT, try read_config(.Some(v)))?
 }
 
 /// What `ari verify` needs of a configuration that may hold more than this ari knows.
 priv fn parse_verify_policy(v: std.json.Value) -> VerifyPolicy fails { clikit.Fault } {
-    with_validation("config", CONFIG_HINT, try read_verify_policy(.Some(v)))?
+    with_shared_validation("config", CONFIG_HINT, try read_verify_policy(.Some(v)))?
 }
 
 /// What is wrong with a configuration.
@@ -54,7 +63,7 @@ priv fn read_config(v: Option<view std.json.Value>) -> AriConfig fails { Validat
     config.agents = setting(raw, "", "agents", config.agents.clone()) { given, _ => read_agents(given)? }?
     config.check_timeout_seconds = setting(raw, "", "checkTimeoutSeconds", config.check_timeout_seconds, read_positive_number)?
     config.context = setting(raw, "", "context", ContextSettings {}) { given, _ => read_context_settings(given)? }?
-    config.hooks_brief = setting(raw, "", "hooks", true) { given, _ => setting(read_object(given, "hooks", ["brief"])?, "hooks", "brief", true, read_boolean)? }?
+    config.hooks_brief = setting(raw, "", "hooks", true) { given, _ => setting(read_object(given, "hooks", HOOK_KEYS)?, "hooks", "brief", true, read_boolean)? }?
     config.knowledge = setting(raw, "", "knowledge", KnowledgeSettings {}) { given, _ => read_knowledge_settings(given)? }?
     config.pack = setting(raw, "", "pack", config.pack.clone(), read_name)?
     config.regression_setup = setting(raw, "", "regression", config.regression_setup.clone()) { given, _ => read_regression(given)? }?
@@ -71,7 +80,7 @@ priv fn read_config(v: Option<view std.json.Value>) -> AriConfig fails { Validat
 }
 
 priv fn read_context_settings(v: Option<view std.json.Value>) -> ContextSettings fails { ValidationError } {
-    let raw = read_object(v, "context", ["budget", "journalTail", "briefBytes"])?
+    let raw = read_object(v, "context", CONTEXT_KEYS)?
     let own = ContextSettings {}
     let brief_bytes = setting(raw, "context", "briefBytes", own.brief_bytes, read_positive_integer)?
     let budget = setting(raw, "context", "budget", own.budget, read_positive_integer)?
@@ -79,7 +88,7 @@ priv fn read_context_settings(v: Option<view std.json.Value>) -> ContextSettings
 }
 
 priv fn read_knowledge_settings(v: Option<view std.json.Value>) -> KnowledgeSettings fails { ValidationError } {
-    let raw = read_object(v, "knowledge", ["maxEntryBytes", "maxBytes", "decayAfterTasks", "duplicateSimilarity", "mergeSimilarity", "rehearsalTasks", "sleepOnStop", "compactOnStop"])?
+    let raw = read_object(v, "knowledge", KNOWLEDGE_KEYS)?
     let own = KnowledgeSettings {}
     own.decay_after_tasks = setting(raw, "knowledge", "decayAfterTasks", own.decay_after_tasks, read_positive_integer)?
     own.duplicate_similarity = setting(raw, "knowledge", "duplicateSimilarity", own.duplicate_similarity, read_ratio)?
@@ -95,14 +104,14 @@ priv fn read_knowledge_settings(v: Option<view std.json.Value>) -> KnowledgeSett
 }
 
 priv fn read_snapshot_settings(v: Option<view std.json.Value>) -> SnapshotSettings fails { ValidationError } {
-    let raw = read_object(v, "snapshots", ["auto", "keep"])?
+    let raw = read_object(v, "snapshots", SNAPSHOT_KEYS)?
     let own = SnapshotSettings {}
     let auto = setting(raw, "snapshots", "auto", own.auto, read_boolean)?
     SnapshotSettings { auto, keep: setting(raw, "snapshots", "keep", own.keep, read_positive_integer)? }
 }
 
 priv fn read_regression(v: Option<view std.json.Value>) -> Vec<str> fails { ValidationError } {
-    let raw = read_object(v, "regression", ["setup"])?
+    let raw = read_object(v, "regression", REGRESSION_KEYS)?
     setting(raw, "regression", "setup", Vec<str>.new()) { given, path => read_list(given, path, read_non_empty_string)? }?
 }
 
@@ -110,14 +119,14 @@ priv fn read_regression(v: Option<view std.json.Value>) -> Vec<str> fails { Vali
 /// switches signing on must not be read half.
 priv fn read_decisions(v: Option<view std.json.Value>) -> Option<SigningPolicy> fails { ValidationError } {
     let .Some(value) = v else { return .None }
-    if !value.is_object() || object_keys(value).any({ key => key != "signing" }) {
-        fail invalid("decisions must be an object that holds only decisions.signing, one of off, required")
-    }
+    let refusal = "decisions must be an object that holds only decisions.signing, one of off, required"
+    if !value.is_object() { fail invalid(refusal) }
+    if object_keys(value).any({ key => !DECISIONS_KEYS.any({ known => known == key }) }) { fail unknown_key(refusal) }
     .Some(read_enum(SIGNING_POLICIES, field(value, "signing"), "decisions.signing")?)
 }
 
 priv fn read_review_settings(v: Option<view std.json.Value>) -> ReviewSettings fails { ValidationError } {
-    let raw = read_object(v, "review", ["command", "agent", "model", "argus", "timeoutSeconds"])?
+    let raw = read_object(v, "review", REVIEW_KEYS)?
     let none: Option<str> = .None
     let command = setting(raw, "review", "command", none.clone(), read_nullable_string)?
     if command is .Some(text) {

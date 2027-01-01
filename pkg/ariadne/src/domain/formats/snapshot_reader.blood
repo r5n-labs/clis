@@ -8,7 +8,7 @@ priv const PARENT_SEGMENT: str = ".."
 
 /// What the file `file` of the snapshot history holds. `hint` says what to do when it is no entry.
 priv fn parse_snapshot_entry(v: std.json.Value, file: str, hint: str) -> SnapshotEntry fails { clikit.Fault } {
-    with_validation("snapshot entry $file", hint, try read_snapshot_value(.Some(v)))?
+    with_shared_validation("snapshot entry $file", hint, try read_snapshot_value(.Some(v)))?
 }
 
 priv fn read_snapshot_value(v: Option<view std.json.Value>) -> SnapshotEntry fails { ValidationError } {
