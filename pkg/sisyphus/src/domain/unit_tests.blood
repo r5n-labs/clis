@@ -237,6 +237,48 @@ test "units: version selects the launcher, refuses a platform member and maps co
 }
 
 @timeout(ms: 900000)
+test "units: a breaking commit below 1.0.0 gives the unit a minor bump and its members share the version" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-units-below-one")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            unit_repo(root, unit_config(atlas_unit("")))?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            save_config(root, [ConfigChange { path: ["lastStone"], value: .Some(jstr_map([("commit", base), ("date", "")])) }])?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "chore: record the baseline"])?
+            commit_file(root, "atlas/src/main.blood", "fn main() { 2 }\n", "feat!: replace the atlas API")?
+            let dry = sis(root, ["version", "--from-commits", "--dry-run", "--json"])?
+            assert dry.code == 0
+            let stone = first_object(stdout_doc(dry), "stones")
+            assert strs_field(stone, "minor") == [UNIT_LAUNCHER] && strs_field(stone, "major").is_empty()
+            assert dry.stderr.contains(below_one_line(UNIT_LAUNCHER))
+            let text = sis(root, ["version", "--from-commits", "--dry-run"])?
+            assert text.code == 0 && text.stdout.contains("$UNIT_LAUNCHER@0.9.0 => 0.10.0")
+            let created = sis(root, ["version", "--from-commits", "--json"])?
+            assert created.code == 0
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "chore: add the stone"])?
+            let roll = sis(root, ["roll", "--dry-run", "--json"])?
+            assert roll.code == 0
+            let packages_doc: std.json.Value = field(stdout_doc(roll), "packages") ?? std.json.Value.Null
+            let .List { items } = packages_doc else { fail clikit.fault("Error", "no packages in the roll report", "") }
+            let members: Vec<str> = []
+            for i in 0..items.len() {
+                let item = items[i].clone()
+                let name = str_field(item, "name")
+                if name == UNIT_DARWIN || name == UNIT_LINUX || name == UNIT_LAUNCHER {
+                    assert str_field(item, "oldVersion") == "0.9.0" && str_field(item, "newVersion") == "0.10.0"
+                    members.push(name)
+                }
+            }
+            assert members.len() == 3
+        }
+    }
+}
+
+@timeout(ms: 900000)
 test "units: roll --pr stages every unit file, and the prepared unit is checked before publishing" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("sis-units-pr")?

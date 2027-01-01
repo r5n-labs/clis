@@ -65,6 +65,19 @@ priv fn with_packages(s: Stone, b: Bump, move names: Vec<str>) -> Stone {
     out
 }
 
+/// `s` with the packages of `bumps` under their bumps, bump by bump in bump order.
+priv fn with_bump_pairs(s: Stone, bumps: [(str, Bump)]) -> Stone {
+    let out = s.clone()
+    for b in BUMP_ORDER {
+        let names: Vec<str> = []
+        for pair in bumps {
+            if pair.1 == b { names.push(pair.0.clone()) }
+        }
+        if !names.is_empty() { out = with_packages(out, b, names) }
+    }
+    out
+}
+
 /// Every package of `s`, bump by bump in bump order.
 priv fn all_packages(s: Stone) -> Vec<str> {
     let out: Vec<str> = []

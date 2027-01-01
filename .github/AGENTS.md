@@ -56,7 +56,7 @@ Before you merge a release PR:
 - Wait until the `Release PR` run of the latest push to `develop` has finished, and merge only while the commit after "Prepared from" is the tip of `develop`. Otherwise `Release source` fails with `ReleaseSourceChanged`, nothing is tagged or published, and the next release PR carries the stones under the next versions; the refused versions stay a gap. To prepare the PR by hand, run `gh workflow run release-pr.yml --ref develop`; to drop the release, remove `currentRelease` from `.sisyphus/config.json` in a pull request.
 - Merge it through its checks, never with an admin bypass. When a run ended after the push of the branch and before `dispatch-ci`, the head commit has no checks: run `gh workflow run ci.yml --ref sisyphus/release`.
 - While a release waits for its approval or its publication, merge nothing that changes `.github/workflows`. The release pushes its tags with the workflow token, and GitHub refuses them when the workflow files of the tagged commit differ from those on `develop`: the tag push fails and the release stays unfinished.
-- Check the versions in the plan. The bump follows the commits (a `!` makes a major), nothing caps it, a hand edit of the branch is lost, and npm never takes a version back.
+- Check the versions in the plan. The bump follows the commits (a `!` makes a major, except that a package below 1.0.0 gets a minor unless `commits.breakingBelowOne` is `"major"`), nothing caps it, a hand edit of the branch is lost, and npm never takes a version back.
 
 When a release fails:
 

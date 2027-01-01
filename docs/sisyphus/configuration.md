@@ -53,6 +53,7 @@ Sisyphus reads `.sisyphus/config.json` in the current directory, which must be t
   },
   "ignore": [],
   "commits": {
+    "breakingBelowOne": "minor",
     "skip": {
       "authors": ["r5n-bot[bot]"],
       "messagePatterns": ["^chore\\(release\\):", "^chore: add stone"]
@@ -87,6 +88,7 @@ The file is merged over these defaults: an object adds to the default object key
 - `changelog` — `generate` is the default of `roll --changelog`; `sections` maps conventional commit types to headings; `root` adds a combined root changelog; `packageHeader` takes `{emoji}`, `{version}` and `{date}`, and `rootHeader` takes `{date}` and `{packages}`
 - `changelog.append` — `false` writes each release entry above the previous ones, newest first; `true` writes it after them, oldest first. The file's title line stays at the top either way. Configs that `init` wrote before 0.14 contain `"append": true`, which had no effect then; set it to `false` to keep newest first
 - `commits.skip` / `pr.skip` — what `version --from-commits` and `version --from-pr` leave out. Labels and authors are compared without regard to case, and the patterns are PCRE regular expressions that ignore case
+- `commits.breakingBelowOne` — what a derived breaking change does to a package whose current version is below 1.0.0: `"minor"` (the default) lowers its major bump to a minor one, so a 0.x package never reaches 1.0.0 without a deliberate major bump; `"major"` releases 1.0.0. It applies only to bumps derived from commits and pull requests, never to explicit bumps or stones, and Sisyphus warns on stderr for each package it lowers
 - `pr.labelMapping` — the bump that a label of a pull request gives; the highest one wins
 - `release` — defaults for the corresponding `roll` flags, plus `release.build` (see [Build](#build))
 - `release.npmVisibilityTimeout` — seconds to wait after npm publication for each released version to appear on its registry with the integrity of the packed artifact. npm can take minutes, occasionally much longer, to list a new version, so versions still missing after the timeout become report warnings rather than a failed release. `0` skips the check

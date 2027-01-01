@@ -336,7 +336,7 @@ priv fn roll_publish_only(cwd: str, a: RollArgs, config: Config, own: OwnProcess
 }
 
 /// `roll --pr` with the provider of the project at `cwd`, after the flags it cannot take.
-priv fn run_roll_pr(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, clikit.Console, Child } fails { clikit.Fault } {
+priv fn run_roll_pr(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> clikit.Outcome needs { std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Random, std.sys.Clock, std.sys.Stdio, clikit.Console, Child } fails { clikit.Fault } {
     let f = a.flags
     let flags = ReleasePrFlags { abort: a.abort, resume: a.resume, publish_only: a.publish_only, changelog: f.changelog, create_release: f.create_release, npm: f.npm, push: f.push, tags: f.tags, yes: a.yes }
     reject_release_pr_flags(flags)?
@@ -344,5 +344,8 @@ priv fn run_roll_pr(cwd: str, a: RollArgs, json: bool, mut log: Vec<str>) -> cli
     let provider = create_git_provider(cwd, .None, config.provider)?
     let dry_run: bool = f.dry_run ?? false
     let result = provide { Forge.Live(provider) } { run_release_pr(cwd, flags, dry_run, can_ask_credentials(json, false), mut log)? }
+    for w in result.warnings {
+        clikit.write_stderr(w)
+    }
     clikit.Outcome { doc: release_pr_json(result), text: "", raw: true }
 }

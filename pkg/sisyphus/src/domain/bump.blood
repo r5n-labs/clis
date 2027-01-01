@@ -70,6 +70,30 @@ priv fn higher_bump(a: Bump, b: Bump) -> Bump {
     if bump_rank(a) <= bump_rank(b) { a } else { b }
 }
 
+/// The bump a derived breaking change gives a package at `version` under
+/// `commits.breakingBelowOne`: `"minor"` lowers a major bump below 1.0.0 to a minor one.
+priv fn derived_bump(requested: Bump, version: str, breaking_below_one: str) -> Bump {
+    if requested != .Major || breaking_below_one != "minor" { return requested }
+    match parse_semver(version) {
+        .Some(v) => if v.major == 0 { .Minor } else { .Major },
+        .None => requested,
+    }
+}
+
+/// The warning for `name`, whose derived breaking bump was lowered to a minor.
+priv fn below_one_warning(name: str) -> str {
+    "$name is below 1.0.0, so its breaking change releases a minor version; release 1.0.0 with: $CLI_BIN version --major $name --message \"release 1.0.0\""
+}
+
+/// Writes one warning line on stderr for each package of `names` not yet in `warned`.
+priv fn warn_lowered(names: [str], mut warned: Vec<str>) needs { std.sys.Stdio } {
+    for name in names {
+        if warned.contains(name) { continue }
+        warned.push(name.clone())
+        clikit.write_stderr(below_one_warning(name))
+    }
+}
+
 /// Whether `tag` is a prerelease tag: a letter, then letters or digits.
 priv fn is_prerelease_tag(tag: str) -> bool {
     if tag.is_empty() || !is_letter(tag.byte(0)) { return false }

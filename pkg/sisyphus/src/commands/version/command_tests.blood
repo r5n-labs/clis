@@ -19,6 +19,41 @@ priv fn commit_file(root: str, path: str, text: str, message: str) needs { std.s
     let _ = tgit(root, ["commit", "-q", "-m", message.clone()])?
 }
 
+/// The warning printed when a derived breaking bump is lowered for `name`.
+priv fn below_one_line(name: str) -> str {
+    "$name is below 1.0.0, so its breaking change releases a minor version; release 1.0.0 with: sis version --major $name --message \"release 1.0.0\""
+}
+
+/// A repository at `root` with workspace packages `packages` at their versions, the config
+/// `config` and `lastStone` set to its first commit.
+priv fn versioned_repo(root: str, packages: [(str, str)], config: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    std.sys.Fs.make_dir_all(root)?
+    init_repo(root)?
+    let workspace: Vec<(str, Vec<(str, str)>)> = []
+    for p in packages { workspace.push((p.0.clone(), [])) }
+    write_workspace(root, workspace)?
+    for p in packages {
+        let file = "packages/${fixture_dir_name(p.0)}/package.json"
+        put("$root/$file", "{\n  \"name\": ${quote(p.0)},\n  \"private\": true,\n  \"version\": ${quote(p.1)}\n}\n")?
+    }
+    put("$root/.sisyphus/config.json", config)?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "chore: initialize"])?
+    let base = tgit(root, ["rev-parse", "HEAD"])?
+    save_config(root, [ConfigChange { path: ["lastStone"], value: .Some(jstr_map([("commit", base.clone()), ("date", "")])) }])?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "chore: record the baseline"])?
+    base
+}
+
+/// The first object of the array `key` of `doc`, or `null`.
+priv fn first_object(doc: std.json.Value, key: str) -> std.json.Value {
+    let list: std.json.Value = field(doc, key) ?? std.json.Value.Null
+    let .List { items } = list else { return std.json.Value.Null }
+    if items.len() == 0 { return std.json.Value.Null }
+    items[0].clone()
+}
+
 /// The pending stones of `root` as JSON, without their ids.
 priv fn saved_stones(root: str) -> Vec<str> needs { std.sys.Fs } fails { clikit.Fault } {
     let config = load_config(root)?
@@ -134,6 +169,132 @@ test "cli: version refuses what TypeScript refuses" {
             }
             assert saved_stones(root)?.is_empty()
             close_recording(r)?
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: a breaking commit below 1.0.0 gives a minor bump, warns on stderr and keeps the breaking section" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-below-one")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            let _ = versioned_repo(root, [("zero", "0.12.1")], "{}\n")?
+            commit_file(root, "packages/zero/src.ts", "export const zero = 2;\n", "feat!: replace the zero API")?
+            let dry = sis(root, ["version", "--from-commits", "--dry-run", "--json"])?
+            assert dry.code == 0
+            let stone = first_object(stdout_doc(dry), "stones")
+            assert strs_field(stone, "minor") == ["zero"] && strs_field(stone, "major").is_empty()
+            assert dry.stderr.contains(below_one_line("zero"))
+            let text = sis(root, ["version", "--from-commits", "--dry-run"])?
+            assert text.code == 0
+            assert text.stderr == "${below_one_line("zero")}\n"
+            assert text.stdout.contains("zero@0.12.1 => 0.13.0")
+            let created = sis(root, ["version", "--from-commits", "--json"])?
+            assert created.code == 0 && created.stderr.contains(below_one_line("zero"))
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "chore: add the stone"])?
+            let roll = sis(root, ["roll", "--dry-run", "--json"])?
+            assert roll.code == 0
+            let report = stdout_doc(roll)
+            let pkg = first_object(report, "packages")
+            assert str_field(pkg, "name") == "zero" && str_field(pkg, "oldVersion") == "0.12.1" && str_field(pkg, "newVersion") == "0.13.0"
+            let changelog = first_object(report, "changelogs")
+            assert str_field(changelog, "entry").contains("Breaking changes") && str_field(changelog, "entry").contains("replace the zero API")
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: a breaking commit splits bumps by each package's current major version" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-below-one-mixed")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            let _ = versioned_repo(root, [("zero", "0.12.1"), ("one", "1.2.3")], "{}\n")?
+            put("$root/packages/zero/src.ts", "export const zero = 3;\n")?
+            put("$root/packages/one/src.ts", "export const one = 3;\n")?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "feat!: replace both APIs"])?
+            let dry = sis(root, ["version", "--from-commits", "--dry-run", "--json"])?
+            assert dry.code == 0
+            let stone = first_object(stdout_doc(dry), "stones")
+            assert strs_field(stone, "major") == ["one"] && strs_field(stone, "minor") == ["zero"]
+            assert dry.stderr.contains(below_one_line("zero")) && !dry.stderr.contains("one is below 1.0.0")
+            let text = sis(root, ["version", "--from-commits", "--dry-run"])?
+            assert text.code == 0 && text.stderr == "${below_one_line("zero")}\n"
+            assert text.stdout.contains("zero@0.12.1 => 0.13.0") && text.stdout.contains("one@1.2.3 => 2.0.0")
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: a BREAKING CHANGE footer lowers a prerelease below 1.0.0" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-below-one-footer")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            let _ = versioned_repo(root, [("footer", "0.12.1"), ("beta", "0.5.0-beta.1")], "{}\n")?
+            put("$root/packages/footer/src.ts", "export const footer = 2;\n")?
+            put("$root/packages/beta/src.ts", "export const beta = 2;\n")?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "fix: adjust both APIs\n\nBREAKING CHANGE: remove the old API"])?
+            let dry = sis(root, ["version", "--from-commits", "--dry-run", "--json"])?
+            assert dry.code == 0
+            let stone = first_object(stdout_doc(dry), "stones")
+            let minor = strs_field(stone, "minor")
+            assert minor.len() == 2 && minor.contains("footer") && minor.contains("beta") && strs_field(stone, "major").is_empty()
+            assert str_field(stone, "message") == "Breaking changes"
+            assert dry.stderr.contains(below_one_line("footer")) && dry.stderr.contains(below_one_line("beta"))
+            let text = sis(root, ["version", "--from-commits", "--dry-run"])?
+            assert text.code == 0
+            assert text.stdout.contains("footer@0.12.1 => 0.13.0") && text.stdout.contains("beta@0.5.0-beta.1 => 0.5.0")
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: commits.breakingBelowOne major restores the major bump below 1.0.0" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-below-one-major")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            let _ = versioned_repo(root, [("zero", "0.12.1")], "{\"commits\":{\"breakingBelowOne\":\"major\"}}\n")?
+            commit_file(root, "packages/zero/src.ts", "export const zero = 2;\n", "feat!: replace the zero API")?
+            let dry = sis(root, ["version", "--from-commits", "--dry-run", "--json"])?
+            assert dry.code == 0
+            let stone = first_object(stdout_doc(dry), "stones")
+            assert strs_field(stone, "major") == ["zero"] && strs_field(stone, "minor").is_empty()
+            assert !dry.stderr.contains("below 1.0.0")
+            let text = sis(root, ["version", "--from-commits", "--dry-run"])?
+            assert text.code == 0 && text.stderr.is_empty() && text.stdout.contains("zero@0.12.1 => 1.0.0")
+        }
+    }
+}
+
+@timeout(ms: 600000)
+test "cli: explicit major bumps below 1.0.0 still release 1.0.0" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-below-one-stated")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let root = "${t.path()}/repo"
+            let _ = versioned_repo(root, [("zero", "0.12.1")], "{}\n")?
+            let major = sis(root, ["version", "--major", "zero", "--message", "breaking change", "--dry-run", "--json"])?
+            assert major.code == 0
+            let stone = first_object(stdout_doc(major), "stones")
+            assert strs_field(stone, "major") == ["zero"] && strs_field(stone, "minor").is_empty()
+            assert !major.stderr.contains("below 1.0.0")
+            let all = sis(root, ["version", "--bump", "major", "--all", "--message", "breaking change", "--dry-run", "--json"])?
+            assert all.code == 0
+            let stone2 = first_object(stdout_doc(all), "stones")
+            assert strs_field(stone2, "major") == ["zero"] && strs_field(stone2, "minor").is_empty()
+            let text = sis(root, ["version", "--major", "zero", "--message", "breaking change", "--dry-run"])?
+            assert text.code == 0 && text.stderr.is_empty() && text.stdout.contains("zero@0.12.1 => 1.0.0")
         }
     }
 }
