@@ -236,3 +236,41 @@ test "run:signal forwards only what a terminal does not send itself" {
     assert exit_code(.Signal { number: 15 }) == 143
     assert exit_code(.Unknown) == 1
 }
+
+/// Everything on stderr of a shell that runs `script`, in which `$0` is Atlas.
+priv fn stderr_of_shell(script: str) -> str needs { std.sys.Process, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, std.Malformed } {
+    let t = std.r#test.TempDir.with_prefix("atlas-reader")?
+    defer std.r#test.TempDir.close_quiet(move t)
+    let f = files_in(t)?
+    let _ = exit_of(start_detached(f, ["/bin/sh", "-c", script.clone(), atlas_bin()])?)
+    std.sys.Fs.read_text(f.out)?
+}
+
+test "run:signal a reader that went away leaves Atlas with exit code 0, not with a signal" {
+    provide { std.sys.Host } {
+        for words in ["--help", "--help --json", "--version"] {
+            assert stderr_of_shell("{ sleep 0.3; \"$$0\" $words; echo \"code $$?\" >&2; } | true")? == "code 0\n"
+        }
+    }
+}
+
+test "run:signal a reader of both streams that went away leaves a failure its own exit code" {
+    provide { std.sys.Host } {
+        for words in ["--nope", "--nope --json"] {
+            assert stderr_of_shell("{ sleep 0.3; \"$$0\" $words 2>&1; echo \"code $$?\" >&2; } | true")? == "code 2\n"
+        }
+    }
+}
+
+/// A Perl program that runs its arguments with a socket as stdout whose other end is closed. Node
+/// gives the programs it starts a socket, not a pipe.
+priv const WITH_CLOSED_SOCKET: str = r#"socketpair(my $ours, my $theirs, AF_UNIX, SOCK_STREAM, 0) or die; close $theirs; open(STDOUT, ">&", $ours) or die; exec @ARGV"#
+
+test "run:signal a closed socket on stdout is a reader that went away" {
+    provide { std.sys.Host } {
+        for (words, code) in [("--help", 0u8), ("--help --json", 0u8), ("--version", 0u8), ("--nope 2>&1", 2u8), ("--nope --json 2>&1", 2u8)] {
+            let script = "perl -MSocket -e '$WITH_CLOSED_SOCKET' /bin/sh -c 'exec \"$$0\" $words' \"$$0\"; echo \"code $$?\" >&2"
+            assert stderr_of_shell(script)? == "code $code\n"
+        }
+    }
+}
