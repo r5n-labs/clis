@@ -50,6 +50,29 @@ test "npm: reads the prerelease channel the way npm-tag.ts infers it" {
     assert infer_npm_prerelease_tag("1.0.0+build").is_none()
 }
 
+/// A release unit at a beta version whose launcher is private, as its other member is or is not.
+priv fn tag_unit(is_member_private: bool) -> Bumped {
+    let b = tag_package("launcher", "1.1.0-beta.0", true)
+    let members: Vec<UnitMember> = [
+        UnitMember { name: "tool-linux", file: "packages/tool-linux/package.json", private: is_member_private },
+        UnitMember { name: "launcher", file: "packages/launcher/package.json", private: true },
+    ]
+    b.pkg.unit = .Some(ReleaseUnit { id: "tool", root: "packages", members })
+    b
+}
+
+test "npm: a release unit with a private launcher has the dist-tag of its public members" {
+    assert npm_tag_outcome([tag_unit(false)], "latest") == "beta"
+    assert npm_tag_outcome([tag_unit(true)], "latest") == "latest"
+    assert npm_tag_outcome([tag_unit(false), tag_package("a", "2.0.0", false)], "latest").starts_with("Release mixes npm dist-tags (beta, latest)")
+}
+
+test "npm: a prerelease channel cannot be latest" {
+    for version in ["1.0.0-latest.0", "0.0.0-latest-20260805120000"] {
+        assert npm_tag_outcome([tag_package("a", version, false)], "latest").starts_with("Cannot derive an npm dist-tag for a@$version|npm installs \"latest\" by default")
+    }
+}
+
 test "npm: reads the published version npm 11 and npm 12 report and nothing ambiguous" {
     let published = "{\"dist\": {\"integrity\": \"sha512-abc\"}, \"name\": \"@fixture/public\", \"version\": \"1.0.1\"}"
     let one = read_published_package(clikit.doc_of(published)) ?? PublishedPackage { integrity: "", name: "", version: "" }

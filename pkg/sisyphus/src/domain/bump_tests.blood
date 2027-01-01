@@ -136,6 +136,7 @@ test "versions: snapshots take the tag and the UTC time of the clock" {
     assert is_snapshot_version("0.0.0-a.b-c-20260805120000123")
     assert !is_snapshot_version("0.0.0-nightly-2026080512000")
     assert !is_snapshot_version("0.0.0--20260805120000")
+    assert !is_snapshot_version("0.0.0-")
 }
 
 test "versions: malformed versions, unknown bumps and bad tags are refused" {

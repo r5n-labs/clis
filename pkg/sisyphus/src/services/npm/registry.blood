@@ -113,12 +113,13 @@ priv fn strip_snapshot_suffix(identifier: str) -> str {
 }
 
 /// The one dist-tag a release publishes under: the configured tag for stable versions, the
-/// prerelease channel otherwise, refusing a release that mixes them.
+/// prerelease channel otherwise, refusing a release that mixes them. A release unit counts when
+/// any of its members is published, whether its launcher is or not.
 priv fn resolve_release_npm_tag(packages: [Bumped], configured_tag: str) -> str fails { clikit.Fault } {
     let configured = get_npm_tag(configured_tag)?
     let channels: Vec<str> = []
     for b in packages {
-        if b.pkg.private { continue }
+        if release_members([b.clone()]).find_index({ m => !m.pkg.private }).is_none() { continue }
         let version = b.new_version.clone()
         let cannot = "Cannot derive an npm dist-tag for ${b.pkg.name}@$version"
         let .Some(parsed) = parse_semver(version) else { fail clikit.fault(EXIT_TAG, cannot, UNSUPPORTED_VERSION_HINT) }
@@ -129,6 +130,7 @@ priv fn resolve_release_npm_tag(packages: [Bumped], configured_tag: str) -> str 
             let found: Option<str> = if canonical is .Some(_) { canonical } else { infer_npm_prerelease_tag(version) }
             let .Some(c) = found else { fail clikit.fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
             if c.is_empty() || !is_valid_npm_tag(c) { fail clikit.fault(EXIT_TAG, cannot, INVALID_CHANNEL_HINT) }
+            if c == DEFAULT_NPM_TAG { fail clikit.fault(EXIT_TAG, cannot, "npm installs \"$DEFAULT_NPM_TAG\" by default, so a prerelease must have another identifier (e.g. rc)") }
             c
         }
         if !channels.contains(channel) { channels.push(channel) }

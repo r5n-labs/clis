@@ -92,7 +92,7 @@ priv fn is_snapshot_version(version: str) -> bool {
         let b = rest.byte(i)
         if !is_ident_byte(b) && b != '.' { return false }
     }
-    let dash: u64 = rest.rfind("-") ?? 0
+    let dash: u64 = rest.rfind("-") ?? return false
     let digits: str = rest[dash + 1..].clone()
     dash > 0 && digits.len() >= SNAPSHOT_DATE_LENGTH && all_digits(digits)
 }
