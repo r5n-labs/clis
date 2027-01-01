@@ -14,7 +14,10 @@ priv struct TsAnswer {
     resolved: Option<TsResolved>
     before: Option<u64>
     included: Vec<u64>
+    diagnostics: Vec<u64> = []
+    workspace: bool = false
     taker: u64 = 0
+    diagnostic_taker: u64 = 0
 }
 
 /// What has been passed on the way and leads nowhere a second time.
@@ -53,6 +56,8 @@ priv struct TsWay {
     passed: Vec<TsPassed> = []
     known: Set<TsPassed>
     included: Vec<u64> = []
+    diagnostics: Vec<u64> = []
+    workspace: bool = false
 }
 
 priv const TS_CONSTRUCTOR: str = "constructor"
@@ -105,8 +110,12 @@ priv fn ts_known_receiver(p: TsProject, modules: [TsModule], m: u64, call: u64, 
 }
 
 priv fn ts_keep_answer(mut p: TsProject, modules: [TsModule], m: u64, expression: u64, scope: u64, before: Option<u64>, move first: TsStep) -> u64 {
-    let (resolved, included) = ts_follow(mut p, modules, move first)
-    p.answers.push(TsAnswer { resolved, before, included })
+    let (resolved, included, diagnostics, workspace) = ts_follow(mut p, modules, move first)
+    let inherited: bool = match before {
+        .Some(inner) => p.answers[inner].workspace,
+        .None => false,
+    }
+    p.answers.push(TsAnswer { resolved, before, included, diagnostics, workspace: workspace || inherited })
     let place = p.answers.len() - 1
     p.answer_places[m].insert((scope, expression), place)
     place
@@ -127,6 +136,21 @@ priv fn ts_taken(mut p: TsProject, answer: u64, taker: u64) -> Vec<u64> {
     out
 }
 
+/// The import diagnostics that the answer holds and `taker` has not taken yet.
+priv fn ts_taken_diagnostics(mut p: TsProject, answer: u64, taker: u64) -> Vec<u64> {
+    let parts: Vec<u64> = []
+    loop (at: Option<u64> = .Some(answer)) {
+        let .Some(a) = at else { break }
+        if p.answers[a].diagnostic_taker == taker { break }
+        p.answers[a].diagnostic_taker = taker
+        parts.push(a)
+        continue(p.answers[a].before)
+    }
+    let out: Vec<u64> = []
+    while parts.try_pop() is .Some(a) { out.append_cloned(p.answers[a].diagnostics) }
+    out
+}
+
 /// What the inner expression of `e` is read for, with that expression.
 priv fn ts_purpose(e: TsExpression) -> Option<(TsPurpose, u64)> {
     match e {
@@ -137,8 +161,9 @@ priv fn ts_purpose(e: TsExpression) -> Option<(TsPurpose, u64)> {
     }
 }
 
-/// Goes the way from `first` to its end: what it leads to, and the units on the way.
-priv fn ts_follow(mut p: TsProject, modules: [TsModule], move first: TsStep) -> (Option<TsResolved>, Vec<u64>) {
+/// Goes the way from `first` to its end: what it leads to, the units on the way, the import
+/// diagnostics that it met and whether it went through an alias, package import or package.
+priv fn ts_follow(mut p: TsProject, modules: [TsModule], move first: TsStep) -> (Option<TsResolved>, Vec<u64>, Vec<u64>, bool) {
     p.followed += 1
     let way = TsWay { known: Set.new() }
     let step = move first
@@ -150,7 +175,7 @@ priv fn ts_follow(mut p: TsProject, modules: [TsModule], move first: TsStep) -> 
             .Exported { module, name } => ts_step_exported(mut way, mut p, modules, module, name),
             .Resume { purpose, resolved } => ts_step_resume(mut way, mut p, modules, purpose, resolved),
             .Answer(resolved) => {
-                let .Some((purpose, depth)) = way.waiting.try_pop() else { return (resolved, way.included) }
+                let .Some((purpose, depth)) = way.waiting.try_pop() else { return (resolved, way.included, way.diagnostics, way.workspace) }
                 ts_forget(mut way, depth)
                 .Resume { purpose, resolved }
             }
@@ -187,10 +212,13 @@ priv fn ts_step_read(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u
     }
     let (name, in_type): (str, bool) = match modules[m].expressions[expression] {
         .Require { module: reference } => {
-            return match ts_module_at(mut p, modules, m, reference) {
-                .Some(dependency) => .Exported { module: dependency, name: TS_EXPORT_EQUALS.clone() },
-                .None => .Answer(.None),
+            let lookup = ts_module_lookup(mut p, modules, m, reference)
+            if lookup.module is .Some(dependency) {
+                if lookup.workspace { way.workspace = true }
+                return .Exported { module: dependency, name: TS_EXPORT_EQUALS.clone() }
             }
+            ts_note_import(mut way, mut p, m, reference, lookup)
+            return .Answer(.None)
         },
         .Name { name, in_type } => (name.clone(), in_type),
         _ => return .Answer(.None),
@@ -262,7 +290,12 @@ priv fn ts_step_bindings(mut way: TsWay, mut p: TsProject, modules: [TsModule], 
     let b = modules[m].bindings[binding].clone()
     if b.reassigned && b.annotation.is_none() { return .Answer(.None) }
     if b.imported is .Some((from, name)) {
-        let .Some(dependency) = ts_module_at(mut p, modules, m, from) else { return .Answer(.None) }
+        let lookup = ts_module_lookup_named(mut p, modules, m, from, .Some(name.clone()))
+        let .Some(dependency) = lookup.module else {
+            ts_note_import(mut way, mut p, m, from, lookup)
+            return .Answer(.None)
+        }
+        if lookup.workspace { way.workspace = true }
         return .Exported { module: dependency, name: name.clone() }
     }
     let scope = b.evaluation_scope ?? b.scope
@@ -301,8 +334,14 @@ priv fn ts_step_exported(mut way: TsWay, mut p: TsProject, modules: [TsModule], 
     let entry = modules[m].exports[entries[0]].clone()
     if entry.unit is .Some(unit) { way.included.push(ts_record(p, m, unit)) }
     if entry.from is .Some(from) {
-        let .Some(dependency) = ts_module_at(mut p, modules, m, from) else { return .Answer(.None) }
-        return .Exported { module: dependency, name: entry.imported ?? name[0..].clone() }
+        let imported = entry.imported ?? name[0..].clone()
+        let lookup = ts_module_lookup_named(mut p, modules, m, from, .Some(imported.clone()))
+        let .Some(dependency) = lookup.module else {
+            ts_note_import(mut way, mut p, m, from, lookup)
+            return .Answer(.None)
+        }
+        if lookup.workspace { way.workspace = true }
+        return .Exported { module: dependency, name: imported }
     }
     if entry.local is .Some(local) { return .Bindings { module: m, bindings: ts_lookup(modules[m], 0, local, false) } }
     if entry.value is .Some(expression) { return .Read { module: m, expression, scope: entry.scope } }
@@ -316,9 +355,14 @@ priv fn ts_step_exported(mut way: TsWay, mut p: TsProject, modules: [TsModule], 
 /// `found`. The name leads on when all that is found is the same.
 priv fn ts_from_star(mut way: TsWay, mut p: TsProject, modules: [TsModule], m: u64, star: u64, name: str, found: Vec<TsResolved>) -> TsStep {
     for i in star..modules[m].stars.len() {
-        let .Some(dependency) = ts_module_at(mut p, modules, m, modules[m].stars[i].0) else { continue }
-        ts_wait(mut way, .Star { module: m, star: i, name: name[0..].clone(), found: found.clone() })
-        return .Exported { module: dependency, name: name[0..].clone() }
+        let reference = modules[m].stars[i].0.clone()
+        let lookup = ts_module_lookup_named(mut p, modules, m, reference, .Some(name[0..].clone()))
+        if lookup.module is .Some(dependency) {
+            if lookup.workspace { way.workspace = true }
+            ts_wait(mut way, .Star { module: m, star: i, name: name[0..].clone(), found: found.clone() })
+            return .Exported { module: dependency, name: name[0..].clone() }
+        }
+        ts_note_import(mut way, mut p, m, reference, lookup)
     }
     if found.is_empty() { return .Answer(.None) }
     for other in found {
@@ -352,6 +396,13 @@ priv fn ts_step_resume(mut way: TsWay, mut p: TsProject, modules: [TsModule], pu
             ts_from_star(mut way, mut p, modules, module, star + 1, name, known)
         }
     }
+}
+
+/// Notes why an import could not be resolved when its configuration could not be read.
+priv fn ts_note_import(mut way: TsWay, mut p: TsProject, m: u64, reference: str, lookup: TsLookup) {
+    let .Some(reason) = lookup.reason else { return }
+    let note = ts_note(mut p, m, "Unresolved import: $reference ($reason)")
+    way.diagnostics.push(note)
 }
 
 priv fn ts_is_this_type(e: TsExpression) -> bool {

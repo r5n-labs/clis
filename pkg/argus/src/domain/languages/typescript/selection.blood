@@ -4,6 +4,7 @@ priv const TS_SOURCE_BYTES: u64 = 65000
 priv const TS_NOTE_BYTES: u64 = 8000
 priv const TS_DEPTH: u64 = 1
 priv const TS_SELECTION_SCOPE: str = "TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports and re-exports resolve only among included files. Package exports, tsconfig aliases, inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."
+priv const TS_SELECTION_SCOPE_WORKSPACE: str = "TypeScript static references: complete target, selected declarations, local helpers and inherited contracts. Relative imports, re-exports, tsconfig path aliases and baseUrl, package imports and workspace package exports resolve among included files. Inferred generic/union types, dynamic dispatch and framework runtime behaviour are not resolved. Test fixtures are evidence, not proof of lifecycle ordering. Other implementations may be omitted by reference depth or byte allowance."
 
 /// One selection while it is made. `notes` holds the places of its notes by path.
 priv struct TsSelection {
@@ -13,6 +14,7 @@ priv struct TsSelection {
     selected: Vec<u64> = []
     pending: Vec<u64> = []
     notes: Map<str, Vec<u64>>
+    workspace: bool = false
 }
 
 /// The source of `target` with the declarations that it rests on; none when its file is no module
@@ -87,7 +89,9 @@ priv fn ts_is_whole(p: TsProject, modules: [TsModule], record: u64) -> bool {
 priv fn ts_go_on(mut s: TsSelection, mut p: TsProject, modules: [TsModule], record: u64) {
     let m = p.records[record].module
     let depth = p.records[record].depth
-    for link in ts_links(mut p, modules, record) {
+    let links = ts_links(mut p, modules, record)
+    if p.records[record].workspace { s.workspace = true }
+    for link in links {
         match link {
             .Note(note) => ts_add_note(mut s, mut p, modules[m].path, note),
             .Unit(next) => ts_add(mut s, mut p, modules, next, if p.records[next].module == m { depth } else { depth + 1 }, ts_is_whole(p, modules, next), false),
@@ -103,7 +107,7 @@ priv fn ts_add_contracts(mut s: TsSelection, mut p: TsProject, modules: [TsModul
         let answer = ts_answer(mut p, modules, m, base, modules[m].units[owner].scope)
         let found = ts_taken(mut p, answer, p.records.len() + s.number)
         if p.answers[answer].resolved is .Some(receiver) {
-            let (_, included) = ts_follow(mut p, modules, .Member { receiver, name: member.clone() })
+            let (_, included, _, _) = ts_follow(mut p, modules, .Member { receiver, name: member.clone() })
             found.append_move(included)
         } else {
             let note = ts_note(mut p, m, "Unresolved inherited contract for ${modules[m].units[owner].name}.$name")
