@@ -243,28 +243,14 @@ priv fn released_stones(root: str, config: Config, timestamp: str, expected: Opt
 }
 
 /// For each commit hash the pending stones record, the packages they already cover.
-priv fn tracked_commit_packages(root: str, config: Config) -> Vec<(str, Vec<str>)> needs { std.sys.Fs } fails { clikit.Fault } {
-    let out: Vec<(str, Vec<str>)> = []
+priv fn tracked_commit_packages(root: str, config: Config) -> std.Map<str, Vec<str>> needs { std.sys.Fs } fails { clikit.Fault } {
+    let out: std.Map<str, Vec<str>> = std.Map.new()
     for s in list_stones(root, config)? {
         for c in s.commits {
-            let at: Option<u64> = out.find_index(|e| e.0 == c.hash)
-            match at {
-                .Some(i) => {
-                    for p in c.packages {
-                        push_unique(mut out[i].1, p)
-                    }
-                },
-                .None => out.push((c.hash.clone(), c.packages.clone())),
-            }
+            let covered: Vec<str> = out.lookup(c.hash) ?? []
+            for p in c.packages { push_unique(mut covered, p) }
+            out.insert(c.hash.clone(), covered)
         }
     }
     out
-}
-
-/// The packages the pending stones cover for the commit `hash`.
-priv fn covered_packages(tracked: [(str, Vec<str>)], hash: str) -> Vec<str> {
-    for t in tracked {
-        if t.0 == hash { return t.1.clone() }
-    }
-    []
 }

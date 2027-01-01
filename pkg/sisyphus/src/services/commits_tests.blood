@@ -58,6 +58,83 @@ priv fn group_summary(groups: [CommitGroup]) -> Vec<str> {
     out
 }
 
+/// The heap allocations of `affected_packages` for `count` packages and files whose directory names
+/// are longer than an inline string, so a prefix built per package and file allocates.
+priv fn file_lookup_allocs(count: u64) -> u64 {
+    let dirs: Vec<(str, str)> = []
+    for i in 0..count {
+        dirs.push(("packages/very-long-package-name-$i", "pkg-$i"))
+    }
+    let files: Vec<str> = []
+    for i in 0..count {
+        files.push("packages/very-long-package-name-$i/src/index.ts")
+    }
+    let before = std.perf.heap_allocs()
+    let got = affected_packages(files, dirs)
+    let cost = std.perf.heap_allocs() - before
+    assert got.len() == count && got[0] == "pkg-0" && got[count - 1] == "pkg-${count - 1}"
+    cost
+}
+
+test "commits: file lookup work grows with files and packages, not their product" {
+    let small = file_lookup_allocs(150)
+    let large = file_lookup_allocs(300)
+    assert large < small * 3
+}
+
+test "commits: root, nested and ignored packages keep their order and the root matches any file" {
+    provide { std.sys.Host } {
+        let env = git_test_env()
+        provide { Child.Fixed(env) } {
+            let t = std.r#test.TempDir.with_prefix("sis-nested")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = t.path()
+            try {
+                put("$root/package.json", "{\n  \"name\": \"root-pkg\",\n  \"private\": true,\n  \"version\": \"1.0.0\",\n  \"workspaces\": [\".\", \"packages/*\", \"packages/foo/*\"]\n}\n")?
+                put("$root/packages/foo/package.json", fixture_package_json("@fixture/foo", []))?
+                put("$root/packages/foo/nested/package.json", fixture_package_json("@fixture/nested", []))?
+                put("$root/packages/ignored/package.json", fixture_package_json("@fixture/ignored", []))?
+                put("$root/README.md", "base\n")?
+                put("$root/packages/foo/src/foo.ts", "export const foo = 1;\n")?
+                put("$root/packages/foo/nested/src/nested.ts", "export const nested = 1;\n")?
+                put("$root/packages/ignored/src/ignored.ts", "export const ignored = 1;\n")?
+            } catch {
+                std.sys.IoError { kind, .. } => fail clikit.fault("Fixture", kind.message(), ""),
+            }
+            init_repo(root)?
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "chore: initialize fixture"])?
+            let base = tgit(root, ["rev-parse", "HEAD"])?
+            let c = config_since(root, base)?
+            c.ignore = ["@fixture/ignored"]
+            try { put("$root/packages/ignored/src/ignored.ts", "export const ignored = 2;\n")? } catch {
+                std.sys.IoError { kind, .. } => fail clikit.fault("Fixture", kind.message(), ""),
+            }
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "fix: ignored only"])?
+            let first = analyze_commits(root, c, "", false)?
+            assert group_summary(first) == ["patch root-pkg"]
+            assert first[0].commits[0].packages == ["root-pkg"]
+            try {
+                put("$root/README.md", "changed\n")?
+                put("$root/packages/foo/src/foo.ts", "export const foo = 2;\n")?
+                put("$root/packages/foo/nested/src/nested.ts", "export const nested = 2;\n")?
+                put("$root/packages/ignored/src/ignored.ts", "export const ignored = 3;\n")?
+            } catch {
+                std.sys.IoError { kind, .. } => fail clikit.fault("Fixture", kind.message(), ""),
+            }
+            let _ = tgit(root, ["add", "-A"])?
+            let _ = tgit(root, ["commit", "-q", "-m", "fix: touch root nested and foo"])?
+            let groups = analyze_commits(root, c, "", false)?
+            assert group_summary(groups) == ["patch root-pkg,@fixture/nested,@fixture/foo"]
+            assert groups[0].commits.len() == 2
+            assert groups[0].commits[0].subject == "fix: touch root nested and foo"
+            assert groups[0].commits[0].packages == ["root-pkg", "@fixture/nested", "@fixture/foo"]
+            assert groups[0].commits[1].packages == ["root-pkg"]
+        }
+    }
+}
+
 test "commits: a filtered analysis attributes the commit to the filtered packages only" {
     provide { std.sys.Host } {
         let env = git_test_env()

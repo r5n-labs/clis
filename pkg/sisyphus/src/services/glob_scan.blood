@@ -22,6 +22,7 @@ priv struct GlobScan {
     root: str
     parts: Vec<ScanPart>
     found: Vec<str> = []
+    seen: std.Set<str> = std.Set.new()
 }
 
 /// Whether `Bun.Glob.scanSync` takes `part` for a pattern. A `\` does not make it one.
@@ -101,7 +102,7 @@ priv fn scan_directory(mut scan: GlobScan, dir: str, places: [u64]) needs { std.
 /// looked into for the next one, or for the same one if that sweeps.
 priv fn step_into(mut scan: GlobScan, mut below: Vec<(str, Vec<u64>)>, at: u64, name: str, path: str, kind: std.sys.FileKind) {
     if at + 1 == scan.parts.len() {
-        if kind is .File && !scan.found.contains(path) { scan.found.push(path.clone()) }
+        if kind is .File && scan.seen.insert_str_view(path) { scan.found.push(path.clone()) }
         return
     }
     if !(kind is .Dir) { return }
