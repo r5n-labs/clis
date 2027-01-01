@@ -146,6 +146,20 @@ for unit in argus ariadne; do
     same "static $unit on $platform" "$status $said" "0 pkg/$unit/scripts/smoke-test.sh|$emulator/runner temp/static/$unit-$platform-static|"
   done
 done
+for platform in darwin-arm64 linux-arm64 linux-x64; do
+  packing="$scratch/packing $platform"
+  for unit in atlas sisyphus argus; do
+    : | place "$packing/$unit-release/$unit-$platform"
+    case $platform in linux-*) : | place "$packing/static/$unit-$platform-static" ;; esac
+  done
+  run_step "$ci" blood "Dry-run the npm packages that no upgrade test packs" "$scratch" PLATFORM="$platform" RUNNER_TEMP="$packing"
+  same "the packing on $platform" "$status $said" "0 $(for unit in atlas sisyphus argus; do printf 'scripts/pack.sh|%s|--binaries|%s-release|--dry-run|' "$unit" "$packing/$unit"; done)"
+  wanted=$platform
+  case $platform in linux-*) wanted="$platform $platform-static" ;; esac
+  for unit in atlas sisyphus argus; do
+    same "the programs of $unit for $platform" "$(cd "$packing/$unit-release" && echo *)" "$(for each in $wanted; do printf '%s ' "$unit-$each"; done | sed 's/ $//')"
+  done
+done
 rm "$bin/sh"
 holds "the emulated run of atlas" "$ci" '
   .jobs.blood.steps | (map(.name) | index("Run the release binary on a CPU without AVX")) as $at

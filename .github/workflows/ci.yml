@@ -443,7 +443,12 @@ jobs:
         run: sh pkg/ariadne/scripts/upgrade-test.sh "$RUNNER_TEMP/ariadne-release/ariadne-$PLATFORM"
 
       - name: Dry-run the npm packages that no upgrade test packs
+        env:
+          PLATFORM: ${{ steps.release.outputs.platform }}
         run: |
+          case $PLATFORM in
+            linux-*) for unit in atlas sisyphus argus; do cp "$RUNNER_TEMP/static/$unit-$PLATFORM-static" "$RUNNER_TEMP/$unit-release/"; done ;;
+          esac
           sh scripts/pack.sh atlas --binaries "$RUNNER_TEMP/atlas-release" --dry-run
           sh scripts/pack.sh sisyphus --binaries "$RUNNER_TEMP/sisyphus-release" --dry-run
           sh scripts/pack.sh argus --binaries "$RUNNER_TEMP/argus-release" --dry-run
