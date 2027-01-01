@@ -99,6 +99,7 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | Change | Reason |
 | --- | --- |
 | The page is drawn by plain JavaScript instead of React, and a report is about 217 KB smaller. It shows and copies the same. | The script of the page is a few modules that a browser runs as they are, so building Argus needs no bundler and no npm package. |
+| The status column sorts by the words that it shows, and a search finds names also as the page writes them, such as `Needs review` or `Error handling`. | Both used the names of the report, which the page does not show: a flagged check stands there as `checked`. |
 
 ## Syntax
 

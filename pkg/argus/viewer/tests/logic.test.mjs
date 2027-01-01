@@ -194,3 +194,29 @@ test("a change shows the source before and after it, its diff and the original J
     ["primary", "related:before:dependency.gd", "context"],
   );
 });
+
+test("the status column sorts by the words it shows", () => {
+  const verified = { ...result({ path: "verified", flagged: true }), verification: { verdict: "confirmed", rationale: "" } };
+  const results = [
+    result({ path: "pending", status: "pending" }),
+    result({ path: "flagged", flagged: true }),
+    result({ path: "blocked", status: "blocked" }),
+    verified,
+    result({ path: "checked" }),
+  ];
+  const shown = ["checked", "verified", "blocked", "flagged", "pending"];
+  assert.deepEqual(pathsOf(results, { key: "status", direction: "asc" }), shown);
+  assert.deepEqual(pathsOf(results, { key: "status", direction: "desc" }), ["pending", "blocked", "flagged", "verified", "checked"]);
+});
+
+test("a search finds names as the report has them and as the page shows them", () => {
+  const results = [
+    result({ path: "a", question: "error-handling", choice: "insufficient_context" }),
+    result({ path: "b", status: "blocked" }),
+    result({ path: "c" }),
+  ];
+  for (const search of ["error-handling", "Error handling", "insufficient_context", "insufficient context"]) {
+    assert.deepEqual(pathsOf(results, DEFAULT_SORT, { search }), ["a"]);
+  }
+  assert.deepEqual(pathsOf(results, DEFAULT_SORT, { search: "needs review" }).sort(), ["a", "b"]);
+});
