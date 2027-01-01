@@ -34,6 +34,8 @@ priv struct ReviewItem {
     blocked: Option<str> = .None
     expanded: bool = false
     context_note: Option<str> = .None
+    /// The bytes of the question in a request, kept once the instructions were measured.
+    body_bytes: u64 = 0
 }
 
 /// What a run asks. `file_count` and `target_count` count the files of the project and the targets
@@ -49,6 +51,8 @@ priv struct ReviewPlan {
     skipped: Vec<SkippedFile> = []
     targets: Vec<SourceTarget> = []
     contexts: Vec<(str, ReviewContext)> = []
+    /// The envelope bytes of each context, in the order of `contexts`, when the planner made it.
+    context_bytes: Vec<u64> = []
     items: Vec<ReviewItem> = []
     file_count: u64 = 0
     target_count: u64 = 0

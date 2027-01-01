@@ -46,6 +46,26 @@ test "blood: each declaration is followed once and measured once for a project, 
     }
 }
 
+test "blood: the related parts of one file are joined once" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let count: u64 = 160
+        let lib = "namespace zoo\n"
+        for i in 0..count { lib.push("fn f$i() -> u64 { ${repeated("1 + ", 30)}1 }\n") }
+        let main = "namespace zoo\nfn run() -> u64 { "
+        for i in 0..count {
+            if i > 0 { main.push(" + ") }
+            main.push("f$i()")
+        }
+        main.push(" }\n")
+        let p = blood_project([("lib.blood", lib), ("main.blood", main)])?
+        let before = std.perf.heap_bytes()
+        let s = selected_blood(mut p, "methods:main.blood:zoo.run", ReferenceOptions { depth: .Some(1), source_bytes: .Some(1000000) })?
+        let used = std.perf.heap_bytes() - before
+        assert s.related.len() == 1 && s.related[0].0 == "lib.blood" && s.related[0].1.contains("fn f0")
+        assert used < 1000000
+    }
+}
+
 test "blood: a source of any depth is read and followed" {
     provide { NativeTrees.Live, TreeSitter } {
         for body in [

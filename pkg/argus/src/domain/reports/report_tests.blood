@@ -23,6 +23,16 @@ test "report: a plan gives the report, the index, the candidates and the queues 
     }
 }
 
+test "report: the streamed index is the pretty document of the index with its extra members" {
+    let r = report_data(varied_plan(), 7, REPORT_TIME)
+    let members = moved_members(report_index_json(r))
+    members.push(("failOn", count_json(1)))
+    let expected = pretty_json(moved_object(members))
+    let out = ""
+    emit_report_index_pretty(r, [("failOn", count_json(1))]) { piece => out.push(piece) }
+    assert out == expected
+}
+
 test "report: each question is fingerprinted once, however many items share it, and no context is" {
     let plan = varied_plan()
     let ids = plan_ids(plan)

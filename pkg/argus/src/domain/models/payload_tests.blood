@@ -61,6 +61,14 @@ priv fn range_of(count: u64) -> Vec<u64> {
     out
 }
 
+test "models: a question's body size is its base and the escaped target suffix" {
+    let q = Question { instructions: "Check \"this\"\nand 🦊", ..sample_question("contract", ["problem"]) }
+    let target = sample_target("src/żółć \"q\".ts", "run", "methods", 3)
+    let suffix = target_suffix(target)
+    let item = ReviewItem { target: 0, question: q.clone(), instructions: "${q.instructions}$suffix", context: 0, input_hash: "", question_hash: "" }
+    assert payload_question_base_bytes(q) + json_bytes(suffix) - 2 == payload_question_body_bytes(item)
+}
+
 test "models: a question is found by its name only when the name is spelled as a request spells it" {
     assert payload_question_index("q0") == .Some(0)
     assert payload_question_index("q12") == .Some(12)

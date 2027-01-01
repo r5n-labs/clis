@@ -60,19 +60,19 @@ priv fn name_key(name: str) -> NameKey {
             units[last].accent = units[last].accent * COMBINING_ACCENT + COMBINING_ACCENT + (c - FIRST_COMBINING)
             continue
         }
+        if c < 128 {
+            ascii_unit(mut units, c)
+            continue
+        }
         push_units(mut units, name[at - width..at].clone(), c)
     }
     NameKey { units }
 }
 
 priv fn push_units(mut units: Vec<NameUnit>, letter: str, c: u32) {
-    if c < 128 {
-        ascii_unit(mut units, letter, c)
-        return
-    }
     for double in DOUBLE_LETTERS {
         if double.starts_with(letter) {
-            for i in letter.len()..double.len() { ascii_unit(mut units, double[i..i + 1].clone(), double.byte(i).to_u32()) }
+            for i in letter.len()..double.len() { ascii_unit(mut units, double.byte(i).to_u32()) }
             units[units.len() - 1].accent = 1
             return
         }
@@ -97,14 +97,23 @@ priv fn letter_rank(small: u32) -> u32 {
 }
 
 /// Appends an ASCII character. `localeCompare` does not see control characters.
-priv fn ascii_unit(mut units: Vec<NameUnit>, letter: str, c: u32) {
-    if place_in(MARKS_ORDER, letter) is .Some(place) {
-        units.push(NameUnit { rank: place.to_u32() })
+priv fn ascii_unit(mut units: Vec<NameUnit>, c: u32) {
+    let b = c.to_u8()
+    if mark_place(b) is .Some(place) {
+        units.push(NameUnit { rank: place })
         return
     }
-    let b = letter.byte(0)
     if std.text.is_ascii_alpha(b) { units.push(NameUnit { rank: letter_rank(c | 32), capital: if c & 32 == 0 { 1 } else { 0 } }) }
     if std.text.is_ascii_digit(b) { units.push(NameUnit { rank: letter_rank(c) }) }
+}
+
+/// The place of the ASCII character `b` in `MARKS_ORDER`, if it is one.
+priv fn mark_place(b: u8) -> Option<u32> {
+    let marks: [u8] = MARKS_ORDER
+    for i in 0..marks.len() {
+        if marks[i] == b { return .Some(i.to_u32()) }
+    }
+    .None
 }
 
 priv fn compare_keys(a: NameKey, b: NameKey) -> std.Ordering {

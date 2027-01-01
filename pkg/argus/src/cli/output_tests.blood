@@ -16,3 +16,30 @@ test "cli: a result keeps its exit code beside its document, and a document that
         assert write_result(clikit.Outcome { doc: clikit.str_json("x"), text: "words", code: 3 }, true) == 1
     }
 }
+
+/// A stdout that refuses every write, in front of a stderr that still works.
+priv layer RefusedStdout(gone: bool): std.sys.Stdio needs { std.sys.Stdio } {
+    fn write_out_no_sigpipe(_bytes: [u8]) fails { std.sys.IoError } {
+        if gone { fail std.sys.io(.BrokenPipe, "") }
+        fail std.sys.io(.Other { code: 28 }, "")
+    }
+    ..
+}
+
+test "cli: a dry run is written in chunks as one document, and a failed write is told once" {
+    let r = report_data(varied_plan(), 7, REPORT_TIME)
+    r.results[0].path = repeated("long/", 500000)
+    provide { std.sys.Stdio.Capture } {
+        let done = write_report_index_json(r, [], 3)
+        assert write_result(done, true) == 3
+        assert std.sys.Stdio.Capture.stdout_text()? == pretty_json(report_index_json(r))
+    }
+    provide { std.sys.Stdio.Capture } {
+        provide { RefusedStdout(true) } { assert write_report_index_json(r, [], 3).code == 3 }
+        assert std.sys.Stdio.Capture.stderr_text()?.is_empty()
+    }
+    provide { std.sys.Stdio.Capture } {
+        provide { RefusedStdout(false) } { assert write_report_index_json(r, [], 3).code == clikit.STDOUT_FAILED }
+        assert std.sys.Stdio.Capture.stderr_text()?.lines().len() == 1
+    }
+}

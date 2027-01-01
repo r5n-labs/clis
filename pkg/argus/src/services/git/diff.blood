@@ -28,6 +28,127 @@ priv fn change_diffs(changes: [FileChange]) -> Vec<str> needs { std.sys.Fs, std.
 }
 
 priv fn diffs_in(directory: str, changes: [FileChange]) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, FileMode, Child } fails { clikit.Fault } {
+    if shareable_changes(changes) {
+        match shared_diffs(directory, changes)? {
+            .Some(diffs) => return diffs,
+            .None => {},
+        }
+    }
+    per_file_diffs(directory, changes)?
+}
+
+/// Whether all changes can share one `git diff --no-index` tree: plain ASCII paths that neither repeat
+/// nor stand as a directory and a file together. Paths that differ only in case count as the same,
+/// because macOS keeps one file for both.
+priv fn shareable_changes(changes: [FileChange]) -> bool {
+    let files: Set<str> = Set.new()
+    for c in changes {
+        if !plain_diff_path(c.path) || !files.insert(std.text.ascii_lower_str(c.path)) { return false }
+    }
+    let directories: Map<str, str> = Map.new()
+    for c in changes {
+        let path = c.path
+        for i in 0..path.len() {
+            if path.byte(i) != '/' { continue }
+            let directory = path[..i].clone()
+            let folded = std.text.ascii_lower_str(directory)
+            if files.contains(folded) { return false }
+            if directories.lookup(folded) is .Some(former) {
+                if former != directory { return false }
+                continue
+            }
+            directories.insert(folded, directory)
+        }
+    }
+    true
+}
+
+priv fn plain_diff_path(path: str) -> bool {
+    if path.is_empty() { return false }
+    for i in 0..path.len() {
+        let b = path.byte(i)
+        if b <= 32 || b >= 127 || b == '"' || b == '\\' { return false }
+    }
+    true
+}
+
+/// All diffs from one git process over shared `a` and `b` trees; none when git printed something that
+/// is not a diff, or nothing about a file that changed.
+priv fn shared_diffs(directory: str, changes: [FileChange]) -> Option<Vec<str>> needs { std.sys.Fs, std.sys.Env, std.sys.Process, FileMode, Child } fails { clikit.Fault } {
+    let a = std.path.join(directory, "a")
+    let b = std.path.join(directory, "b")
+    let made: Set<str> = Set.new()
+    made.insert(directory.clone())
+    ensure_side_dir(mut made, a)?
+    ensure_side_dir(mut made, b)?
+    for c in changes {
+        write_tree_side(a, mut made, c.path, c.before)?
+        write_tree_side(b, mut made, c.path, c.after)?
+    }
+    let args: Vec<str> = ["-c", "core.filemode=true", "diff", "--no-index", "--no-prefix", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--unified=5", "--", "a", "b"]
+    let failure = changes_failure()
+    let ran = run_commands([git_command(directory, args)], 1) catch { e => fail unstarted_git(failure, e) }
+    let output = git_output(ran[0], args, GIT_DIFFERENCES, failure)?
+    let by_path: Map<str, str> = Map.new()
+    let at: u64 = 0
+    while at < output.len() {
+        if !output[at..].starts_with("diff --git ") { return .None }
+        let next = (try output.find_from("\ndiff --git ", at + 1)).ok()
+        let end = if next is .Some(found) { found + 1 } else { output.len() }
+        let segment = output[at..end].clone()
+        let header_end = (try segment.find("\n")).ok() ?? segment.len()
+        let header = segment[..header_end].clone()
+        let fields = header.split(" ")
+        if fields.len() != 4 || fields[0] != "diff" || fields[1] != "--git" || !(fields[3].starts_with("a/") || fields[3].starts_with("b/")) { return .None }
+        by_path.insert(fields[3][2..].clone(), segment)
+        at = end
+    }
+    let out: Vec<str> = Vec.with_capacity(changes.len())
+    for c in changes {
+        let .Some(diff) = by_path.remove(c.path) else { return .None }
+        out.push(diff)
+    }
+    .Some(out)
+}
+
+/// Writes `version` at `path` below the shared `side` tree, making each missing directory once.
+priv fn write_tree_side(side: str, mut made: Set<str>, path: str, version: Option<FileVersion>) needs { std.sys.Fs, FileMode } fails { clikit.Fault } {
+    let .Some(v) = version else { return }
+    let target = std.path.join(side, path)
+    ensure_side_dir(mut made, parent_dir(target))?
+    let mode: u32 = if v.executable { EXECUTABLE_MODE } else { REGULAR_MODE }
+    let fd = std.sys.Fs.open_mode_os(std.path.OsPath.from_str(target), .ReadWriteCreate, mode) catch {
+        e => fail io_fault("Cannot collect changes: $path could not be copied for its diff", "Check permissions and free space in the temporary directory", e)
+    }
+    let chmod = try FileMode.set(std.os.Fd.borrow(fd), mode)
+    let written = try { std.sys.Fs.write_all(fd, std.bytes.of_str(v.source))? }
+    std.sys.Fs.close_quiet(move fd)
+    if chmod is .Err(e) { fail io_fault("Cannot collect changes: $path could not be copied for its diff", "Check permissions and free space in the temporary directory", e) }
+    if written is .Err(e) { fail io_fault("Cannot collect changes: $path could not be copied for its diff", "Check permissions and free space in the temporary directory", e) }
+}
+
+priv fn ensure_side_dir(mut made: Set<str>, dir: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let missing: Vec<str> = []
+    let at = dir.clone()
+    while !made.contains(at) {
+        missing.push(at.clone())
+        let parent = parent_dir(at)
+        if parent == at { break }
+        at = parent
+    }
+    for back in 1..missing.len() + 1 {
+        let path = missing[missing.len() - back]
+        let created = try std.sys.Fs.create_dir_mode(path, DIRECTORY_MODE)
+        match created {
+            .Ok(_) => {},
+            .Err(e) => if !(e.kind is .Exists) { fail io_fault("Cannot collect changes: $path could not be created", "Check permissions and free space in the temporary directory", e) },
+        }
+        made.insert(path.clone())
+    }
+}
+
+/// The diffs of `changes`, each in a tree of its own.
+priv fn per_file_diffs(directory: str, changes: [FileChange]) -> Vec<str> needs { std.sys.Fs, std.sys.Env, std.sys.Process, FileMode, Child } fails { clikit.Fault } {
     let args: Vec<str> = ["-c", "core.filemode=true", "diff", "--no-index", "--no-prefix", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--unified=5", "--", "a", "b"]
     let commands: Vec<std.sys.Command> = []
     for i in 0..changes.len() {

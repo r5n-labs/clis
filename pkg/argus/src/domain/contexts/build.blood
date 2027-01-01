@@ -25,6 +25,20 @@ priv fn build_context(mut b: ContextBuilder, mut v: ProjectVersions, at: ReviewT
     }
 }
 
+/// The bytes of the evidence of `q` at `at` that the supporting evidence may use, or none when
+/// contexts of changes are not shared. Collects the evidence once, so the context that follows finds it.
+priv fn context_support_budget(mut b: ContextBuilder, mut v: ProjectVersions, at: ReviewTarget, q: ContextQuestion, expanded: bool) -> Option<u64> fails { clikit.Fault } {
+    match at {
+        .Source(place) => {
+            check_language(v.current.indexes, v.current.kinds[place.file])?
+            let mode = context_mode(q, expanded)
+            let entry = source_evidence(mut b, mut v.current, v.modules, place, q.context, mode, expanded)
+            .Some(supporting_evidence(b.request_bytes, b.evidence[entry].2, q.bytes).budget)
+        },
+        .Change(_) => .None,
+    }
+}
+
 /// The mode that a question asks for, or the one that its expansion takes.
 priv fn context_mode(q: ContextQuestion, expanded: bool) -> str {
     if expanded && q.context != "file" { "references" } else { q.context.clone() }

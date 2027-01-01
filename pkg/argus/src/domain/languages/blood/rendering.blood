@@ -20,7 +20,7 @@ priv fn rendered_blood(mut s: BloodSelection, mut memo: BloodMemo, index: BloodI
     }
     b.parts.sort_by { x, y => blood_source_order(index, x.0, y.0) }
     let local: Vec<str> = if primary.is_empty() { [] } else { [primary] }
-    let related: Map<str, str> = Map.new()
+    let related: Map<str, Vec<str>> = Map.new()
     for part in b.parts {
         let file = index.units[part.0].file
         let text = blood_unit_text(index, files, part.0, part.1).to_owned()
@@ -29,12 +29,14 @@ priv fn rendered_blood(mut s: BloodSelection, mut memo: BloodMemo, index: BloodI
             continue
         }
         let path = files.files[file].path.clone()
-        let former: str = related.lookup(path) ?? ""
-        related.insert(path, if former.is_empty() { text } else { "$former\n\n$text" })
+        let at = related.ensure(path, Vec.new())
+        related.push_at(at, move text)
     }
     if !s.beyond.is_empty() { note_blood(mut s, target.path, "Used by the helpers above, outside the reference depth: ${joined(s.beyond.items_view(), ", ")}") }
-    let unresolved = bounded_unresolved(s.notes, target.path, related)
-    ReferenceSelection { source: std.text.join(local, "\n\n"), related: related.into_entries(), unresolved: .Some(unresolved), scope: .Some(BLOOD_REFERENCE_SCOPE) }
+    let joined: Map<str, str> = Map.new()
+    for entry in move related.into_entries() { joined.insert(entry.0, std.text.join(entry.1, "\n\n")) }
+    let unresolved = bounded_unresolved(s.notes, target.path, joined)
+    ReferenceSelection { source: std.text.join(local, "\n\n"), related: joined.into_entries(), unresolved: .Some(unresolved), scope: .Some(BLOOD_REFERENCE_SCOPE) }
 }
 
 /// The chosen declarations in the order in which they may take of the allowance: contracts, then what

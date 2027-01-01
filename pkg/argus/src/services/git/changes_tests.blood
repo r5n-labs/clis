@@ -93,6 +93,64 @@ test "git: a skipped file, and a file that git no longer knows, are not reported
     assert all.len() == 2 && all[1].path == "skipped.ts" && all[1].after.is_some()
 }
 
+test "git: simple changes share one diff tree, and others keep a tree each" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-changes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let changes: Vec<FileChange> = [
+                FileChange { path: "src/a.ts", before: version("a\n"), after: version("b\n") },
+                FileChange { path: "src/nested/b.ts", after: version("new\n") },
+                FileChange { path: "gone/c.ts", before: version("old\n") },
+            ]
+            assert shareable_changes(changes)
+            let diffs = change_diffs(changes)?
+            assert diffs.len() == 3
+            assert diffs[0].starts_with("diff --git a/src/a.ts b/src/a.ts")
+            assert diffs[1].starts_with("diff --git b/src/nested/b.ts b/src/nested/b.ts")
+            assert diffs[2].starts_with("diff --git a/gone/c.ts a/gone/c.ts")
+            assert !shareable_changes([FileChange { path: "src/a.ts", before: version("a\n"), after: version("b\n") }, FileChange { path: "src/a.ts", before: version("c\n"), after: version("d\n") }])
+            assert !shareable_changes([FileChange { path: "dir 1/a.ts", before: version("a\n"), after: version("b\n") }])
+            assert !shareable_changes([FileChange { path: "dir", before: version("a\n"), after: version("b\n") }, FileChange { path: "dir/x.ts", before: version("a\n"), after: version("b\n") }])
+
+            // macOS keeps one file, and one directory, for two paths that differ only in case.
+            for pair in [("lib/Foo.ts", "lib/foo.ts"), ("Src/a.ts", "src/b.ts"), ("Dir", "dir/x.ts")] {
+                let cased: Vec<FileChange> = [
+                    FileChange { path: pair.0.clone(), before: version("upper\n") },
+                    FileChange { path: pair.1.clone(), before: version("lower\n"), after: version("new\n") },
+                ]
+                assert !shareable_changes(cased)
+                let diffs = change_diffs(cased)?
+                assert diffs[0].contains("-upper") && !diffs[0].contains("lower")
+                assert diffs[1].contains("-lower\n+new")
+            }
+        }
+    }
+}
+
+test "git: shareable changes run one git process" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-changes")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let countfile = std.path.join(t.path(), "count")
+        put(countfile, "")?
+        let diffout = std.path.join(t.path(), "diff.txt")
+        put(diffout, "diff --git a/a.ts b/a.ts\n@@ -1 +1 @@\n-a\n+b\ndiff --git a/b.ts b/b.ts\n@@ -1 +1 @@\n-a\n+b\n")?
+        let script = "printf x >> \"$countfile\"\ncat \"$diffout\"\nexit 1"
+        let vars = stand_in_git(t.path(), script)?
+        let changes: Vec<FileChange> = [
+            FileChange { path: "a.ts", before: version("a\n"), after: version("b\n") },
+            FileChange { path: "b.ts", before: version("a\n"), after: version("b\n") },
+        ]
+        provide { Child.Fixed(vars) } {
+            let diffs = change_diffs(changes)?
+            assert diffs.len() == 2 && diffs[0].starts_with("diff --git a/a.ts") && diffs[1].starts_with("diff --git a/b.ts")
+        }
+        assert std.sys.Fs.read_text(countfile)? == "x"
+    }
+}
+
 /// `std.sys.Fs` that cannot remove a directory tree.
 priv layer StuckTree: std.sys.Fs needs { std.sys.Fs } {
     fn remove_tree(_path: str) fails { std.sys.IoError } {

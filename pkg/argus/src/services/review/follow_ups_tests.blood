@@ -267,6 +267,40 @@ priv fn missing_answer(plan: ReviewPlan, item: ReviewItem) -> Evaluation {
     Evaluation { target_id: plan.targets[item.target].id.clone(), question_id: item.question.id.clone(), answer: Answer { choice: ASKS_MORE, confidence: 1.0, probabilities: [("matches", 0.0), (ASKS_MORE, 1.0)] }, ..sample_evaluation(item.input_hash, item.question_hash) }
 }
 
+test "planner: questions that share evidence and budget build one context" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-planner")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let questions: Vec<str> = []
+            for id in ["first", "second", "third"] { questions.push(owner_question(id).replace("\"class\"", "\"target\"")) }
+            let cases = session_cases(home, [SessionStep { files: owner_files("42", ["answer"]), more: method_members(questions), bytes: 100000 }])?
+            let (planner, plan, _) = planned_case(cases[0])?
+            assert plan.items.len() == 3 && plan.contexts.len() == 1
+            assert planner.built == 3 && planner.made == 1
+        }
+    }
+}
+
+test "planner: a dry run keeps only the sizes and notes of a context" {
+    provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
+        let t = std.r#test.TempDir.with_prefix("argus-planner")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let home = std.sys.Fs.resolve(t.path())?
+        provide { Child.Fixed(git_test_vars(home)) } {
+            let cases = session_cases(home, [SessionStep { files: owner_files("42", ["answer"]), more: method_members([owner_question("naming")]), bytes: 100000 }])?
+            let loaded = load_config(.Some(cases[0].project.config.clone()))?
+            let project = scan_project(loaded, .None)?
+            let config = loaded.config.clone()
+            let planner = review_planner(EvaluationStore { directory: cases[0].cache.clone() }, project, config, .None, false)?
+            let plan = plan_review(mut planner, .None, .None)?
+            assert plan.contexts.len() == 1 && plan.context_bytes.len() == 1 && plan.context_bytes[0] > 0
+            assert plan.contexts[0].1.source.is_empty() && plan.contexts[0].1.related.is_empty()
+        }
+    }
+}
+
 test "planner: the limit of a model holds, whatever the configuration allows" {
     provide { std.sys.Host, FileMode.Live, clikit.Sys.Live, NativeTrees.Live, TreeSitter } {
         let t = std.r#test.TempDir.with_prefix("argus-planner")?

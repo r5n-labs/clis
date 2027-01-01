@@ -97,6 +97,12 @@ priv fn payload_question_body_bytes(item: ReviewItem) -> u64 {
     "{\"type\":\"choice\",\"instructions\":,\"criteria\":}".len() + json_bytes(item.instructions) + criteria
 }
 
+/// The bytes of a question with its own instructions, before the target suffix is added.
+priv fn payload_question_base_bytes(q: Question) -> u64 {
+    let criteria = list_bytes(q.criteria) { pair => json_bytes(pair.0) + 1 + json_bytes(pair.1) }
+    "{\"type\":\"choice\",\"instructions\":,\"criteria\":}".len() + json_bytes(q.instructions) + criteria
+}
+
 /// The bytes that a question of `body` bytes adds to a request at the place `index`.
 priv fn payload_question_bytes(index: u64, body: u64) -> u64 {
     let separator: u64 = if index > 0 { 1 } else { 0 }

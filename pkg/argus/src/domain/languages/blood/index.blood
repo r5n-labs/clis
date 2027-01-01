@@ -69,7 +69,7 @@ priv fn blood_index(files: SourceFiles, move symbols: Map<str, BloodSymbols>) ->
 priv fn add_blood_declarations(mut index: BloodIndex, source: SourceFile, file: u64, own: BloodSymbols) {
     index.first.push(index.units.len())
     for unit in 0..own.units.len() {
-        let u = own.units[unit].clone()
+        let u = own.units[unit]
         let number = index.units.len()
         index.units.push(BloodPlace { file, unit })
         add_blood_space(mut index.spaces, u.space.clone())
