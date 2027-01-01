@@ -1,0 +1,28 @@
+namespace argus
+
+/// Where `argus report export --sarif` writes a report made at `now` when it gets no path.
+priv fn sarif_report_path(state_dir: str, now: std.time.Timestamp) -> str {
+    std.path.join(std.path.join(state_dir, REPORTS_DIRECTORY), "${iso_time(now).replace(":", "-")}.sarif")
+}
+
+/// Writes the SARIF document of `r` for the candidates of `queue` to a new file at `path`.
+priv fn write_sarif_report(r: Report, queue: Option<str>, include_verified: bool, path: str) -> Written needs { std.sys.Fs } fails { clikit.Fault } {
+    let failure = fault("Cannot create report: $path", HTML_REPORT_HINT)
+    make_state_dirs(parent_dir(path)) catch { e => fail io_fault(failure.message, failure.hint, e) }
+    let .Some(fd) = open_new_file(path, clikit.PRIVATE_MODE, failure)? else { fail fault_because(failure.message, failure.hint, "$path: file already exists") }
+    let count = Written {}
+    let written = try write_sarif_document(fd, r, queue, include_verified, mut count)
+    finish_new_file(path, move fd, move written, failure)?
+    count
+}
+
+priv fn write_sarif_document(fd: std.os.Fd, r: Report, queue: Option<str>, include_verified: bool, mut count: Written) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let pending = std.bytes.Bytes.new()
+    let doc = sarif_document(r, include_verified, queue)
+    emit_compact(doc) { piece =>
+        pending.push_str(piece)
+        if pending.len() >= FILE_FLUSH_LENGTH { flush_new_file(fd, mut pending, mut count)? }
+    }?
+    pending.push_str("\n")
+    flush_new_file(fd, mut pending, mut count)?
+}

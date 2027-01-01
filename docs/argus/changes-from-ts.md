@@ -21,6 +21,7 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | Presets that a person picks, and answers that they flag anew, are taken in the order of the list. | TypeScript wrote them to the file in the order in which the person ticked them, which no question shows. The same choice now gives the same file. |
 | A cause that the system or the JSON parser gave, after `caused by:` and in `causes`, is in the words of Blood, such as `<path>: No such file or directory`. | The texts of Node and of its parser belong to a runtime that is gone. The messages, hints, tags and exit codes are unchanged. |
 | `argus -- --help` fails with `Unknown command: --help`. | What follows `--` is no option. TypeScript meant the same, but Bun took the first `--` away before Argus saw it. |
+| `argus report export --sarif [path]` writes SARIF 2.1.0 for code scanning. | TypeScript 0.7 had only the LLM handoff and the HTML page. CI systems such as GitHub code scanning can show the candidates beside the code. |
 
 ## Configuration
 

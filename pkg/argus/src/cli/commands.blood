@@ -142,18 +142,20 @@ priv fn review_commands() -> Vec<CommandSpec> {
         },
         CommandSpec {
             path: "report export",
-            description: "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html",
+            description: "Print the LLM handoff of a saved snapshot (every part or one), or write its HTML viewer with --html or SARIF with --sarif",
             options: with_more(selection_options(), [
                 OptionSpec { name: "html", description: "Write the standalone HTML viewer of every check instead; the argument is then its output path" },
+                OptionSpec { name: "sarif", description: "Write SARIF 2.1.0 for code scanning instead; the argument is then its output path" },
             ]),
             positionals: [
-                PositionalSpec { name: "target", description: "Part number, starting at 1 (omit for every part); with --html, an unused output path (default <state>/reports/<timestamp>.html)" },
+                PositionalSpec { name: "target", description: "Part number, starting at 1 (omit for every part); with --html or --sarif, an unused output path (default <state>/reports/<timestamp>.html or .sarif)" },
             ],
             examples: [
                 "argus report export",
                 "argus report export 2 --queue findings --snapshot <snapshot-id>",
                 "argus report export --json",
                 "argus report export --html review.html",
+                "argus report export --sarif results.sarif",
             ],
         },
         CommandSpec {

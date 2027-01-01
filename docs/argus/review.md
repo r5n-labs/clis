@@ -67,3 +67,35 @@ The HTML report embeds its data, JavaScript and styles in one portable file. Ope
 The page is plain JavaScript and CSS. It highlights sources with Prism, which is part of the file, for GDScript, Godot resource/scene files, gettext, JavaScript/TypeScript (including JSX/TSX), HTML/XML, CSS, JSON, YAML, TOML/INI, Python, PHP, Ruby, Rust, Go, Java, Kotlin, Swift, C/C++/C#, shell, SQL, Markdown and diff. Blood and unknown formats appear as plain text. Highlighting runs only for the selected source in an expanded row and needs no CDN or network connection. Source text is put into the page as text and never interpreted as HTML.
 
 Results are paginated, with flagged checks first by default. Pending and blocked checks remain distinct from evaluated findings. Reports include project paths and cached judgements, so share them with the same care as other project artefacts.
+
+## SARIF reports
+
+Run `argus report export --sarif` to save the candidates of the latest snapshot as a SARIF 2.1.0 file for GitHub code scanning and other CI systems. It follows the path rules of `--html`: without a path it writes `.argus/reports/<timestamp>.sarif` (beside the configuration with `--config`), missing parent directories are created, existing files are never overwritten, and the file is readable only by its owner (`0600`, with a new reports folder at `0700`). Paths are relative to the current directory. `--sarif` cannot be combined with `--html`. `--queue` and `--include-verified` select candidates as in the text export. With `--json` the command prints `{ "path": ... }`.
+
+Each file holds one SARIF run. `tool.driver` names Argus, its version and the [Argus README](https://github.com/r5n-labs/clis/blob/develop/pkg/argus/README.md) as `informationUri`. Each question with a result gets one rule, with the id `<group>/<question-id>`, the question instructions as `shortDescription`, and its criteria and other question fields as `help`. Each candidate gets one result with its rule id and index, a message with the target, the question and the answer with its confidence (or the status of a pending or blocked check), and a location whose URI is relative to the `root` of the configuration (`/` separators, percent-encoded), `uriBaseId` `%SRCROOT%`, and a region whose `startLine` and `endLine` count from 1. `partialFingerprints.reviewId` carries the review id so a system can match a result between runs. The file never contains project source text.
+
+The level is chosen from the review queue, because Argus questions have no severity of their own: `findings` is `error`, `documentation` is `warning`, and `context` is `note`. An answer that its question assigns to no queue counts as `findings`, as in `argus report list`. Settled candidates are omitted unless `--include-verified` is given; a false positive then carries a suppression with kind `external` and status `accepted`.
+
+GitHub reads the paths from the root of the repository, so the `root` of the configuration has to be that directory.
+
+In GitHub Actions, upload the file with `github/codeql-action/upload-sarif`. The job needs `security-events: write`, in a private repository also `actions: read`, and `argus run` the credentials of the [model](models.md). An exported file holds only answers that are saved, so run the questions first:
+
+```yaml
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+steps:
+  - uses: actions/checkout@v4
+    with:
+      fetch-depth: 0
+  - run: npm ci
+  - run: npx argus run --base origin/main
+    env:
+      TYPESAFE_API_KEY: ${{ secrets.TYPESAFE_API_KEY }}
+  - run: npx argus report create --base origin/main
+  - run: npx argus report export --sarif results.sarif
+  - uses: github/codeql-action/upload-sarif@v3
+    with:
+      sarif_file: results.sarif
+```

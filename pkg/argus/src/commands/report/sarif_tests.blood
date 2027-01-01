@@ -1,0 +1,116 @@
+namespace argus
+
+/// A call of `argus report export` with `args`.
+priv fn report_export_call(args: [str], json: bool) -> Call fails { clikit.Fault } {
+    let .Some(command) = command_at("report export") else { fail clikit.fault("Error", "No report export command", "") }
+    let words = parse_words(args, with_more(command.options, shared_options()))?
+    Call { command, words, json, interactive: false }
+}
+
+/// Saves the sample review `varied` of `project` and returns the path of its configuration.
+priv fn save_sarif_review(project: str) -> str needs { std.sys.Fs, FileMode } fails { std.sys.IoError, clikit.Fault } {
+    let config = std.path.join(project, ".argus/config.json")
+    put(config, "{\"version\":1,\"root\":\"..\",\"questions\":{}}")?
+    let report = sample_review("varied", project)
+    let snapshots = ReviewSnapshots { root: project.clone(), directory: std.path.join(project, ".argus/reviews") }
+    save_snapshot(snapshots, mut report, sample_files())?
+    config
+}
+
+/// A JSON member of `v` as text.
+priv fn sarif_test_text(v: std.json.Value, key: str) -> str fails { Invalid } {
+    match member(record_of(.Some(v.clone()), "SARIF document")?, key) {
+        .Some(.Str { value }) => value,
+        _ => fail invalid("Expected a string"),
+    }
+}
+
+/// A JSON member of `v` as a list.
+priv fn sarif_test_list(v: std.json.Value, key: str) -> Vec<std.json.Value> fails { Invalid } {
+    match member(record_of(.Some(v.clone()), "SARIF document")?, key) {
+        .Some(.List { items }) => {
+            let out: Vec<std.json.Value> = []
+            for i in 0..items.len() { out.push(items[i].clone()) }
+            out
+        },
+        _ => fail invalid("Expected a list"),
+    }
+}
+
+test "report-command: argus report export --sarif writes the candidates to a new private file" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-sarif")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let project = std.sys.Fs.resolve(t.path())?
+        let config = save_sarif_review(project)?
+        provide { clikit.Sys.Fixed(project.clone(), 0, Map.new()) } {
+            let outcome = run_report_export(report_export_call(["--sarif", "pages/review.sarif", "--config", config.clone()], true)?)?
+            let expected = std.path.join(project, "pages/review.sarif")
+            assert sarif_test_text(outcome.doc, "path")? == expected
+            assert outcome.text == "Report: $expected"
+            assert std.sys.Fs.stat(expected)?.mode % 512 == 0o600
+            let doc = read_json(expected)?
+            assert sarif_test_text(doc, "version")? == "2.1.0"
+            let runs = sarif_test_list(doc, "runs")?
+            assert runs.len() == 1
+            let tool = member(record_of(.Some(runs[0].clone()), "run")?, "tool") ?? .Null
+            let driver = member(record_of(.Some(tool.clone()), "tool")?, "driver") ?? .Null
+            assert sarif_test_text(driver, "name")? == "Argus"
+            assert sarif_test_list(runs[0], "results")?.len() == review_candidates(sample_review("varied", project), false).len()
+            let text = std.sys.Fs.read_text(expected)?
+            assert !text.contains("export const shared") && !text.contains("export function a()") && !text.contains("Supporting evidence omitted")
+
+            let default_outcome = run_report_export(report_export_call(["--sarif", "--config", config.clone()], false)?)?
+            assert default_outcome.text.starts_with("Report: ${std.path.join(project, ".argus/reports/")}")
+            let default_path = default_outcome.text["Report: ".len()..].clone()
+            assert default_path.ends_with(".sarif") && std.sys.Fs.exists(default_path)?
+            assert std.sys.Fs.stat(default_path)?.mode % 512 == 0o600
+        }
+    }
+}
+
+test "report-command: argus report export --sarif selects as the text export does" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-sarif-select")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let project = std.sys.Fs.resolve(t.path())?
+        let config = save_sarif_review(project)?
+        provide { clikit.Sys.Fixed(project.clone(), 0, Map.new()) } {
+            let sample = sample_review("varied", project)
+            let documentation = review_candidates(sample, false).filter { at => result_queue(sample, sample.results[at]) == "documentation" }.len()
+            let all_documentation = review_candidates(sample, true).filter { at => result_queue(sample, sample.results[at]) == "documentation" }.len()
+            let first = std.path.join(project, "documentation.sarif")
+            let _ = run_report_export(report_export_call(["--sarif", "documentation.sarif", "--queue", "documentation", "--config", config.clone()], false)?)?
+            assert sarif_test_list(sarif_test_list(read_json(first)?, "runs")?[0], "results")?.len() == documentation
+            let second = std.path.join(project, "all-documentation.sarif")
+            let _ = run_report_export(report_export_call(["--sarif", "all-documentation.sarif", "--queue", "documentation", "--include-verified", "--config", config.clone()], false)?)?
+            assert sarif_test_list(sarif_test_list(read_json(second)?, "runs")?[0], "results")?.len() == all_documentation
+        }
+    }
+}
+
+test "report-command: argus report export --sarif refuses a clash, an existing file, a bad queue and a missing snapshot" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-sarif-refuse")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let project = std.sys.Fs.resolve(t.path())?
+        let config = save_sarif_review(project)?
+        provide { clikit.Sys.Fixed(project.clone(), 0, Map.new()) } {
+            let clash = refused(try run_report_export(report_export_call(["--sarif", "--html", "--config", config.clone()], false)?))
+            assert clash.tag == clikit.USAGE_TAG && clash.code == 2 && clash.message == "--html and --sarif cannot be combined"
+            let kept = std.path.join(project, "kept.sarif")
+            put(kept, "keep")?
+            let existing = refused(try run_report_export(report_export_call(["--sarif", "kept.sarif", "--config", config.clone()], false)?))
+            assert existing.message == "Cannot create report: $kept" && existing.hint == HTML_REPORT_HINT && existing.causes == ["$kept: file already exists"]
+            assert std.sys.Fs.read_text(kept)? == "keep"
+            let queue = refused(try run_report_export(report_export_call(["--sarif", "queue.sarif", "--queue", "nope", "--config", config.clone()], false)?))
+            assert queue.message == "Unknown review queue: nope" && queue.hint == "Choose findings, context, documentation"
+            let empty = std.path.join(project, "empty")
+            std.sys.Fs.make_dir_all(std.path.join(empty, ".argus"))?
+            let missing_config = std.path.join(empty, ".argus/config.json")
+            put(missing_config, "{\"version\":1,\"root\":\"..\",\"questions\":{}}")?
+            let missing = refused(try run_report_export(report_export_call(["--sarif", "out.sarif", "--config", missing_config], false)?))
+            assert missing.message == "No review snapshot found" && missing.hint == "Run 'argus report create' first"
+        }
+    }
+}
