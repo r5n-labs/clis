@@ -1,0 +1,28 @@
+{
+  "commits": [
+    {
+      "body": "The current Blood refuses to work in a checkout that pins an older release,\nso everyone with an updated toolchain had to override the pin.\n\nTaking over a standard descriptor with `std.os.from_raw` needs `std.os.Libc`\nsince 0.0.29. clikit does that to ask the terminal for its width and to put it\nin raw mode, so every caller up to `main` names the service now.\n\nThe YAML package has one parse function with options in place of many, and it\nrefuses a byte order mark outside quotes, as YAML 1.2 does. ari therefore\nrefuses such a contract, knowledge entry or pack. What ari writes itself\nstands in quotes and is read as before.",
+      "hash": "bdd960f",
+      "message": "build with Blood 0.0.29 (#331)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne",
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus"
+      ],
+      "scope": "blood",
+      "subject": "build(blood): build with Blood 0.0.29 (#331)",
+      "type": "build"
+    }
+  ],
+  "id": "0004-c9ab8a92",
+  "message": "Build",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ]
+}
