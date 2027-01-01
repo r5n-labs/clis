@@ -291,6 +291,30 @@ priv fn is_time_text(text: str) -> bool {
     true
 }
 
+/// Removes the load that a scope summary now carries, which the recordings of Hydra 2 predate.
+priv fn without_scope_load(text: str) -> str {
+    let out: Vec<str> = []
+    let skipping: bool = false
+    for line in text.split("\n") {
+        let trimmed = js_trim(line)
+        if skipping {
+            if trimmed == "}" || trimmed == "}," { skipping = false }
+            continue
+        }
+        if trimmed.starts_with("\"load\": {") {
+            if !trimmed.ends_with("}") && !trimmed.ends_with("},") { skipping = true }
+            continue
+        }
+        if line.contains(" on GitHub, ") && line.contains(" in this home: ") {
+            let at: u64 = line.find(" stale, ") ?? line.len()
+            out.push(if at == line.len() { line.clone() } else { "${line[..at]} stale" })
+            continue
+        }
+        out.push(line.clone())
+    }
+    std.text.join(out, "\n")
+}
+
 /// Runs the course `c` in a site of its own and asserts that Blood says and does what TypeScript did.
 /// What differs is left in `.build/differing`, to be compared whole. On another platform than that of
 /// the course only the recording is read.
@@ -311,10 +335,12 @@ priv fn assert_course(c: ShellCourse) needs { std.sys.Fs, std.sys.Env, std.sys.P
         }
         ran ?? "the course ${c.name} could not be run"
     }
-    if mine != expected {
+    let expected_shown = without_scope_load(expected)
+    let mine_shown = without_scope_load(mine)
+    if mine_shown != expected_shown {
         let differing = std.path.join(package_root()?, ".build/differing")
-        put(std.path.join(differing, "${c.name}.typescript.txt"), expected)?
-        put(std.path.join(differing, "${c.name}.blood.txt"), mine)?
+        put(std.path.join(differing, "${c.name}.typescript.txt"), expected_shown)?
+        put(std.path.join(differing, "${c.name}.blood.txt"), mine_shown)?
     }
-    assert_same(c.name, expected, mine)
+    assert_same(c.name, expected_shown, mine_shown)
 }

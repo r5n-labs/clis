@@ -84,6 +84,44 @@ test "reconcile: runners and registrations are matched and kept as in TypeScript
     }
 }
 
+test "reconcile: a scope counts only the runners of this home, by their GitHub state" {
+    let rows = compare_runners(ComparisonInput {
+        elsewhere: [],
+        elsewhere_unreadable: false,
+        github: [
+            at_github(1, "r-1", "online", true),
+            at_github(2, "r-2", "online", false),
+            at_github(3, "r-3", "offline", false),
+            at_github(9, "other-9", "online", true),
+        ],
+        local: [
+            here("r-1", ["r-1"], .Some(1), false),
+            here("r-2", ["r-2"], .Some(2), false),
+            here("r-3", ["r-3"], .Some(3), false),
+            here("r-4", ["r-4"], .Some(4), false),
+        ],
+        prefixes: ["r"],
+        protected_names: [],
+    })
+    let load = scope_load(rows)
+    assert load.online == 2 && load.busy == 1 && load.idle == 1 && load.offline == 2
+}
+
+test "reconcile: a scope without runners of this home has an empty load" {
+    let none = scope_load([])
+    assert none.online == 0 && none.busy == 0 && none.idle == 0 && none.offline == 0
+    let foreign = compare_runners(ComparisonInput {
+        elsewhere: [],
+        elsewhere_unreadable: false,
+        github: [at_github(9, "other-9", "online", true)],
+        local: [],
+        prefixes: ["r"],
+        protected_names: [],
+    })
+    let load = scope_load(foreign)
+    assert load.online == 0 && load.busy == 0 && load.idle == 0 && load.offline == 0
+}
+
 test "reconcile: names sort as localeCompare with numeric order sorts them" {
     provide { std.sys.Host } {
         let names: Vec<str> = ["r-10", "r-9", "r-1", "R-2", "r-2", "r_2", "r.2", "r2", "r-1a", "r-1-b", "r-", "r", "B", "a", "b", "A", "ab", "aB", "Ab", "a-b", "a b", "10", "9", "99999999999999999999999", "100000000000000000000000", "build-1.2.10", "build-1.2.9"]
