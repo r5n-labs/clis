@@ -1,0 +1,139 @@
+{
+  "$comment": "Add this to an Atlas config (.atlas/config.json or ~/.atlas/config.json): \"$schema\": \"https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/atlas/schema.json\"",
+  "$id": "https://raw.githubusercontent.com/r5n-labs/clis/refs/heads/develop/pkg/atlas/schema.json",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "additionalProperties": false,
+  "definitions": {
+    "defaults": {
+      "additionalProperties": false,
+      "description": "Defaults that apply to every command",
+      "properties": {
+        "exportFile": {
+          "description": "Path of the dotenv file that atlas export writes by default; a relative path resolves against the directory that holds .atlas",
+          "minLength": 1,
+          "pattern": "\\S",
+          "type": "string"
+        },
+        "profiles": {
+          "description": "Profiles that apply before those named on the command line",
+          "items": {
+            "description": "A profile name",
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "profile": {
+      "additionalProperties": false,
+      "description": "One named profile",
+      "properties": {
+        "description": {
+          "description": "Text that atlas profiles shows",
+          "type": "string"
+        },
+        "envFiles": {
+          "description": "Dotenv files to read before vars and secrets; a relative path resolves against the directory that holds .atlas",
+          "items": {
+            "description": "Path of a dotenv file",
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "extends": {
+          "description": "Profiles to apply before this one",
+          "items": {
+            "description": "A profile name",
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "secrets": {
+          "additionalProperties": { "$ref": "#/definitions/secret" },
+          "description": "Secret references by the environment variable name that receives them",
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "type": "object"
+        },
+        "vars": {
+          "additionalProperties": {
+            "description": "The value of the variable",
+            "type": "string"
+          },
+          "description": "Literal values that are no secret, by environment variable name",
+          "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "secret": {
+      "description": "A secret from an environment variable or from the text of a file",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A secret read from an environment variable",
+          "properties": {
+            "env": {
+              "description": "Name of the environment variable that holds the secret",
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "type": "string"
+            },
+            "optional": {
+              "description": "Leave the variable out when the environment variable is not set instead of failing",
+              "type": "boolean"
+            }
+          },
+          "required": ["env"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A secret read from the text of a file",
+          "properties": {
+            "file": {
+              "description": "Path of the file that holds the secret; a relative path resolves against the directory that holds .atlas",
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            "optional": {
+              "description": "Leave the variable out when the file does not exist instead of failing",
+              "type": "boolean"
+            },
+            "trim": {
+              "description": "Trim white space at both ends of the file text; applies to file secrets only",
+              "type": "boolean"
+            }
+          },
+          "required": ["file"],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "description": "Configuration for Atlas profile-based env composition",
+  "properties": {
+    "$schema": {
+      "description": "JSON Schema reference for IDE support",
+      "type": "string"
+    },
+    "defaults": {
+      "$ref": "#/definitions/defaults",
+      "description": "Defaults for export and for the profiles that apply without being named"
+    },
+    "profiles": {
+      "additionalProperties": { "$ref": "#/definitions/profile" },
+      "description": "Named profiles of environment variables",
+      "type": "object"
+    }
+  },
+  "title": "Atlas Configuration",
+  "type": "object"
+}
