@@ -97,17 +97,17 @@ digest_of() {
   if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1
 }
 
-# problem_of <artifacts> <name> <commit>: prints what is wrong with a binary, or nothing.
+# problem_of <artifacts> <artifact> <name> <commit>: prints what is wrong with a binary, or nothing.
 problem_of() {
-  binary=$1/$2/$2
+  binary=$1/$2/$3
   if [ ! -e "$binary" ] || [ ! -e "$binary.json" ]; then
-    echo "the run has no artifact $2 holding $2 and $2.json"
+    echo "the run has no artifact $2 holding $3 and $3.json"
   elif ! read_json "$binary.json"; then
     echo "Cannot read $binary.json: $(cat "$scratch/reason")"
   elif ! jq -e 'type == "object"' "$binary.json" > /dev/null; then
     echo "$binary.json is not a JSON object with sha and sha256"
-  elif ! jq -e --arg commit "$3" '.sha == $commit' "$binary.json" > /dev/null; then
-    echo "built from $(jq -r .sha "$binary.json"), not the release commit $3"
+  elif ! jq -e --arg commit "$4" '.sha == $commit' "$binary.json" > /dev/null; then
+    echo "built from $(jq -r .sha "$binary.json"), not the release commit $4"
   else
     digest=$(digest_of "$binary")
     jq -e --arg digest "$digest" '.sha256 == $digest' "$binary.json" > /dev/null || echo "SHA-256 $digest is not the sidecar's $(jq -r .sha256 "$binary.json")"
@@ -117,16 +117,19 @@ problem_of() {
 collect_binaries() {
   plan_units
   mkdir -p "$2"
-  jq -r '.unit as $unit | .platforms[] | "\($unit)-\(.)"' "$scratch/plans" > "$scratch/names"
+  jq -r '.unit as $unit | .platforms[] | . as $platform
+    | "\($unit)-\($platform) \($unit)-\($platform)",
+      (if ($platform | startswith("linux-")) then "\($unit)-\($platform) \($unit)-\($platform)-static" else empty end)' \
+    "$scratch/plans" > "$scratch/names"
   refused=0
-  while IFS= read -r name; do
-    problem=$(problem_of "$1" "$name" "$3")
+  while read -r artifact name; do
+    problem=$(problem_of "$1" "$artifact" "$name" "$3")
     if [ -n "$problem" ]; then
       printf '%s' "$name: $problem" | jq -Rrs '"::error title=Release unit binaries::" + (gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A"))'
       refused=1
       continue
     fi
-    cp "$1/$name/$name" "$2/$name"
+    cp "$1/$artifact/$name" "$2/$name"
     chmod 755 "$2/$name"
   done < "$scratch/names"
   return "$refused"

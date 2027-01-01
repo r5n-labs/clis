@@ -392,9 +392,9 @@ Each command that changes runner records takes a lock (`runner-records.lock` in 
 
 ## The npm package
 
-`@r5n/hydra` holds a small `sh` launcher and installs one of `@r5n/hydra-darwin-arm64`, `@r5n/hydra-linux-x64` or `@r5n/hydra-linux-arm64` as an optional dependency. The launcher replaces itself with that platform's binary, so no Node process stays between you and Hydra, and a service manager sees the supervisor as its own process.
+`@r5n/hydra` holds a small `sh` launcher and installs one of `@r5n/hydra-darwin-arm64`, `@r5n/hydra-linux-x64` or `@r5n/hydra-linux-arm64` as an optional dependency. On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported. The launcher replaces itself with the program, so no Node process stays between you and Hydra, and a service manager sees the supervisor as its own process.
 
 - When Hydra reports that its platform package is not installed, reinstall it without `--no-optional` or `--omit=optional`.
-- npm refuses to install the package on Windows. On Intel Macs and on Linux without glibc, such as Alpine, `hydra` exits 1 and names the supported platforms.
+- npm refuses to install the package on Windows. On Intel Macs and where the platform package is missing, `hydra` exits 1 and names the supported platforms.
 - Yarn Plug'n'Play is not supported.
 - `dist/cli.js` in the package is there for the service definitions of Hydra 2, which start it with Bun; [upgrading](upgrading.md#from-21-to-30) says how to replace them.

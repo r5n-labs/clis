@@ -19,10 +19,10 @@ The command is `ari`. It is one native executable that needs git, and `curl` onl
 | Platform | Needs |
 | --- | --- |
 | macOS arm64 (Apple silicon) | macOS 15 or later |
-| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); any x86-64 CPU |
-| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
+| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04) or musl (Alpine 3.22); any x86-64 CPU |
+| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04) or musl (Alpine 3.22); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
 
-There is no program for Windows, Intel Macs or musl-based Linux such as Alpine; [Upgrading](https://github.com/r5n-labs/clis/blob/develop/docs/ariadne/upgrading.md#platforms) names the last version that runs there. If `ari` reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
+There is no program for Windows or Intel Macs; [Upgrading](https://github.com/r5n-labs/clis/blob/develop/docs/ariadne/upgrading.md#platforms) names the last version that runs there. On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported. If `ari` reports that its platform package is not installed, reinstall without `--no-optional` or `--omit=optional`.
 
 ## Quick start
 

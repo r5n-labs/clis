@@ -117,16 +117,32 @@ new_unit() {
 }
 
 it "writes beside each binary what the release job checks, and reports its size"
+holds "the static build" "$release" '.jobs.binaries.steps[] | select(.name == "Build the release binary") | .run | contains("--static") and contains("record_binary")'
 new_unit
+digest() { shasum -a 256 "$1" | cut -d ' ' -f 1; }
 for platform in darwin-arm64 linux-x64 linux-arm64; do
   build "$platform" 64
   name="binary for tool-$platform"
   same "$platform with [$told]" "$status" 0
-  has "$platform" "$(cat "$scratch/unit/summary")" "| tool-$platform | ${#name} | 64 |"
+  expected="| Binary | Bytes | Budget | SHA-256 |
+| --- | --- | --- | --- |
+| tool-$platform | ${#name} | 64 | $(digest "$scratch/unit/binary/tool-$platform/tool-$platform") |"
+  case $platform in
+    linux-*)
+      static_name="binary for tool-$platform-static"
+      expected="$expected
+| tool-$platform-static | ${#static_name} | 64 | $(digest "$scratch/unit/binary/tool-$platform/tool-$platform-static") |"
+      [ -e "$scratch/unit/binary/tool-$platform/tool-$platform-static.json" ] || wrong "$platform static has no sidecar"
+      ;;
+  esac
+  same "$platform summary" "$(cat "$scratch/unit/summary")" "$expected"
 done
 run sh -c 'cd "$1" && exec sh "$2" verify binary binaries "$3"' sh "$scratch/unit" "$repository/scripts/release-units.sh" "$commit"
 same "the check of the release job with [$said$told]" "$status" 0
 same "the binary" "$(cat "$scratch/unit/binaries/tool-darwin-arm64")" "binary for tool-darwin-arm64"
+for platform in linux-x64 linux-arm64; do
+  same "the static binary" "$(cat "$scratch/unit/binaries/tool-$platform-static")" "binary for tool-$platform-static"
+done
 
 it "fails a binary over its budget before it writes anything beside it"
 new_unit

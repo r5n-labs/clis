@@ -81,5 +81,5 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 
 | Difference | Reason |
 | --- | --- |
-| Hydra is a native binary for macOS on arm64 and for Linux with glibc on x64 and arm64. `@r5n/hydra` holds a launcher and installs the binary of the machine as an optional dependency. On another system it exits 1 and names these platforms, where the TypeScript package ran wherever Bun does. | A binary needs no Bun and no Node. Hydra never worked on Windows. On Intel Macs and musl-based Linux `@r5n/hydra@2` still runs. |
+| Hydra is a native binary for macOS on arm64 and for Linux on x64 and arm64 with glibc or as a static musl program. `@r5n/hydra` holds a launcher and installs the binaries of the machine as an optional dependency. On another system, Windows and Intel Macs, it exits 1 and names these platforms, where the TypeScript package ran wherever Bun does. | A binary needs no Bun and no Node. Hydra never worked on Windows. On Intel Macs `@r5n/hydra@2` still runs. |
 | `dist/cli.js` is no longer the program. It starts the launcher with the same arguments, streams and environment, passes `SIGHUP`, `SIGINT` and `SIGTERM` on and ends as Hydra ended. | The service definitions of TypeScript start that file with Bun, so an update without it would leave the runners without a supervisor. |

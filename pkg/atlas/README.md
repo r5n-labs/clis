@@ -19,10 +19,10 @@ Atlas is one native executable and needs no runtime.
 | Platform | Needs |
 | --- | --- |
 | macOS arm64 (Apple silicon) | macOS 15 or later |
-| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); any x86-64 CPU |
-| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
+| Linux x64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04) or musl (Alpine 3.22); any x86-64 CPU |
+| Linux arm64 | glibc 2.36 or later (Debian 12, Ubuntu 24.04) or musl (Alpine 3.22); an Armv8.2 CPU with the dot product instructions, such as AWS Graviton2 or Raspberry Pi 5 |
 
-There is no binary for Windows, Intel Macs or musl-based Linux such as Alpine, and Yarn Plug'n'Play is not supported. The reference describes [what the package installs](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#the-npm-package).
+There is no binary for Windows or Intel Macs, and Yarn Plug'n'Play is not supported. On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported. The reference describes [what the package installs](https://github.com/r5n-labs/clis/blob/develop/docs/atlas/reference.md#the-npm-package).
 
 ## Quick start
 

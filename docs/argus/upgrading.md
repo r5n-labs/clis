@@ -2,7 +2,7 @@
 
 [Argus](../../pkg/argus/README.md) / Upgrading
 
-Update with `npm install -g @r5n/argus@latest`, then read the sections from the version that you had. In every step so far the files in `.argus/` stayed valid, and `argus run --dry-run` shows what a run would ask before it costs anything. Windows, Intel Macs and Alpine have no version after [0.7](#platforms).
+Update with `npm install -g @r5n/argus@latest`, then read the sections from the version that you had. In every step so far the files in `.argus/` stayed valid, and `argus run --dry-run` shows what a run would ask before it costs anything. Windows and Intel Macs have no version after [0.7](#platforms); Alpine needs a version after 0.11.0.
 
 ## From 0.9 to 0.10
 
@@ -39,9 +39,12 @@ Argus 0.8 is a native program instead of a script that Bun runs. Commands, optio
 | Platform | Argus |
 | --- | --- |
 | macOS on Apple silicon; Linux on x64 and arm64 with glibc 2.36 or later | 0.8 |
-| Windows, Intel Macs, musl-based Linux such as Alpine, Linux with an older glibc | stay on 0.7 |
+| Alpine (musl) | after 0.11.0 |
+| Windows, Intel Macs, Linux with an older glibc | stay on 0.7 |
 
-On a platform of the second row, name the version when you install: `npm install -g @r5n/argus@0.7`. It needs [Bun](https://bun.sh) 1.2.20 or later on the machine, as before, and gets no further releases. Without the version you get a native one, which does not run there: npm refuses to install it on Windows, on Intel Macs and Alpine `argus` exits 1 and names the platforms that it runs on, and with an older glibc the system reports the missing version.
+On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported.
+
+On Windows, Intel Macs or Linux with an older glibc, name the version when you install: `npm install -g @r5n/argus@0.7`. It needs [Bun](https://bun.sh) 1.2.20 or later on the machine, as before, and gets no further releases. Without the version you get a native one, which does not run there: npm refuses to install it on Windows, on Intel Macs `argus` exits 1 and names the platforms that it runs on, and with an older glibc the system reports the missing version.
 
 ### Steps
 

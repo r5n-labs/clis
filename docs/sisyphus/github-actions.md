@@ -131,4 +131,4 @@ The cache steps carry the recovery ledger between attempts of the same workflow 
 
 ## Self-hosted runners
 
-Set `NPM_CONFIG_PROVENANCE: "false"` on the step that runs `sis roll`; provenance generation only works on GitHub-hosted runners. The runner needs one of the [supported platforms](../../pkg/sisyphus/README.md#install), so an Alpine container does not work.
+Set `NPM_CONFIG_PROVENANCE: "false"` on the step that runs `sis roll`; provenance generation only works on GitHub-hosted runners. The runner needs one of the [supported platforms](../../pkg/sisyphus/README.md#install); on Alpine the static program runs, slower at heavy work.

@@ -2,7 +2,7 @@
 
 Argus, the incremental code reviewer, written in Blood: one package, namespace `argus`, built to one native executable. The root [AGENTS.md](../../AGENTS.md) and [docs/blood-layout.md](../../docs/blood-layout.md) still apply; this guide covers what is particular to Argus. User-facing behaviour belongs in [README.md](README.md) and [docs/argus](../../docs/argus).
 
-`@r5n/argus@0.7`, the last version written in TypeScript, still runs on Windows, Intel Macs and musl, and a project's `.argus/` may be used by both. So keep the commands, `_tag`s, messages, JSON documents, hashes and files on disk; [docs/argus/changes-from-ts.md](../../docs/argus/changes-from-ts.md) lists every deliberate difference with its reason, and a difference that is not listed there is a bug.
+`@r5n/argus@0.7`, the last version written in TypeScript, still runs on Windows, Intel Macs and Linux with an older glibc, and a project's `.argus/` may be used by both. So keep the commands, `_tag`s, messages, JSON documents, hashes and files on disk; [docs/argus/changes-from-ts.md](../../docs/argus/changes-from-ts.md) lists every deliberate difference with its reason, and a difference that is not listed there is a bug.
 
 ## Toolchain
 

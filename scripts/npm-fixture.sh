@@ -10,6 +10,7 @@
 #                                               only, and with another program if one is given
 #
 # npm keeps its cache, its configuration and its global packages in $npm_home, a home in $scratch.
+. "$repository/scripts/stand-ins.sh"
 npm_home="$scratch/home of npm"
 npm_prefix=$npm_home/prefix
 registry_process=
@@ -71,8 +72,10 @@ npm_fixture_pack() {
   esac
   mkdir "$scratch/binaries" "$scratch/tarballs"
   printf '\317\372\355\376\014\000\000\001' > "$scratch/binaries/$1-darwin-arm64"
-  printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\076\000' > "$scratch/binaries/$1-linux-x64"
-  printf '\177ELF\002\001\001\000\000\000\000\000\000\000\000\000\002\000\267\000' > "$scratch/binaries/$1-linux-arm64"
+  write_fake_elf "$scratch/binaries/$1-linux-x64" x64 glibc
+  write_fake_elf "$scratch/binaries/$1-linux-x64-static" x64 static
+  write_fake_elf "$scratch/binaries/$1-linux-arm64" arm64 glibc
+  write_fake_elf "$scratch/binaries/$1-linux-arm64-static" arm64 static
   if [ $# -gt 1 ]; then
     cp "$2" "$scratch/binaries/$1-$platform"
   else
@@ -80,6 +83,20 @@ npm_fixture_pack() {
     cp "$scratch/release/$1" "$scratch/binaries/$1-$platform"
   fi
   chmod 755 "$scratch/binaries/$1-$platform"
+  case $platform in
+    linux-*)
+      release_conf=$repository/pkg/$1/release.conf
+      fixture_version=$(sed -n 's/^ *version: *"\(.*\)" *$/\1/p' "$repository/pkg/$1/package.blood")
+      fixture_reports=$(sed -n 's/^reports=//p' "$release_conf")
+      write_stand_in_c "$scratch/static-stand-in.c"
+      if command -v musl-gcc >/dev/null 2>&1; then
+        musl-gcc -static -DNAME="\"$1\"" -DREPORT="\"$fixture_reports $fixture_version\"" -o "$scratch/binaries/$1-$platform-static" "$scratch/static-stand-in.c"
+      else
+        cc -static -DNAME="\"$1\"" -DREPORT="\"$fixture_reports $fixture_version\"" -o "$scratch/binaries/$1-$platform-static" "$scratch/static-stand-in.c"
+      fi
+      chmod 755 "$scratch/binaries/$1-$platform-static"
+      ;;
+  esac
   sh "$repository/scripts/pack.sh" "$1" --binaries "$scratch/binaries" > "$scratch/pack.log" || { cat "$scratch/pack.log" >&2; exit 1; }
   cp "$repository/pkg/$1"/.build/npm/tarballs/*.tgz "$scratch/tarballs/"
 }

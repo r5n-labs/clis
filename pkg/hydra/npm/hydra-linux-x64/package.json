@@ -1,10 +1,9 @@
 {
   "author": "@ice-chillios",
   "cpu": ["x64"],
-  "description": "The Linux x64 (glibc) binary of Hydra, installed by @r5n/hydra",
-  "files": ["bin/hydra", "BLOOD_NOTICES.md"],
+  "description": "The Linux x64 binaries of Hydra (glibc and static musl), installed by @r5n/hydra",
+  "files": ["bin/hydra", "bin/hydra-static", "BLOOD_NOTICES.md"],
   "license": "Apache-2.0",
-  "libc": ["glibc"],
   "name": "@r5n/hydra-linux-x64",
   "os": ["linux"],
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },

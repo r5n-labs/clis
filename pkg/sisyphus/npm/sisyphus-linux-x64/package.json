@@ -1,10 +1,9 @@
 {
   "author": "@ice-chillios",
   "cpu": ["x64"],
-  "description": "The Linux x64 (glibc) binary of Sisyphus, installed by @r5n/sisyphus",
-  "files": ["bin/sisyphus", "BLOOD_NOTICES.md"],
+  "description": "The Linux x64 binaries of Sisyphus (glibc and static musl), installed by @r5n/sisyphus",
+  "files": ["bin/sisyphus", "bin/sisyphus-static", "BLOOD_NOTICES.md"],
   "license": "Apache-2.0",
-  "libc": ["glibc"],
   "name": "@r5n/sisyphus-linux-x64",
   "os": ["linux"],
   "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },

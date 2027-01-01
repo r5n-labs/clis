@@ -70,6 +70,13 @@ for unit in $units; do
   (cd "$project" && with_npm npm install "@r5n/$unit@$version") > "$scratch/log" 2>&1 || fail "npm did not install @r5n/$unit@$version: $(cat "$scratch/log")"
   installed=$(command ls "$project/node_modules/@r5n" | LC_ALL=C sort | tr '\n' ' ')
   [ "$installed" = "$unit $unit-$platform " ] || fail "npm installed $installed for @r5n/$unit"
+  case $platform in
+    linux-*)
+      [ -f "$project/node_modules/@r5n/$unit-$platform/bin/$unit" ] &&
+        [ -f "$project/node_modules/@r5n/$unit-$platform/bin/$unit-static" ] ||
+        fail "@r5n/$unit-$platform lacks one of its two Linux programs"
+      ;;
+  esac
 
   for command in $commands; do
     program=$project/node_modules/.bin/$command

@@ -13,9 +13,12 @@ From this version on Ariadne is a native program instead of a script that Bun ru
 | Platform | Ariadne |
 | --- | --- |
 | macOS 15 or later on Apple silicon; Linux on x64 and arm64 with glibc 2.36 or later, on arm64 with a CPU from Armv8.2 on that has the dot product instructions | this version |
-| Windows, Intel Macs, an older macOS, musl-based Linux such as Alpine, Linux with an older glibc or an older arm64 CPU | stay on 0.18 |
+| Alpine (musl) | after 0.23.1 |
+| Windows, Intel Macs, an older macOS, Linux with an older glibc or an older arm64 CPU | stay on 0.18 |
 
-On a platform of the second row, name the version when you install: `npm install -g @r5n/ariadne@0.18`. It needs Bun, as before, and gets no further releases. Turn its update notice off there with `ari update --notify off`, and do not run `ari update --apply`: both would lead to a version that does not run on that machine. In a pipeline that runs in Alpine, pin 0.18 or use an image with glibc.
+On Alpine, and on any Linux without glibc, a static program starts instead, which is slower at heavy work. A glibc older than 2.36 is not supported.
+
+On Windows, Intel Macs, an older macOS, Linux with an older glibc or an older arm64 CPU, name the version when you install: `npm install -g @r5n/ariadne@0.18`. It needs Bun, as before, and gets no further releases. Turn its update notice off there with `ari update --notify off`, and do not run `ari update --apply`: both would lead to a version that does not run on that machine.
 
 Where this version cannot run, or where the package manager left out the package of the platform, every command and every hook of ari ends with exit code 1 and one line that says why.
 

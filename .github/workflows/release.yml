@@ -132,20 +132,30 @@ jobs:
           name="$UNIT-$PLATFORM"
           directory="$RUNNER_TEMP/binary/$name"
           mkdir -p "$directory"
+          printf '| Binary | Bytes | Budget | SHA-256 |\n| --- | --- | --- | --- |\n' >> "$GITHUB_STEP_SUMMARY"
+          record_binary() {
+            file=$1
+            size="$(wc -c < "$file" | tr -d " ")"
+            if [ "$size" -gt "$BUDGET" ]; then
+              echo "::error title=Binary size::$(basename "$file") is $size bytes, over its budget of $BUDGET bytes"
+              exit 1
+            fi
+            if command -v sha256sum >/dev/null; then
+              digest="$(sha256sum "$file" | cut -d " " -f 1)"
+            else
+              digest="$(shasum -a 256 "$file" | cut -d " " -f 1)"
+            fi
+            printf '{"sha":"%s","sha256":"%s"}\n' "$GITHUB_SHA" "$digest" > "$file.json"
+            printf '| %s | %s | %s | %s |\n' "$(basename "$file")" "$size" "$BUDGET" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          }
           sh scripts/build-release.sh "$UNIT" "$directory/$name"
-          size="$(wc -c < "$directory/$name" | tr -d " ")"
-          if [ "$size" -gt "$BUDGET" ]; then
-            echo "::error title=Binary size::$name is $size bytes, over its budget of $BUDGET bytes"
-            exit 1
-          fi
-          if command -v sha256sum >/dev/null; then
-            digest="$(sha256sum "$directory/$name" | cut -d " " -f 1)"
-          else
-            digest="$(shasum -a 256 "$directory/$name" | cut -d " " -f 1)"
-          fi
-          printf '{"sha":"%s","sha256":"%s"}\n' "$GITHUB_SHA" "$digest" > "$directory/$name.json"
-          printf '| Binary | Bytes | Budget | SHA-256 |\n| --- | --- | --- | --- |\n| %s | %s | %s | %s |\n' \
-            "$name" "$size" "$BUDGET" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          record_binary "$directory/$name"
+          case "$PLATFORM" in
+            linux-*)
+              sh scripts/build-release.sh "$UNIT" "$directory/$name-static" --static
+              record_binary "$directory/$name-static"
+              ;;
+          esac
 
       - name: Upload the release binary
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
