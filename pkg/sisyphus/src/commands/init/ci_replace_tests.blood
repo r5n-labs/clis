@@ -1,0 +1,250 @@
+namespace sisyphus
+
+/// The repository's own copy of the script the generated replace-release workflow runs.
+priv fn cancel_waiting_script() -> str needs { std.sys.Fs, std.sys.Env } fails { clikit.Fault } {
+    let path = "${package_root()?}/../../scripts/cancel-waiting-releases.sh"
+    let text = file_text(path)
+    if text.is_empty() { fail clikit.fault("Missing", "No script at $path", "") }
+    text
+}
+
+/// The replace-release workflow that `sis init --ci release` writes for GitHub when
+/// `release.replaceWaiting` is on.
+priv fn replace_workflow(dir: str) -> GeneratedFile needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    provide { Child.Fixed(cli_env(dir)) } {
+        let root = "$dir/generated"
+        cli_repo(root, "{ \"release\": { \"replaceWaiting\": true } }\n")?
+        let _ = tgit(root, ["remote", "add", "origin", "https://github.com/acme/tools.git"])?
+        assert sis(root, ["init", "--ci", "release", "--json"])?.code == 0
+        let text = file_text("$root/$GITHUB_REPLACE_RELEASE_WORKFLOW")
+        assert !text.is_empty()
+        let doc = workflow_doc(text)?
+        GeneratedFile { text, doc }
+    }
+}
+
+/// The release workflow that `sis init --ci release` writes for GitHub.
+priv fn release_workflow(dir: str) -> GeneratedFile needs { std.sys.Fs, std.sys.Process, std.sys.Env } fails { clikit.Fault, std.sys.IoError } {
+    provide { Child.Fixed(cli_env(dir)) } {
+        let root = "$dir/release"
+        cli_repo(root, "{}\n")?
+        let _ = tgit(root, ["remote", "add", "origin", "https://github.com/acme/tools.git"])?
+        assert sis(root, ["init", "--ci", "release", "--json"])?.code == 0
+        let text = file_text("$root/$GITHUB_RELEASE_WORKFLOW")
+        assert !text.is_empty()
+        let doc = workflow_doc(text)?
+        GeneratedFile { text, doc }
+    }
+}
+
+/// The paths of the generated files in the JSON answer of a `sis init --ci --json` run.
+priv fn file_paths(r: GitResult) -> Vec<str> {
+    let out: Vec<str> = []
+    for file in items_at(stdout_doc(r), ["files"]) {
+        out.push(node_text(file, ["path"]))
+    }
+    out
+}
+
+/// A release commit in `root` that holds `packages`; its hash.
+priv fn release_commit(root: str, packages: [str]) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let entries: Vec<str> = []
+    for name in packages {
+        entries.push("${quote(name)}: { \"newVersion\": \"1.0.0\" }")
+    }
+    put("$root/.sisyphus/config.json", "{ \"currentRelease\": { \"packages\": { ${join(entries, ", ")} } } }\n")?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "chore(release): ${join(packages, " ")}"])?
+    tgit(root, ["rev-parse", "HEAD"])?
+}
+
+/// A commit on the release branch `name` that is not on main; its hash.
+priv fn release_branch_commit(root: str, name: str) -> str needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    let _ = tgit(root, ["checkout", "-q", "-b", name.clone()])?
+    put("$root/$name.txt", "$name\n")?
+    let _ = tgit(root, ["add", "-A"])?
+    let _ = tgit(root, ["commit", "-q", "-m", "chore: $name"])?
+    let sha = tgit(root, ["rev-parse", "HEAD"])?
+    let _ = tgit(root, ["checkout", "-q", "main"])?
+    sha
+}
+
+/// Writes the runs that the stub `gh` lists as waiting: each `(id, event, head_sha)`, and resets
+/// what it cancelled and the pull requests it knows.
+priv fn fixture_waits(dir: str, entries: [(str, str, str)]) needs { std.sys.Fs } fails { std.sys.IoError } {
+    if state_exists("$dir/runs") { std.sys.Fs.remove_tree("$dir/runs")? }
+    if state_exists("$dir/pulls") { std.sys.Fs.remove_tree("$dir/pulls")? }
+    std.sys.Fs.make_dir_all("$dir/runs")?
+    std.sys.Fs.make_dir_all("$dir/pulls")?
+    let runs: Vec<str> = []
+    for entry in entries {
+        put("$dir/runs/${entry.0}", "waiting\n")?
+        runs.push("{ \"id\": ${entry.0}, \"event\": ${quote(entry.1)}, \"head_sha\": ${quote(entry.2)} }")
+    }
+    put("$dir/list", "{ \"workflow_runs\": [${join(runs, ", ")}] }\n")?
+}
+
+/// Runs the generated workflow script in `root` with the step's environment evaluated for `sha`,
+/// resetting the list of cancelled runs first.
+priv fn cancel_for(dir: str, step: std.json.Value, script: str, root: str, sha: str) -> GitResult needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault, std.sys.IoError } {
+    put("$dir/cancelled", "")?
+    let vars: Vec<str> = [path_with("$dir/bin"), "GITHUB_REPOSITORY=owner/repo", "GITHUB_SHA=not-the-release-commit"]
+    for pair in members(node(step, ["env"])) {
+        let value = evaluated(node_text(step, ["env", pair.0.clone()]), [("secrets.GITHUB_TOKEN", "synthetic"), ("github.event.pull_request.merge_commit_sha", sha.clone())])?
+        vars.push("${pair.0}=$value")
+    }
+    run_script(script, root, vars)?
+}
+
+test "ci: GitHub generates the replace-release workflow only when release.replaceWaiting is on" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-replace-init")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        provide { Child.Fixed(cli_env(t.path())) } {
+            let dir = t.path()
+            let github = "https://github.com/acme/tools.git"
+            let gitlab = "https://gitlab.com/acme/tools.git"
+            let on = "{ \"release\": { \"replaceWaiting\": true } }\n"
+            let off = "{}\n"
+
+            let root = init_repo_in("$dir/off", off, github)?
+            let r = sis(root, ["init", "--ci", "release", "--json"])?
+            assert r.code == 0 && installed_workflows(root) == [GITHUB_RELEASE_WORKFLOW]
+
+            let root = init_repo_in("$dir/on-release", on, github)?
+            let r = sis(root, ["init", "--ci", "release", "--json"])?
+            assert r.code == 0 && installed_workflows(root) == [GITHUB_RELEASE_WORKFLOW, GITHUB_REPLACE_RELEASE_WORKFLOW]
+            assert file_paths(r) == [GITHUB_RELEASE_WORKFLOW, GITHUB_REPLACE_RELEASE_WORKFLOW]
+
+            let root = init_repo_in("$dir/on-stone", on, github)?
+            let r = sis(root, ["init", "--ci", "create-stone", "--json"])?
+            assert r.code == 0 && installed_workflows(root) == [GITHUB_CREATE_STONE_WORKFLOW]
+
+            let root = init_repo_in("$dir/on-all", on, github)?
+            let r = sis(root, ["init", "--ci", "all", "--json"])?
+            assert r.code == 0 && installed_workflows(root) == [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW, GITHUB_REPLACE_RELEASE_WORKFLOW]
+            assert file_paths(r) == [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW, GITHUB_REPLACE_RELEASE_WORKFLOW]
+
+            let root = init_repo_in("$dir/gitlab", on, gitlab)?
+            let r = sis(root, ["init", "--ci", "all", "--json"])?
+            assert r.code == 0 && installed_workflows(root) == [GITLAB_SISYPHUS_FILE]
+            assert !state_exists("$root/$GITHUB_REPLACE_RELEASE_WORKFLOW")
+            assert !file_text("$root/$GITLAB_SISYPHUS_FILE").contains("cancel-waiting")
+
+            let root = init_repo_in("$dir/existing", on, github)?
+            put("$root/$GITHUB_REPLACE_RELEASE_WORKFLOW", "old\n")?
+            let refused = sis(root, ["init", "--ci", "release", "--json"])?
+            assert refused.code == 1 && error_line(refused).starts_with("1 WorkflowsExist: Workflows already exist: $GITHUB_REPLACE_RELEASE_WORKFLOW | ")
+            let preview = sis(root, ["init", "--ci", "release", "--dry-run", "--json"])?
+            assert preview.code == 0 && preview.stderr.contains("$GITHUB_REPLACE_RELEASE_WORKFLOW (would overwrite):\nname: Replace Release\n")
+            assert file_text("$root/$GITHUB_REPLACE_RELEASE_WORKFLOW") == "old\n"
+            let written = sis(root, ["init", "--ci", "release", "--yes", "--json"])?
+            assert written.code == 0 && file_text("$root/$GITHUB_REPLACE_RELEASE_WORKFLOW").starts_with("name: Replace Release\n")
+        }
+    }
+}
+
+test "ci: the generated replace-release workflow embeds the repository script and matches the release trigger" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-replace-template")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let w = replace_workflow(t.path())?
+        let release = release_workflow(t.path())?
+        let doc = w.doc
+        let job = "cancel-waiting"
+        let script = cancel_waiting_script()?
+        let release_file = std.path.file_name(GITHUB_RELEASE_WORKFLOW) ?? ""
+        let condition = "github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'sisyphus-release')"
+        assert node_text(doc, ["name"]) == "Replace Release"
+        assert canonical_json(node(doc, ["on", "pull_request"])) == canonical_json(node(release.doc, ["on", "pull_request"]))
+        assert canonical_json(node(doc, ["on", "pull_request", "types"])) == "[\"closed\"]"
+        assert canonical_json(node(doc, ["on", "pull_request", "branches"])) == "[\"main\"]"
+        assert node(doc, ["on", "push"]) == std.json.Value.Null
+        assert canonical_json(node(doc, ["permissions"])) == "{\"contents\":\"read\"}"
+        assert node_text(doc, ["jobs", job.clone(), "if"]) == condition
+        assert node_text(release.doc, ["jobs", "release", "if"]).contains(condition)
+        assert canonical_json(node(doc, ["jobs", job.clone(), "permissions"])) == "{\"actions\":\"write\",\"contents\":\"read\",\"pull-requests\":\"read\"}"
+        let steps = steps_of(w, job)
+        assert steps.len() == 2
+        let (checkout_at, checkout) = step_with(steps, "uses", "actions/checkout@")?
+        assert checkout_at == 0
+        assert node_text(checkout, ["with", "ref"]) == "$${{ github.event.pull_request.merge_commit_sha }}"
+        assert canonical_json(node(checkout, ["with", "fetch-depth"])) == "0"
+        assert canonical_json(node(checkout, ["with", "persist-credentials"])) == "false"
+        let (script_at, step) = step_with(steps, "name", "Cancel the releases that this one replaces")?
+        assert script_at == 1
+        assert str_field(step, "run") == script
+        assert node_text(step, ["env", "GH_TOKEN"]) == "$${{ secrets.GITHUB_TOKEN }}"
+        assert node_text(step, ["env", "RELEASE_COMMIT"]) == "$${{ github.event.pull_request.merge_commit_sha }}"
+        assert node_text(step, ["env", "RELEASE_WORKFLOW"]) == release_file && release_file == "sis-release.yml"
+        assert !w.text.contains("head_commit")
+        assert !w.text.contains("bun add") && !w.text.contains("npm ")
+    }
+}
+
+@timeout(ms: 900000)
+test "ci: the generated replace-release job cancels only waiting releases whose packages the newer release holds" {
+    provide { std.sys.Host } {
+        let t = std.r#test.TempDir.with_prefix("sis-ci-replace-run")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = t.path()
+        let w = replace_workflow("$dir/generated")?
+        let release_file = std.path.file_name(GITHUB_RELEASE_WORKFLOW) ?? ""
+        let step = step_with(steps_of(w, "cancel-waiting"), "name", "Cancel the releases that this one replaces")?.1
+        let script = str_field(step, "run")
+        provide { Child.Fixed(git_test_env()) } {
+            let work = "$dir/work"
+            std.sys.Fs.make_dir_all(work)?
+            init_repo(work)?
+            let stub = "#!/bin/sh\ncase \"$$*\" in\n  \"api repos/owner/repo/actions/workflows/${release_file}/runs?status=waiting&per_page=100\") cat \"${dir}/list\" ;;\n  \"api repos/owner/repo/commits/\"*\"/pulls\") path=$${2##*/commits/}; cat \"${dir}/pulls/$${path%/pulls}\" ;;\n  \"api repos/owner/repo/actions/runs/\"*\" --jq .status\") run=$${2##*/}; cat \"${dir}/runs/$$run\" ;;\n  \"api --method POST repos/owner/repo/actions/runs/\"*\"/cancel\") run=$${4%/cancel}; echo \"$${run##*/}\" >> \"${dir}/cancelled\" ;;\n  *) echo \"unexpected: gh $$*\" >&2; exit 1 ;;\nesac\n"
+            put_script("$dir/bin/gh", stub)?
+            let first = release_commit(work, ["alpha", "beta"])?
+            let head = release_branch_commit(work, "release-branch")?
+            let second = release_commit(work, ["alpha"])?
+            let head2 = release_branch_commit(work, "release-branch-2")?
+            let third = release_commit(work, ["alpha", "beta", "gamma"])?
+
+            fixture_waits(dir, [("11", "push", first.clone()), ("12", "push", second.clone()), ("13", "push", third.clone())])?
+            let r = cancel_for(dir, step, script.clone(), work, third.clone())?
+            assert r.code == 0 && file_text("$dir/cancelled") == "11\n12\n"
+            assert r.stdout.contains("Cancelled run 11 of $first, which the release of $third replaces")
+            assert r.stdout.contains("Cancelled run 12 of $second, which the release of $third replaces")
+
+            fixture_waits(dir, [("11", "push", first.clone())])?
+            let r = cancel_for(dir, step, script.clone(), work, second.clone())?
+            assert r.code == 0 && file_text("$dir/cancelled") == ""
+            assert r.stdout.contains("::warning title=A release still waits::Run 11 keeps waiting: only its release holds beta")
+
+            fixture_waits(dir, [("11", "push", first.clone())])?
+            put("$dir/runs/11", "in_progress\n")?
+            let r = cancel_for(dir, step, script.clone(), work, third.clone())?
+            assert r.code == 0 && file_text("$dir/cancelled") == ""
+            assert r.stdout.contains("Run 11 no longer waits (in_progress) and is left alone")
+
+            fixture_waits(dir, [("13", "push", third.clone())])?
+            let r = cancel_for(dir, step, script.clone(), work, first.clone())?
+            assert r.code == 0 && file_text("$dir/cancelled") == ""
+            assert r.stdout.contains("Run 13 is not older than $first and keeps waiting")
+
+            fixture_waits(dir, [("21", "pull_request", head.clone())])?
+            put("$dir/pulls/$head", "[{\"head\": {\"sha\": \"other\"}, \"merge_commit_sha\": ${quote(first)}, \"merged_at\": \"2027-01-01T00:00:00Z\"}, {\"head\": {\"sha\": ${quote(head)}}, \"merge_commit_sha\": ${quote(second)}, \"merged_at\": \"2027-01-01T00:00:00Z\"}]\n")?
+            let r = cancel_for(dir, step, script.clone(), work, third.clone())?
+            assert r.code == 0 && file_text("$dir/cancelled") == "21\n"
+            assert r.stdout.contains("Cancelled run 21 of $second, which the release of $third replaces")
+
+            fixture_waits(dir, [("22", "pull_request", head2.clone())])?
+            put("$dir/pulls/$head2", "[{\"head\": {\"sha\": ${quote(head2)}}, \"merge_commit_sha\": ${quote(third)}, \"merged_at\": null}]\n")?
+            let r = cancel_for(dir, step, script.clone(), work, third.clone())?
+            assert r.code == 0 && file_text("$dir/cancelled") == ""
+            assert r.stdout.contains("Run 22 has no merged pull request for $head2 and is left alone")
+
+            fixture_waits(dir, [])?
+            let r = cancel_for(dir, step, script.clone(), work, third.clone())?
+            assert r.code == 0 && js_trim(r.stdout) == "No release waits for its approval" && file_text("$dir/cancelled") == ""
+
+            put("$dir/list", "not JSON\n")?
+            let r = cancel_for(dir, step, script.clone(), work, third.clone())?
+            assert r.code != 0
+        }
+    }
+}

@@ -58,7 +58,7 @@ priv fn same_init_ci(mut r: Recording, root: str, args: [str]) -> GitResult need
 /// Which of the generated files `root` has.
 priv fn installed_workflows(root: str) -> Vec<str> needs { std.sys.Fs } {
     let out: Vec<str> = []
-    for file in [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW, GITLAB_SISYPHUS_FILE] {
+    for file in [GITHUB_CREATE_STONE_WORKFLOW, GITHUB_RELEASE_WORKFLOW, GITHUB_REPLACE_RELEASE_WORKFLOW, GITLAB_SISYPHUS_FILE] {
         if state_exists("$root/$file") { out.push(file.clone()) }
     }
     out
