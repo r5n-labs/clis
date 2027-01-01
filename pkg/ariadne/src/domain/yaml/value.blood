@@ -43,14 +43,16 @@ priv fn yaml_value(text: str) -> std.json.Value fails { ValidationError } {
 /// where the package wants it further to the right than the mapping around it.
 priv fn parsed_yaml(text: str) -> yaml.Doc fails { ValidationError } {
     let own = if run_end(text, last_line(text), ' ') == text.len() { text.clone() } else { "$text\n" }
-    let options = yaml.Options.default()
-    options.max_depth = MAX_YAML_DEPTH
-    options.max_nodes = MAX_YAML_NODES
-    options.validate_aliases = true
+    let options = yaml.Options {
+        max_depth: MAX_YAML_DEPTH,
+        max_nodes: MAX_YAML_NODES,
+        validate_aliases: true,
+        documents: .Stream,
+    }
     for _ in 0..MAX_LOOSE_MARKS {
         let at: u64 = 0
         try {
-            return yaml.parse_all_with(own, options)?
+            return yaml.Doc.parse(own, options)?
         } catch {
             yaml.Error { kind, line, col, offset, msg } => {
                 let loose = kind == .InvalidIndent && msg == LOOSE_FLOW_LINE && is_loose_mark(own, offset)

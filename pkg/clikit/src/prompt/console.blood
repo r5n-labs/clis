@@ -50,7 +50,7 @@ pub service Console default Console.Live {
 }
 
 /// The process's own terminal: read from stdin, drawn on stderr.
-pub layer Console.Live: Console needs { std.sys.Stdio, std.sys.Env, std.sys.Tty, std.sys.Signals, std.sys.Poll } {
+pub layer Console.Live: Console needs { std.sys.Stdio, std.sys.Env, std.os.Libc, std.sys.Tty, std.sys.Signals, std.sys.Poll } {
     fn attended() -> bool { std.sys.Stdio.is_tty(STDIN) && std.sys.Stdio.is_tty(STDOUT) && std.sys.Stdio.is_tty(STDERR) }
     fn colour() -> bool { allows_colours() }
     fn size() -> (u64, u64) { terminal_size() }
@@ -61,7 +61,7 @@ pub layer Console.Live: Console needs { std.sys.Stdio, std.sys.Env, std.sys.Tty,
 }
 
 /// The terminal's size, or the usual one when it reports none.
-priv fn terminal_size() -> (u64, u64) needs { std.sys.Tty } {
+priv fn terminal_size() -> (u64, u64) needs { std.os.Libc, std.sys.Tty } {
     let fd = std.os.from_raw(STDERR)
     defer { let _ = std.os.into_raw(move fd) }
     let known = try std.sys.Tty.winsize(fd)
@@ -70,7 +70,7 @@ priv fn terminal_size() -> (u64, u64) needs { std.sys.Tty } {
 }
 
 /// Holds the signals back before it changes the terminal, so none can end the process in between.
-priv fn open_raw() -> RawConsole needs { std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
+priv fn open_raw() -> RawConsole needs { std.os.Libc, std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
     let poller = std.sys.Poll.open()?
     let waits = watch_input(mut poller)
     let raw = RawConsole { mode: .None, watcher: .Some(std.sys.Signals.open([.Int, .Term, .Hup])?), poller, waits }
@@ -82,7 +82,7 @@ priv fn open_raw() -> RawConsole needs { std.sys.Tty, std.sys.Signals, std.sys.P
     raw
 }
 
-priv fn prepare(mut raw: RawConsole) needs { std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
+priv fn prepare(mut raw: RawConsole) needs { std.os.Libc, std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
     if raw.watcher is .Some(w) && std.sys.Signals.poll_fd(w) is .Some(fd) {
         std.sys.Poll.register(mut raw.poller, fd.raw_fd(), std.sys.Token { raw: SIGNAL_TOKEN }, std.sys.Interest.of(.Readable))?
     }
@@ -119,7 +119,7 @@ priv fn hear_raw(mut raw: RawConsole, limit: Option<u64>) -> Heard needs { std.s
     if got == 0 { .Closed } else { .Typed { bytes: bytes.view_of().to_vec() } }
 }
 
-priv fn close_raw(move raw: RawConsole) needs { std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
+priv fn close_raw(move raw: RawConsole) needs { std.os.Libc, std.sys.Tty, std.sys.Signals, std.sys.Poll } fails { std.sys.IoError } {
     let RawConsole { mode, watcher, poller, .. } = move raw
     let fd = std.os.from_raw(STDIN)
     let restored: Result<(), std.sys.IoError> = match mode {

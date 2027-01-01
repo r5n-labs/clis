@@ -270,7 +270,7 @@ Contracts, knowledge entries and packs are read with the YAML package of Blood i
 | A plain text may start with a comma in block style (`title: , x`), and a comma in the first column may follow a bracket, a key without a value or a comment | refused | not YAML; quote the text or indent the comma |
 | Control characters, U+FFFE and U+FFFF may stand outside quotes, and control characters below U+0020 also between quotes | refused, except for tabs | not YAML; ari itself writes every text in quotes, and such a character there as `\u001b` |
 | A tag or an anchor may stand before `?`, a tag before a mapping whose first key is a number, true, null or tagged, a lone `!` before nothing | refused | Bun gives the tag to the key as well, or reads it in brackets and in lines in two ways |
-| A text may start with a `...` line, or with a byte order mark in a later line | refused | Bun counts one more document, or reads the mark as a letter |
+| A text may start with a `...` line, or hold a byte order mark outside quotes or in front of a later line | refused, except for a mark at the very start | Bun counts one more document, or reads the mark as a letter |
 | Tabs may stand among the blanks of a block scalar; an empty one that names its indentation and keeps its line breaks (`a: \|2+`) may be followed by a last line of blanks | refused in some places where Bun reads them | the two parsers draw the line elsewhere, and Bun counts one more line break for the second |
 | A value may be nested as deep as memory allows, and aliases may repeat each other without end | more than 128 levels, more than 100,000 values with every alias counted as what it stands for, and more than 1,000 brackets left of their mapping are refused | limits against files made to exhaust ari |
 

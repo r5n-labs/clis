@@ -42,7 +42,7 @@ priv fn retry_update(delay_ms: f64) -> RunUpdate {
 }
 
 /// What stderr holds after `s`.
-priv fn shown_text(s: ShownRun) -> str needs { std.sys.Stdio, std.sys.Stdio.CaptureControl, std.sys.Tty } fails { std.Malformed } {
+priv fn shown_text(s: ShownRun) -> str needs { std.os.Libc, std.sys.Stdio, std.sys.Stdio.CaptureControl, std.sys.Tty } fails { std.Malformed } {
     std.sys.Stdio.Capture.set_tty(s.tty)
     let p = start_progress("test-model", s.total)
     for u in s.updates { show_progress(mut p, u) }
@@ -51,7 +51,7 @@ priv fn shown_text(s: ShownRun) -> str needs { std.sys.Stdio, std.sys.Stdio.Capt
 }
 
 test "runner: progress is drawn on a terminal and told elsewhere as in TypeScript" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.os.Libc } {
         let r = recording("runner-progress")?
         let shown: Vec<ShownRun> = [
             ShownRun { updates: [saved_update(1, 4), saved_update(4, 4)] },
@@ -80,7 +80,7 @@ test "runner: progress is drawn on a terminal and told elsewhere as in TypeScrip
 }
 
 test "runner: a run goes on when nobody reads its progress" {
-    provide { std.sys.Host } {
+    provide { std.sys.Host, std.os.Libc } {
         provide { UnreadStderr } {
             let p = start_progress("test-model", 1)
             show_progress(mut p, saved_update(1, 1))

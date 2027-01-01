@@ -2,7 +2,7 @@ namespace ariadne
 
 priv const RECORDED_YAML: u64 = 60
 /// How many of the chosen texts Bun reads and ari refuses.
-priv const CHOSEN_REFUSED_BY_ARI: u64 = 26
+priv const CHOSEN_REFUSED_BY_ARI: u64 = 29
 /// What the parser says about texts that only Bun reads. Everything else that Bun reads has to be read.
 priv const REFUSED_BY_ARI: [str; 19] = [
     "unexpected indicator character", "unexpected token in block mapping key", "properties cannot precede '?' on the same line", "unexpected content in block scalar header", "tab cannot be used for block scalar indentation", "unexpected indentation",

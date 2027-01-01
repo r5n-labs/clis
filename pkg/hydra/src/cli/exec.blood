@@ -50,7 +50,7 @@ priv fn operands_from(call: Call, at: u64) -> Vec<str> {
 
 /// Runs Hydra on the command-line words `args` and returns the exit code. `program` is the path it was
 /// started from, which a service has to call.
-pub fn exec(args: Vec<str>, program: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } {
+pub fn exec(args: Vec<str>, program: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } {
     let ran = try exec_words(args, program)
     match ran {
         .Ok(code) => code,
@@ -59,7 +59,7 @@ pub fn exec(args: Vec<str>, program: str) -> u8 needs { std.sys.Fs, std.sys.Env,
 }
 
 /// Chooses the home, looks what the request does with it, and hands it on.
-priv fn exec_words(args: Vec<str>, program: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+priv fn exec_words(args: Vec<str>, program: str) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
     let user_home: str = child_var("HOME") ?? "/"
     let chosen = resolve_home(args, child_var(HOME_ENV), user_home)?
     let place = Place { home: chosen.home.clone(), cwd: clikit.Sys.cwd() ?? "/", user_home, program: program.clone() }
@@ -84,7 +84,7 @@ priv fn ignored_home(chosen: HomeResolution, kind: RequestKind, cwd: str) -> Opt
 
 /// Runs the request `words` for the home of `place`; `clears` says whether the menu may clear the
 /// terminal first.
-priv fn route(place: Place, words: Vec<str>, clears: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.sys.Tty, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
+priv fn route(place: Place, words: Vec<str>, clears: bool) -> u8 needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Clock, std.sys.Random, std.sys.Stdio, std.os.Libc, std.sys.Tty, std.sys.Signals, std.tasks.Tasks, clikit.Sys, clikit.Console, Child, Groups } fails { clikit.Fault } {
     let opening = open_words(words, global_options(), shared_options())?
     let json = is_on(opening.flags, "json")
     let help = is_on(opening.flags, "help")
@@ -118,12 +118,12 @@ priv fn refuse_retired(words: Vec<str>) fails { clikit.Fault } {
     if clikit.retired_match(info, words) is .Some(r) { fail clikit.retired_fault(info, r) }
 }
 
-priv fn show_root_help(place: Place, json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.sys.Tty } {
+priv fn show_root_help(place: Place, json: bool, all: bool) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     let suggestions = suggest_for(place)
     if json { clikit.write_stdout(json_text(root_document(suggestions))) } else { clikit.write_page("${root_help(suggestions, all)}\n") }
 }
 
-priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio, std.sys.Tty } {
+priv fn show_command_help(command: CommandSpec, json: bool, all: bool) -> u8 needs { std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     if json { clikit.write_stdout(json_text(command_document(command))) } else { clikit.write_page("${command_help(command, all)}\n") }
 }
 

@@ -1,6 +1,6 @@
 namespace atlas
 
-priv fn in_memory(args: [str]) -> clikit.Ran needs { std.sys.Fs } {
+priv fn in_memory(args: [str]) -> clikit.Ran needs { std.os.Libc, std.sys.Fs } {
     provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(MEM_WORK) ?? ()
         std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
@@ -9,7 +9,7 @@ priv fn in_memory(args: [str]) -> clikit.Ran needs { std.sys.Fs } {
 }
 
 test "cli: a bare call, -h and --help print the root help with suggestions" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let cases: Vec<Vec<str>> = [[], ["-h"], ["--help"]]
         for args in cases {
             let ran = in_memory(args)
@@ -23,7 +23,7 @@ test "cli: a bare call, -h and --help print the root help with suggestions" {
 }
 
 test "cli: command help carries no suggestions" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["export", "--help"])
         assert ran.code == 0
         assert ran.out.contains("Usage: atlas export")
@@ -33,7 +33,7 @@ test "cli: command help carries no suggestions" {
 }
 
 test "cli: -V and --version print the version" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         assert in_memory(["-V"]).out == "atlas $VERSION\n"
         assert in_memory(["--version"]).out == "atlas $VERSION\n"
         let ran = in_memory(["--version", "--json"])
@@ -51,7 +51,7 @@ test "cli: the version matches the package manifest" {
 }
 
 test "cli: an unknown command or option exits 2 with a UsageError" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["deploy"])
         assert ran.code == 2
         assert ran.out == ""
@@ -68,7 +68,7 @@ test "cli: an unknown command or option exits 2 with a UsageError" {
 }
 
 test "cli: a value option given twice or without a value exits 2" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let twice = in_memory(["export", "-p", "a", "--profile", "b", "--json"])
         assert twice.code == 2
         assert clikit.error_field(twice.out, "message") == "--profile was given more than once"
@@ -79,7 +79,7 @@ test "cli: a value option given twice or without a value exits 2" {
 }
 
 test "cli: blank paths and empty profile lists are usage errors that write nothing" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let cases: Vec<Vec<str>> = [["export", "--cwd", " "], ["export", "--out", ""], ["export", "-p", " , ,"], ["profiles", "--cwd="]]
         for args in cases {
             let ran = in_memory(args)
@@ -92,7 +92,7 @@ test "cli: blank paths and empty profile lists are usage errors that write nothi
 }
 
 test "cli: retired profile paths exit 2 naming their replacement" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let list = in_memory(["profiles", "list", "--json"])
         assert list.code == 2
         assert clikit.error_field(list.out, "_tag") == "RetiredCommand"
@@ -104,7 +104,7 @@ test "cli: retired profile paths exit 2 naming their replacement" {
 }
 
 test "cli: an option value named list is not a retired path" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["profiles", "--cwd", "list", "--json"])
         assert ran.code == 2
         assert clikit.error_field(ran.out, "_tag") == "UsageError"
@@ -113,7 +113,7 @@ test "cli: an option value named list is not a retired path" {
 }
 
 test "cli: usage errors never quote operands or values" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let cases: Vec<Vec<str>> = [
             ["init", "--bogus=secret-value"],
             ["init", "--secret-flag"],
@@ -141,7 +141,7 @@ test "cli: usage errors never quote operands or values" {
 }
 
 test "cli: a JSON flag inside a short cluster turns on JSON mode for usage errors" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["export", "-fj", "--unknown"])
         assert ran.code == 2
         assert clikit.error_field(ran.out, "_tag") == "UsageError"
@@ -158,7 +158,7 @@ test "cli: a JSON flag inside a short cluster turns on JSON mode for usage error
 }
 
 test "cli: a failure in text mode prints nothing on stdout" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["profiles", "missing"])
         assert ran.code == 1
         assert ran.out == ""
@@ -168,7 +168,7 @@ test "cli: a failure in text mode prints nothing on stdout" {
 }
 
 test "cli: a failure in JSON mode is one error document on stdout" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["profiles", "missing", "-j"])
         assert ran.code == 1
         let doc = clikit.doc_of(ran.out)
@@ -182,7 +182,7 @@ test "cli: a failure in JSON mode is one error document on stdout" {
 }
 
 test "cli: --help --json describes every command, the suggestions and the retired paths" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["--help", "--json"])
         assert ran.code == 0
         let doc = clikit.doc_of(ran.out)
@@ -200,7 +200,7 @@ test "cli: --help --json describes every command, the suggestions and the retire
 }
 
 test "cli: <command> --help --json describes that command alone" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["profiles", "--help", "--json"])
         assert ran.code == 0
         let doc = clikit.doc_of(ran.out)
@@ -274,7 +274,7 @@ priv layer FailingStdout(kind: std.sys.IoKind): std.sys.Stdio needs { std.sys.St
     ..
 }
 
-priv fn exec_failing_stdout(kind: std.sys.IoKind, args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+priv fn exec_failing_stdout(kind: std.sys.IoKind, args: Vec<str>) -> u8 needs { std.os.Libc, std.sys.Fs, std.sys.Stdio } {
     provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(MEM_WORK.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(MEM_WORK) ?? ()
         provide { clikit.NoTerminal, std.sys.Process.Test, std.sys.Signals.Test, NoGroups } {
@@ -288,7 +288,7 @@ priv fn stderr_now() -> str needs { std.sys.Stdio.CaptureControl } {
 }
 
 test "cli: a stdout that cannot be written fails, and a closed reader does not" {
-    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+    provide { std.os.Libc, std.sys.MemFs, std.sys.Stdio.Capture } {
         put(PROJECT_CONFIG, "{\"profiles\":{\"a\":{\"vars\":{\"K\":\"v\"}}}}")?
         assert exec_failing_stdout(.BrokenPipe, ["export", "-p", "a", "--out", "-"]) == 0
         assert stderr_now() == ""
@@ -301,7 +301,7 @@ test "cli: a stdout that cannot be written fails, and a closed reader does not" 
 }
 
 test "cli: the help text and --help --json list the same exit codes" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let text = in_memory(["--help"]).out
         let doc = clikit.doc_of(in_memory(["--help", "--json"]).out)
         let .Some(codes) = doc.get_view("exitCodes") else { assert false; return }
@@ -318,7 +318,7 @@ test "cli: the help text and --help --json list the same exit codes" {
 }
 
 test "cli: completions prints a script and its JSON document" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let bash = in_memory(["completions", "bash"])
         assert bash.code == 0 && bash.err == ""
         assert bash.out.starts_with("# bash completion for atlas\n")
@@ -334,7 +334,7 @@ test "cli: completions prints a script and its JSON document" {
 }
 
 test "cli: completions refuses an unknown shell naming bash, zsh and fish" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = in_memory(["completions", "pwsh"])
         assert ran.code == 2
         assert ran.out == ""

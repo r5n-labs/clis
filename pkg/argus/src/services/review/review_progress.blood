@@ -16,14 +16,14 @@ priv struct ReviewProgress {
     unread: bool = false
 }
 
-priv fn start_progress(model: str, total: u64) -> ReviewProgress needs { std.sys.Stdio, std.sys.Tty } {
+priv fn start_progress(model: str, total: u64) -> ReviewProgress needs { std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     let p = ReviewProgress { total }
     progress_text(mut p, "Reviewing $total requests with $model…\n")
     show_progress(mut p, .Saved { completed: 0, total })
     p
 }
 
-priv fn show_progress(mut p: ReviewProgress, u: RunUpdate) needs { std.sys.Stdio, std.sys.Tty } {
+priv fn show_progress(mut p: ReviewProgress, u: RunUpdate) needs { std.sys.Stdio, std.os.Libc, std.sys.Tty } {
     let terminal = std.sys.Stdio.is_tty(PROGRESS_FD)
     match u {
         .Retrying { notice } => {
@@ -56,7 +56,7 @@ priv fn progress_line(completed: u64, total: u64, columns: u64) -> str {
     "[${std.text.repeat("=", filled.to_u64())}${std.text.repeat("-", (width - filled).to_u64())}] $label"
 }
 
-priv fn progress_columns() -> u64 needs { std.sys.Tty } {
+priv fn progress_columns() -> u64 needs { std.os.Libc, std.sys.Tty } {
     let fd = std.os.from_raw(PROGRESS_FD)
     defer { let _ = std.os.into_raw(move fd) }
     let known = try std.sys.Tty.winsize(fd)

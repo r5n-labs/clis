@@ -2,7 +2,7 @@ namespace atlas
 
 priv const EXPECTED_CONFIG: str = "{\n  \"defaults\": {\n    \"profiles\": [],\n    \"exportFile\": \".env\"\n  },\n  \"profiles\": {}\n}\n"
 
-priv fn run_mem(cwd: str, args: [str]) -> clikit.Ran needs { std.sys.Fs } {
+priv fn run_mem(cwd: str, args: [str]) -> clikit.Ran needs { std.os.Libc, std.sys.Fs } {
     provide { std.sys.Env.Fixed(clikit.env_with(MEM_HOME, [])), std.sys.Random.Fixed, clikit.Sys.Fixed(cwd.clone(), TEST_UID, Map.new()) } {
         std.sys.Fs.make_dir_all(cwd) ?? ()
         std.sys.Fs.make_dir_all(MEM_HOME) ?? ()
@@ -33,7 +33,7 @@ test "init: the binary writes the default config with mode 0600" {
 }
 
 test "init: never replaces an existing config or a link at its path" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put("/work/app/.atlas/config.json", "{\"profiles\":{\"keep\":{}}}")?
         let ran = run_mem(MEM_WORK, ["init"])
         assert ran.code == 1
@@ -56,7 +56,7 @@ test "init: never replaces an existing config or a link at its path" {
 }
 
 test "init: has no --force" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         let ran = run_mem(MEM_WORK, ["init", "--force", "--json"])
         assert ran.code == 2
         assert clikit.error_field(ran.out, "message") == "Unknown option --force for init"
@@ -85,7 +85,7 @@ test "init: still writes its config beside an unreadable ancestor .atlas" {
 }
 
 test "init: warns once that an ancestor's profiles are now hidden" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put("/work/.atlas/config.json", EMPTY_CONFIG)?
         let ran = run_mem(MEM_WORK, ["init"])
         assert ran.code == 0
@@ -98,7 +98,7 @@ test "init: warns once that an ancestor's profiles are now hidden" {
 }
 
 test "init: does not warn with --global, in HOME, without an ancestor, or when refused" {
-    provide { std.sys.MemFs } {
+    provide { std.os.Libc, std.sys.MemFs } {
         put("/work/.atlas/config.json", EMPTY_CONFIG)?
         assert run_mem(MEM_WORK, ["init", "--global"]).err == ""
         assert run_mem(MEM_HOME, ["init"]).err.contains("already exists")
