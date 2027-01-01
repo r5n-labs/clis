@@ -14,6 +14,10 @@ This policy covers every package in [r5n-labs/clis](https://github.com/r5n-labs/
 
 Fixes ship as a new release of the affected package; older releases do not get backports. That includes the last versions for platforms that a later one dropped, such as Hydra 2, Argus 0.7 and Ariadne 0.18.
 
+## Verifying releases
+
+The release workflow publishes every package with npm provenance: a signed statement that links it to this repository, the release commit and the workflow run that built it. After an installation, `npm audit signatures` in the project checks the signatures of the registry and these statements; use a current npm. The versions up to Argus 0.11.0, Ariadne 0.23.1, Atlas 0.12.1, Hydra 3.2.0 and Sisyphus 0.21.0 have signatures of the registry only.
+
 ## Reporting a vulnerability
 
 Please do not open a public issue or pull request for a vulnerability.

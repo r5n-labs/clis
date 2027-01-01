@@ -69,7 +69,7 @@ Settings outside the repository that this relies on:
 
 - npm trusted publishing (OIDC) checks the repository, the workflow file name and the environment, never the branch. So keep the publish job in `release.yml` without `workflow_dispatch`, and keep on the environment `release` its required reviewers and its one branch rule, `develop`. Each package names the same environment on npmjs.com.
 - [Actions settings](https://github.com/r5n-labs/clis/settings/actions) must allow GitHub Actions to create pull requests, or `release-pr.yml` fails with HTTP 403.
-- `NPM_CONFIG_PROVENANCE=false` dates from the self-hosted runner, which could not sign provenance. GitHub's runners can, so it may be turned on.
+- `NPM_CONFIG_PROVENANCE` is `"true"` on the publishing step of `release.yml`: GitHub's runners sign provenance, and the old `"false"` dated from the self-hosted runner, which could not. Provenance needs the public repository and `repository.url` in every published manifest.
 
 New packages and releases by hand:
 
