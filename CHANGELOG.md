@@ -1,5 +1,34 @@
 # Changelog
 
+## 2027-01-01 - @r5n/ariadne@0.23.1, @r5n/atlas@0.12.1
+
+**Packages**
+- 🐛 `@r5n/ariadne` 0.23.0 → 0.23.1
+- 🐛 `@r5n/atlas` 0.12.0 → 0.12.1
+
+### 🪨 Build
+**Packages:** `@r5n/ariadne` · `@r5n/atlas`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`dd8fd3e`](https://github.com/r5n-labs/clis/commit/dd8fd3e) build(blood): build with Blood 0.0.30 (#333)
+  <details>
+  <summary>Details</summary>
+
+  The current Blood refuses to work in a checkout that pins an older release,
+  so everyone with an updated toolchain had to override the pin.
+  
+  No source changes: 0.0.30 leaves the library's signatures as they were, and
+  the contents of the three locked packages are the same.
+  
+  For arm64 outside Windows, Blood now needs Clang 18, or Apple Clang 17. The
+  action that installs Blood asks Linux arm64 runners for 18, and the documents
+  name the new floors.
+  </details>
+
+</details>
+
 ## 2027-01-01 - @r5n/argus@0.11.0, @r5n/ariadne@0.23.0, @r5n/atlas@0.12.0, @r5n/hydra@3.2.0, @r5n/sisyphus@0.20.0
 
 **Packages**
