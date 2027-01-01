@@ -8,12 +8,13 @@ priv const LOWER_HEX: str = "0123456789abcdef"
 /// bytes, with the counters the tests read: how many chunks reached the hashes and the
 /// longest one.
 priv struct Digest {
-    pending: str = ""
+    pending: std.bytes.Bytes
     first: std.crypto.Sha256
     second: std.crypto.Sha256
     both: bool = false
     chunks: u64 = 0
     longest: u64 = 0
+    bytes: u64 = 0
 }
 
 /// The identity of one review context: the hash of the context alone and the hash of the input
@@ -21,24 +22,54 @@ priv struct Digest {
 priv struct ContextIdentity {
     context_id: str
     input_hash: str
+    state_bytes: u64 = 0
 }
 
 priv fn digest_new(both: bool) -> Digest {
-    Digest { first: std.crypto.Sha256.new(), second: std.crypto.Sha256.new(), both }
+    Digest { pending: std.bytes.Bytes.with_capacity(HASH_FLUSH_LENGTH), first: std.crypto.Sha256.new(), second: std.crypto.Sha256.new(), both }
 }
 
 priv fn digest_flush(mut d: Digest) {
     if d.pending.is_empty() { return }
-    d.first.update(std.bytes.of_str(d.pending))
-    if d.both { d.second.update(std.bytes.of_str(d.pending)) }
+    let bytes = d.pending.view_of()
+    d.first.update(bytes)
+    if d.both { d.second.update(bytes) }
     d.chunks += 1
     d.longest = std.num.max(d.longest, d.pending.len())
-    d.pending = ""
+    d.pending.clear()
 }
 
 priv fn digest_push(mut d: Digest, text: str) {
-    d.pending.push(text)
+    d.bytes += text.len()
+    d.pending.push_str(text)
     if d.pending.len() >= HASH_FLUSH_LENGTH { digest_flush(mut d) }
+}
+
+/// Streams `s` as a JSON string into `d` without building the escaped text.
+priv fn digest_string(mut d: Digest, s: str) {
+    digest_push(mut d, "\"")
+    let data: [u8] = s
+    let from: u64 = 0
+    for i in 0..data.len() {
+        let b = data[i]
+        if b >= CONTROL_LIMIT && b != QUOTE && b != BACKSLASH { continue }
+        let escape = json_escape(b)
+        if escape.is_empty() { continue }
+        if i > from { digest_push(mut d, s[from..i]) }
+        digest_push(mut d, escape)
+        from = i + 1
+    }
+    digest_push(mut d, s[from..])
+    digest_push(mut d, "\"")
+}
+
+priv fn digest_strings(mut d: Digest, items: [str]) {
+    digest_push(mut d, "[")
+    for i in 0..items.len() {
+        if i > 0 { digest_push(mut d, ",") }
+        digest_string(mut d, items[i])
+    }
+    digest_push(mut d, "]")
 }
 
 /// `bytes` as lower-case hexadecimal.
@@ -60,7 +91,7 @@ priv fn digest_canonical(mut d: Digest, v: std.json.Value) {
         .Null => digest_push(mut d, "null"),
         .Bool(b) => digest_push(mut d, if b { "true" } else { "false" }),
         .Number(n) => digest_push(mut d, json_number(js_number_text(n.text))),
-        .Str(s) => digest_push(mut d, js_string(s)),
+        .Str(s) => digest_string(mut d, s),
         .List { items } => {
             digest_push(mut d, "[")
             for i in 0..items.len() {
@@ -74,8 +105,9 @@ priv fn digest_canonical(mut d: Digest, v: std.json.Value) {
             members.sort_by { a, b => utf16_cmp(a.0, b.0) }
             if members.is_empty() { return digest_push(mut d, "{}") }
             for i in 0..members.len() {
-                let head = if i == 0 { "{" } else { "," }
-                digest_push(mut d, "$head${js_string(members[i].0)}:")
+                digest_push(mut d, if i == 0 { "{" } else { "," })
+                digest_string(mut d, members[i].0)
+                digest_push(mut d, ":")
                 digest_canonical(mut d, members[i].1)
             }
             digest_push(mut d, "}")
@@ -108,9 +140,61 @@ priv fn context_identity(root: str, target_id: str, context: std.json.Value) -> 
     let d = digest_new(true)
     d.second.update(std.bytes.of_str("{\"input\":"))
     digest_canonical(mut d, context)
+    let state_bytes = d.bytes
     digest_flush(mut d)
     d.second.update(std.bytes.of_str(",\"root\":${js_string(root)},\"target\":${js_string(target_id)}}"))
-    ContextIdentity { context_id: hex_of(d.first.finish()), input_hash: hex_of(d.second.finish()) }
+    ContextIdentity { context_id: hex_of(d.first.finish()), input_hash: hex_of(d.second.finish()), state_bytes }
+}
+
+/// `context_identity` of a context without building its JSON value first.
+priv fn context_identity_of(root: str, target_id: str, context: ReviewContext) -> ContextIdentity {
+    let d = digest_new(true)
+    d.second.update(std.bytes.of_str("{\"input\":"))
+    digest_context(mut d, context)
+    let state_bytes = d.bytes
+    digest_flush(mut d)
+    d.second.update(std.bytes.of_str(",\"root\":${js_string(root)},\"target\":${js_string(target_id)}}"))
+    ContextIdentity { context_id: hex_of(d.first.finish()), input_hash: hex_of(d.second.finish()), state_bytes }
+}
+
+/// The canonical JSON of a review context, in the order of `payload_state_json`.
+priv fn digest_context(mut d: Digest, c: ReviewContext) {
+    digest_push(mut d, "{\"language\":")
+    digest_string(mut d, c.language)
+    if c.notes is .Some(notes) {
+        digest_push(mut d, ",\"notes\":")
+        digest_strings(mut d, notes)
+    }
+    digest_push(mut d, ",\"path\":")
+    digest_string(mut d, c.path)
+    if c.reference_scope is .Some(scope) {
+        digest_push(mut d, ",\"referenceScope\":")
+        digest_string(mut d, scope)
+    }
+    digest_push(mut d, ",\"related\":[")
+    for i in 0..c.related.len() {
+        if i > 0 { digest_push(mut d, ",") }
+        digest_push(mut d, "{\"path\":")
+        digest_string(mut d, c.related[i].path)
+        digest_push(mut d, ",\"source\":")
+        digest_string(mut d, c.related[i].source)
+        digest_push(mut d, "}")
+    }
+    digest_push(mut d, "],\"source\":")
+    digest_string(mut d, c.source)
+    if c.unresolved is .Some(files) {
+        digest_push(mut d, ",\"unresolved\":[")
+        for i in 0..files.len() {
+            if i > 0 { digest_push(mut d, ",") }
+            digest_push(mut d, "{\"expressions\":")
+            digest_strings(mut d, files[i].expressions)
+            digest_push(mut d, ",\"path\":")
+            digest_string(mut d, files[i].path)
+            digest_push(mut d, "}")
+        }
+        digest_push(mut d, "]")
+    }
+    digest_push(mut d, "}")
 }
 
 /// The cache key of the answers to `q` from `model` at `endpoint`. It holds the canonical model

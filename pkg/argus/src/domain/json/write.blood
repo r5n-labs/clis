@@ -6,9 +6,10 @@ priv const PRETTY_INDENT: str = "  "
 /// piece.
 priv fn emit_js_string(s: str, emit: view str -> () fails E) fails E {
     emit("\"")?
+    let data: [u8] = s
     let from: u64 = 0
-    for i in 0..s.len() {
-        let b = s.byte(i)
+    for i in 0..data.len() {
+        let b = data[i]
         // Most bytes are written as they are, and `json_escape` costs a call and a string.
         if b >= CONTROL_LIMIT && b != QUOTE && b != BACKSLASH { continue }
         let escape = json_escape(b)
@@ -91,6 +92,44 @@ priv fn push_pretty(mut out: str, v: std.json.Value, depth: u64) {
             out.push("}")
         },
         _ => emit_compact(v) { piece => out.push(piece) },
+    }
+}
+
+/// Hands the line end and indentation of `depth` to `emit`.
+priv fn emit_indent(depth: u64, emit: view str -> () fails E) fails E {
+    emit("\n")?
+    for _ in 0..depth { emit(PRETTY_INDENT)? }
+}
+
+/// Hands `v`, already in JavaScript's shape, to `emit` as `push_pretty` writes it at nesting
+/// `depth`.
+priv fn emit_pretty(v: std.json.Value, depth: u64, emit: view str -> () fails E) fails E {
+    match v {
+        .List { items } => {
+            if items.len() == 0 { return emit("[]")? }
+            emit("[")?
+            for i in 0..items.len() {
+                if i > 0 { emit(",")? }
+                emit_indent(depth + 1, emit)?
+                emit_pretty(items[i], depth + 1, emit)?
+            }
+            emit_indent(depth, emit)?
+            emit("]")?
+        },
+        .Object { keys, values } => {
+            if keys.len() == 0 { return emit("{}")? }
+            emit("{")?
+            for i in 0..keys.len() {
+                if i > 0 { emit(",")? }
+                emit_indent(depth + 1, emit)?
+                emit_js_string(keys[i], emit)?
+                emit(": ")?
+                emit_pretty(values[i], depth + 1, emit)?
+            }
+            emit_indent(depth, emit)?
+            emit("}")?
+        },
+        _ => emit_compact(v, emit)?,
     }
 }
 

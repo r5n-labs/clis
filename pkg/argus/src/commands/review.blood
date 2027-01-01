@@ -54,11 +54,11 @@ priv struct PreparedReview {
 
 /// Scans the project of `loaded` and plans its review, with the changes since `base` only when there
 /// are questions about them.
-priv fn prepare_review(loaded: LoadedConfig, move store: EvaluationStore, base: Option<str>, only: Option<Vec<str>>) -> PreparedReview needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
+priv fn prepare_review(loaded: LoadedConfig, move store: EvaluationStore, base: Option<str>, only: Option<Vec<str>>, keep_contexts: bool = true) -> PreparedReview needs { std.sys.Fs, std.sys.Env, std.sys.Process, std.sys.Random, FileMode, Child, NativeTrees } fails { clikit.Fault } {
     refuse_missing_base(loaded.config, base)?
     let project = scan_project(loaded, if has_change_questions(loaded.config) { base.clone() } else { .None })?
     let endpoint = model_endpoint_identity(loaded.config.model)?
-    let planner = review_planner(store, project, loaded.config, endpoint)?
+    let planner = review_planner(store, project, loaded.config, endpoint, keep_contexts)?
     let plan = plan_review(mut planner, endpoint, only)?
     PreparedReview { planner, plan }
 }

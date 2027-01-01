@@ -47,6 +47,22 @@ test "state: fingerprints of any JSON value are those of TypeScript" {
     }
 }
 
+test "state: a context is fingerprinted and measured without building its JSON value" {
+    provide { std.sys.Host } {
+        let context = ReviewContext {
+            language: "TypeScript", path: "src/a.ts", source: "fn a() {}\n",
+            related: [RelatedSource { path: "src/b.ts", source: "żółć \"quoted\"\n" }],
+            unresolved: .Some([Unresolved { path: "src/a.ts", expressions: ["x", "y"] }]),
+            reference_scope: .Some("scope"), notes: .Some(["note"]),
+        }
+        let value = payload_state_json(context)
+        let expected = context_identity("/work/project", "methods:src/a.ts:a", value)
+        let got = context_identity_of("/work/project", "methods:src/a.ts:a", context)
+        assert got.context_id == expected.context_id && got.input_hash == expected.input_hash
+        assert got.state_bytes == payload_state_bytes(context) && got.state_bytes == compact_json(value).len()
+    }
+}
+
 test "state: question fingerprints follow the model, the endpoint and the upgraded text as in TypeScript" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("argus-fingerprints")?

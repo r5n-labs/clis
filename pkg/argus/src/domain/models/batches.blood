@@ -27,7 +27,7 @@ priv fn batch_groups(plan: ReviewPlan) -> Vec<Vec<u64>> {
     let places: Map<str, u64> = Map.new()
     let seen: Set<str> = Set.new()
     for i in 0..plan.items.len() {
-        let item = plan.items[i].clone()
+        let item = plan.items[i]
         if item.evaluation.is_some() || item.blocked.is_some() { continue }
         let phase = if item.expanded { "expanded" } else { "initial" }
         let key = "$phase:${plan.contexts[item.context].0}"
@@ -45,12 +45,16 @@ priv fn batch_groups(plan: ReviewPlan) -> Vec<Vec<u64>> {
 /// begins the next request.
 priv fn split_batch_group(plan: ReviewPlan, model: str, items: [u64], limits: BatchLimits, mut out: Vec<RequestBatch>) fails { clikit.Fault } {
     let context = plan.items[items[0]].context
-    let envelope = payload_envelope_bytes(model, plan.contexts[context].1) catch { e => fail fault_of(e) }
+    let envelope: u64 = if plan.context_bytes.len() == plan.contexts.len() {
+        plan.context_bytes[context]
+    } else {
+        payload_envelope_bytes(model, plan.contexts[context].1) catch { e => fail fault_of(e) }
+    }
     let current: Vec<u64> = []
     let bytes = envelope
     for i in items {
-        let item = plan.items[i].clone()
-        let body = payload_question_body_bytes(item)
+        let item = plan.items[i]
+        let body = if item.body_bytes > 0 { item.body_bytes } else { payload_question_body_bytes(item) }
         if !current.is_empty() && (current.len() + 1 > limits.questions || bytes + payload_question_bytes(current.len(), body) > limits.bytes) {
             out.push(RequestBatch { model: model.clone(), context, items: current })
             current = []

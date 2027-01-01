@@ -153,3 +153,22 @@ test "runner: a session chooses the requests of TypeScript within its limits" {
     }
 }
 
+test "runner: batches use the stored sizes of a context and its questions" {
+    let plan = numbered_plan("jev-1.13.0", ["one"])
+    plan.items = [numbered_item(0, 0, repeated("x", 100)), numbered_item(1, 0, repeated("x", 100))]
+    let body = payload_question_body_bytes(plan.items[0])
+    let envelope = payload_envelope_bytes(plan.model, plan.contexts[0].1)?
+    let limit = envelope + payload_question_bytes(0, body) + 1
+    let config = limited_config(10, limit)?
+    let expected = request_batches(plan, config)?
+    assert expected.len() == 2
+    plan.context_bytes = [envelope]
+    plan.items[0].body_bytes = body
+    plan.items[1].body_bytes = body
+    plan.contexts[0].1.source = ""
+    plan.items[0].instructions = ""
+    plan.items[1].instructions = ""
+    let got = request_batches(plan, config)?
+    assert got.len() == 2 && got[0].items == expected[0].items && got[1].items == expected[1].items
+}
+

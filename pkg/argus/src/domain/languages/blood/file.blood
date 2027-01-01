@@ -21,7 +21,7 @@ priv fn parse_blood_file(path: str, move source: str) -> BloodFile needs { Nativ
 priv fn blood_file(mut t: SyntaxTree, path: str) -> BloodFile {
     let groups = blood_groups(mut t)
     let symbols = blood_uses(t, groups)
-    let BloodUnits { units, nodes, .. } = blood_units(t, groups)
+    let BloodUnits { units, nodes } = blood_units(t, groups)
     let ids: Map<str, u64> = Map.new()
     let targets: Vec<SourceTarget> = []
     for i in 0..units.len() {
@@ -64,7 +64,7 @@ priv fn blood_group(kind: str) -> Option<str> {
 /// The target that the declaration `n` is, which `units` holds at `place`. Its owner is what declares
 /// it: a type, a capability or the namespace.
 priv fn blood_target(t: SyntaxTree, groups: NodeGroups, path: str, units: [BloodUnit], place: u64, n: SyntaxNode, group: str) -> SourceTarget {
-    let u = units[place].clone()
+    let u = units[place]
     let (owner, name) = blood_owner(units, place)
     let calls: Set<str> = Set.new()
     for use in grouped_within(groups, t, "uses", n) {

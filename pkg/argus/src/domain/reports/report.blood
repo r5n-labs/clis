@@ -91,9 +91,15 @@ priv struct PlanIds {
 /// The ids of the contexts that the items of `plan` use, and of their questions, each of which is
 /// fingerprinted once.
 priv fn plan_ids(plan: ReviewPlan) -> PlanIds {
-    let ids = PlanIds {}
-    let context_places: Map<u64, u64> = Map.new()
-    let known_contexts: Map<str, u64> = Map.new()
+    let ids = PlanIds {
+        contexts: Vec.with_capacity(plan.contexts.len()),
+        questions: Vec.with_capacity(64),
+        review_definitions: Vec.with_capacity(64),
+        context_of: Vec.with_capacity(plan.items.len()),
+        question_of: Vec.with_capacity(plan.items.len()),
+    }
+    let context_places: Map<u64, u64> = Map.with_capacity(plan.contexts.len())
+    let known_contexts: Map<str, u64> = Map.with_capacity(plan.contexts.len())
     let same_id: Map<str, Vec<u64>> = Map.new()
     for i in 0..plan.items.len() {
         let place = plan.items[i].context
@@ -118,16 +124,19 @@ priv fn plan_ids(plan: ReviewPlan) -> PlanIds {
 /// comparing them, among those with the same name.
 priv fn question_place(plan: ReviewPlan, i: u64, mut ids: PlanIds, mut same_id: Map<str, Vec<u64>>) -> u64 {
     let q = plan.items[i].question
-    let candidates: Vec<u64> = same_id.lookup(q.id) ?? []
-    for at in candidates {
-        if same_question(plan.items[ids.questions[at].1].question, q) { return at }
+    if same_id.get_view(q.id) is .Some(candidates) {
+        for j in 0..candidates.len() {
+            let at = candidates[j]
+            if same_question(plan.items[ids.questions[at].1].question, q) { return at }
+        }
     }
     let at = ids.questions.len()
     ids.hashed += 2
     ids.questions.push((fingerprint(question_json(q)), i))
     ids.review_definitions.push(fingerprint(question_json(Question { review_queues: .None, ..q.clone() })))
+    let candidates: Vec<u64> = same_id.lookup(q.id) ?? []
     candidates.push(at)
-    same_id.insert(q.id.clone(), candidates)
+    same_id.insert(q.id.clone(), move candidates)
     at
 }
 
@@ -135,7 +144,7 @@ priv fn question_place(plan: ReviewPlan, i: u64, mut ids: PlanIds, mut same_id: 
 /// `requests` counts the requests that are still needed.
 priv fn report_data(move plan: ReviewPlan, requests: u64, generated_at: str) -> Report {
     let ids = plan_ids(plan)
-    let results: Vec<ReportResult> = []
+    let results: Vec<ReportResult> = Vec.with_capacity(plan.items.len())
     let summary = ReportSummary { files: plan.file_count, targets: plan.target_count, questions: plan.items.len(), requests }
     for i in 0..plan.items.len() {
         let result = report_result(plan, i, ids)
@@ -147,9 +156,9 @@ priv fn report_data(move plan: ReviewPlan, requests: u64, generated_at: str) -> 
         if result.flagged { summary.flagged += 1 }
         results.push(result)
     }
-    let questions: Vec<(str, Question)> = []
+    let questions: Vec<(str, Question)> = Vec.with_capacity(ids.questions.len())
     for entry in ids.questions { questions.push((entry.0.clone(), plan.items[entry.1].question.clone())) }
-    let contexts: Vec<(str, ReviewContext)> = []
+    let contexts: Vec<(str, ReviewContext)> = Vec.with_capacity(ids.contexts.len())
     for entry in ids.contexts {
         let gone = ReviewContext { language: "", path: "", source: "" }
         contexts.push((entry.0.clone(), std.mem.replace(mut plan.contexts[entry.1].1, gone)))

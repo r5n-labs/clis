@@ -160,6 +160,137 @@ priv fn report_index_json(r: Report) -> std.json.Value {
     moved_object(members)
 }
 
+/// Starts a member of an object whose members are indented at `depth`: a comma after the member
+/// before, the line end, the indent, the key and its colon. Gives false, the state for the next one.
+priv fn emit_member_head(first: bool, key: str, depth: u64, emit: view str -> () fails E) -> bool fails E {
+    if !first { emit(",")? }
+    emit_indent(depth, emit)?
+    emit_js_string(key, emit)?
+    emit(": ")?
+    false
+}
+
+priv fn emit_text_or_null(text: Option<str>, emit: view str -> () fails E) fails E {
+    if text is .Some(value) { emit_js_string(value, emit)? } else { emit("null")? }
+}
+
+priv fn emit_count(n: u64, emit: view str -> () fails E) fails E {
+    let text = ""
+    std.text.push_u64(mut text, n)
+    emit(text)?
+}
+
+/// The `contextReview` of `item` as `context_review_json` writes it with `.Counted`.
+priv fn emit_context_review_counted(r: Report, item: ReportResult, depth: u64, emit: view str -> () fails E) fails E {
+    let c = r.contexts[item.context].1
+    let count: u64 = 0
+    if c.unresolved is .Some(gaps) {
+        for gap in gaps { count += gap.expressions.len() }
+    }
+    let inner = depth + 1
+    emit("{")?
+    let first = true
+    first = emit_member_head(first, "expanded", inner, emit)?
+    emit(if item.expanded { "true" } else { "false" })?
+    first = emit_member_head(first, "note", inner, emit)?
+    emit_text_or_null(item.note, emit)?
+    first = emit_member_head(first, "notes", inner, emit)?
+    if c.notes is .Some(notes) && notes.len() > 0 {
+        emit("[")?
+        for i in 0..notes.len() {
+            if i > 0 { emit(",")? }
+            emit_indent(inner + 1, emit)?
+            emit_js_string(notes[i], emit)?
+        }
+        emit_indent(inner, emit)?
+        emit("]")?
+    } else {
+        emit("[]")?
+    }
+    first = emit_member_head(first, "unresolvedCount", inner, emit)?
+    emit_count(count, emit)?
+    emit_indent(depth, emit)?
+    emit("}")?
+}
+
+/// The result `item` as `result_json` writes it with `.Counted`, handed to `emit` piece by piece.
+priv fn emit_result_counted(r: Report, item: ReportResult, depth: u64, emit: view str -> () fails E) fails E {
+    let inner = depth + 1
+    emit("{")?
+    let first = true
+    first = emit_member_head(first, "reviewId", inner, emit)?
+    emit_js_string(item.review_id, emit)?
+    first = emit_member_head(first, "definitionId", inner, emit)?
+    emit_js_string(r.questions[item.definition].0, emit)?
+    first = emit_member_head(first, "verification", inner, emit)?
+    if item.verification is .Some(v) { emit_pretty(verification_json(v), inner, emit)? } else { emit("null")? }
+    first = emit_member_head(first, "path", inner, emit)?
+    emit_js_string(item.path, emit)?
+    first = emit_member_head(first, "line", inner, emit)?
+    emit_count(item.line, emit)?
+    first = emit_member_head(first, "target", inner, emit)?
+    emit_js_string(item.target, emit)?
+    first = emit_member_head(first, "group", inner, emit)?
+    emit_js_string(item.group, emit)?
+    first = emit_member_head(first, "question", inner, emit)?
+    emit_js_string(item.question, emit)?
+    first = emit_member_head(first, "inputHash", inner, emit)?
+    emit_js_string(item.input_hash, emit)?
+    first = emit_member_head(first, "questionHash", inner, emit)?
+    emit_js_string(item.question_hash, emit)?
+    first = emit_member_head(first, "contextId", inner, emit)?
+    emit_js_string(r.contexts[item.context].0, emit)?
+    first = emit_member_head(first, "status", inner, emit)?
+    emit_js_string(item.status, emit)?
+    first = emit_member_head(first, "reason", inner, emit)?
+    emit_text_or_null(item.reason, emit)?
+    first = emit_member_head(first, "flagged", inner, emit)?
+    emit(if item.flagged { "true" } else { "false" })?
+    first = emit_member_head(first, "concernProbability", inner, emit)?
+    emit(json_number(js_number(item.concern_probability)))?
+    first = emit_member_head(first, "selectionReason", inner, emit)?
+    emit_text_or_null(item.selection_reason, emit)?
+    first = emit_member_head(first, "evaluation", inner, emit)?
+    if item.evaluation is .Some(e) { emit_pretty(evaluation_json(e), inner, emit)? } else { emit("null")? }
+    first = emit_member_head(first, "initialEvaluation", inner, emit)?
+    if item.initial_evaluation is .Some(e) { emit_pretty(evaluation_json(e), inner, emit)? } else { emit("null")? }
+    first = emit_member_head(first, "contextReview", inner, emit)?
+    emit_context_review_counted(r, item, inner, emit)?
+    emit_indent(depth, emit)?
+    emit("}")?
+}
+
+/// Hands the document of `report_index_json(r)` with the extra members after its results to `emit`
+/// as `pretty_json` writes it, without building the document or its text.
+priv fn emit_report_index_pretty(r: Report, extra: [(str, std.json.Value)], emit: view str -> () fails E) fails E {
+    let keys: Vec<str> = []
+    for key in report_keys(r) { if key != "results" && key != "contexts" && key != "questions" { keys.push(key.clone()) } }
+    emit("{")?
+    let first = true
+    for key in keys {
+        first = emit_member_head(first, key, 1, emit)?
+        emit_pretty(report_member(r, key), 1, emit)?
+    }
+    first = emit_member_head(first, "results", 1, emit)?
+    if r.results.len() == 0 { emit("[]")? } else {
+        emit("[")?
+        for i in 0..r.results.len() {
+            if i > 0 { emit(",")? }
+            emit_indent(2, emit)?
+            emit_result_counted(r, r.results[i], 2, emit)?
+        }
+        emit_indent(1, emit)?
+        emit("]")?
+    }
+    for pair in extra {
+        first = emit_member_head(first, pair.0, 1, emit)?
+        emit_pretty(pair.1, 1, emit)?
+    }
+    emit_indent(0, emit)?
+    emit("}")?
+    emit("\n")?
+}
+
 /// Hands the document of `r` to `emit` piece by piece as `JSON.stringify` writes it: a report holds
 /// the sources of everything it asked about, so its text can be longer than one string should be.
 /// `context` makes the document of the context at a place.

@@ -6,7 +6,14 @@ priv const JSON_QUOTES: u64 = 2
 /// it may measure a whole file.
 priv fn json_bytes(s: str) -> u64 {
     let bytes = JSON_QUOTES + s.len()
-    for i in 0..s.len() { bytes += json_escape_growth(s.byte(i)) }
+    let data: [u8] = s
+    for b in data {
+        if b < CONTROL_LIMIT {
+            bytes += if b == 8 || b == 9 || b == 10 || b == 12 || b == 13 { 1 } else { 5 }
+        } else if b == QUOTE || b == BACKSLASH {
+            bytes += 1
+        }
+    }
     bytes
 }
 

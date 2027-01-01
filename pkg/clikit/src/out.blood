@@ -6,6 +6,8 @@ pub struct Outcome {
     pub doc: std.json.Value
     pub text: str
     pub raw: bool = false
+    /// Whether the command has already written its JSON document itself, piece by piece.
+    pub written: bool = false
     /// The exit code, `0` unless the command reports a result that is not a success.
     pub code: u8 = 0
 }

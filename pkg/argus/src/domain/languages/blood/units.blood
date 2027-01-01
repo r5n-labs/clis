@@ -2,8 +2,6 @@ namespace argus
 
 /// The declarations of a file while they are read.
 priv struct BloodUnits {
-    t: SyntaxTree
-    groups: NodeGroups
     units: Vec<BloodUnit> = []
     nodes: Vec<SyntaxNode> = []
 }
@@ -11,7 +9,7 @@ priv struct BloodUnits {
 /// The declarations of the file in `t`, those inside another one right after it. A file may change its
 /// namespace on the way.
 priv fn blood_units(t: SyntaxTree, groups: NodeGroups) -> BloodUnits {
-    let b = BloodUnits { t: t.clone(), groups: groups.clone() }
+    let b = BloodUnits {}
     let space = ""
     for n in named_child_nodes(t, tree_root(t)) {
         if node_kind(t, n) == "namespace_item" {
@@ -20,12 +18,12 @@ priv fn blood_units(t: SyntaxTree, groups: NodeGroups) -> BloodUnits {
         }
         let .Some(kind) = blood_unit_kind(node_kind(t, n)) else { continue }
         let place = b.units.len()
-        add_blood_unit(mut b, n, kind, space, .None)
+        add_blood_unit(mut b, t, groups, n, kind, space, .None)
         if kind != .Service && kind != .Layer && kind != .Trait && kind != .Impl { continue }
         for member in named_child_nodes(t, n) {
             match node_kind(t, member) {
-                "fn_item" => add_blood_unit(mut b, member, .Function, space, .Some(place)),
-                "const_item" => add_blood_unit(mut b, member, .Value, space, .Some(place)),
+                "fn_item" => add_blood_unit(mut b, t, groups, member, .Function, space, .Some(place)),
+                "const_item" => add_blood_unit(mut b, t, groups, member, .Value, space, .Some(place)),
                 _ => {},
             }
         }
@@ -47,28 +45,28 @@ priv fn blood_unit_kind(kind: str) -> Option<BloodKind> {
     }
 }
 
-priv fn add_blood_unit(mut b: BloodUnits, n: SyntaxNode, kind: BloodKind, space: str, around: Option<u64>) {
-    let source = b.t.source[0..]
-    let comments = leading_blood_comments(b.t, n)
+priv fn add_blood_unit(mut b: BloodUnits, t: SyntaxTree, groups: NodeGroups, n: SyntaxNode, kind: BloodKind, space: str, around: Option<u64>) {
+    let source = t.source[0..]
+    let comments = leading_blood_comments(t, n)
     let first = if comments.is_empty() { n } else { comments[0] }
     let result: Option<SyntaxNode> = match kind {
-        .Function => child_by_field(b.t, n, "return"),
-        .Value => child_by_field(b.t, n, "type"),
+        .Function => child_by_field(t, n, "return"),
+        .Value => child_by_field(t, n, "type"),
         _ => .None,
     }
     let unit = BloodUnit {
         kind,
         space: space.clone(),
-        name: blood_unit_name(b, n, kind, space, around),
+        name: blood_unit_name(b, t, n, kind, space, around),
         around,
-        start: blood_line_start(source, node_start(b.t, first)),
-        code: blood_line_start(source, node_start(b.t, n)),
-        body: blood_heading_end(b.t, n, kind),
-        end: node_end(b.t, n),
-        promises: blood_promises(b.t, n, kind),
-        signature: blood_signature(b.t, b.groups, n, kind),
-        fields: if kind == .Type { blood_fields(b.t, n) } else { [] },
-        result: plain_blood_type(b.t, result),
+        start: blood_line_start(source, node_start(t, first)),
+        code: blood_line_start(source, node_start(t, n)),
+        body: blood_heading_end(t, n, kind),
+        end: node_end(t, n),
+        promises: blood_promises(t, n, kind),
+        signature: blood_signature(t, groups, n, kind),
+        fields: if kind == .Type { blood_fields(t, n) } else { [] },
+        result: plain_blood_type(t, result),
     }
     b.units.push(move unit)
     b.nodes.push(n)
@@ -76,12 +74,12 @@ priv fn add_blood_unit(mut b: BloodUnits, n: SyntaxNode, kind: BloodKind, space:
 
 /// The name of the declaration `n` in the namespace `space`, which may stand before it. An operation has that of what it belongs to before
 /// it, which is the type for one of an `impl`; a test has its title.
-priv fn blood_unit_name(b: BloodUnits, n: SyntaxNode, kind: BloodKind, space: str, around: Option<u64>) -> str {
+priv fn blood_unit_name(b: BloodUnits, t: SyntaxTree, n: SyntaxNode, kind: BloodKind, space: str, around: Option<u64>) -> str {
     if kind == .Impl {
-        let promises = blood_promises(b.t, n, kind)
+        let promises = blood_promises(t, n, kind)
         return "${promises[0]} for ${promises[1]}"
     }
-    let name = blood_name(b.t, n)
+    let name = blood_name(t, n)
     if kind == .Test { return if name.len() >= 2 { name[1..name.len() - 1].clone() } else { name } }
     let .Some(owner) = around else { return if name.starts_with("$space.") { name[space.len() + 1..].clone() } else { name } }
     let whole = if b.units[owner].kind == .Impl { b.units[owner].promises[1].clone() } else { b.units[owner].name.clone() }

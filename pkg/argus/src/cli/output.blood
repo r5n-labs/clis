@@ -32,6 +32,7 @@ priv fn report_failure(f: clikit.Fault, json: bool) -> u8 needs { std.sys.Stdio,
 /// Writes the result of a command and returns the exit code.
 priv fn write_result(done: clikit.Outcome, json: bool) -> u8 needs { std.sys.Stdio } {
     if !json { return clikit.report_outcome(done, false) }
+    if done.written { return done.code }
     let written = clikit.write_stdout(pretty_json(done.doc))
     if written != 0 { written } else { done.code }
 }
