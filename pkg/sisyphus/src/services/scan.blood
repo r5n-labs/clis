@@ -148,11 +148,12 @@ priv fn workspace_files(root: str, patterns: [str]) -> Vec<str> needs { std.sys.
         }
     }
     let files: Vec<str> = []
+    let seen: std.Set<str> = std.Set.new()
     for p in patterns {
         if p.starts_with("!") { continue }
         for file in glob_files(root, manifest_pattern(p))? {
             let excluded = any_glob_matches(exclusions, dir_of(file)) || any_glob_matches(exclusions, file)
-            if !excluded && !files.contains(file) { files.push(file.clone()) }
+            if !excluded && seen.insert_str_view(file) { files.push(file.clone()) }
         }
     }
     files.sort()
@@ -188,13 +189,13 @@ priv fn scan_workspace_packages(root: str) -> Vec<Package> needs { std.sys.Fs } 
         fail clikit.fault("NoWorkspaces", "No workspaces found in package.json or pnpm-workspace.yaml.", "Use --single flag or set `single: true` in config for single-package mode, or add `workspaces` to package.json or `packages` to pnpm-workspace.yaml.")
     }
     let packages: Vec<Package> = []
+    let seen: std.Map<str, str> = std.Map.new()
     for file in workspace_files(root, patterns)? {
         let pkg = package_from_json(read_json(root, file)?, file)?
-        for existing in packages {
-            if existing.name == pkg.name {
-                fail clikit.fault("DuplicatePackage", "Duplicate workspace package ${pkg.name}: ${existing.file} and $file", "Give every workspace package its own name")
-            }
+        if seen.get_view_str(pkg.name) is .Some(existing) {
+            fail clikit.fault("DuplicatePackage", "Duplicate workspace package ${pkg.name}: ${existing.to_owned()} and $file", "Give every workspace package its own name")
         }
+        seen.insert(pkg.name.clone(), file.clone())
         packages.push(pkg)
     }
     packages

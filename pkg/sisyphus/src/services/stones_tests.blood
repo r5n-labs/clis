@@ -82,9 +82,7 @@ test "stones: tracked commit packages merge coverage per hash across pending sto
         save_stone(MEM_ROOT, c, Stone { id: "0001-aaaa1111", message: "Bug fixes", patch: ["@fixture/foo"], commits: [foo] })?
         save_stone(MEM_ROOT, c, Stone { id: "0002-bbbb2222", message: "Bug fixes", patch: ["@fixture/bar"], commits: [bar] })?
         let tracked = tracked_commit_packages(MEM_ROOT, c)?
-        assert tracked.len() == 1 && tracked[0].0 == "abc1234"
-        assert covered_packages(tracked, "abc1234") == ["@fixture/foo", "@fixture/bar"]
-        assert covered_packages(tracked, "fffffff").is_empty()
+        assert tracked.len() == 1 && tracked.lookup("abc1234") == .Some(["@fixture/foo", "@fixture/bar"])
     }
 }
 

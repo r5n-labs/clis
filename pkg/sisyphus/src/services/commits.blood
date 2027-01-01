@@ -56,7 +56,9 @@ priv fn parse_log(stdout: str) -> Vec<GitCommit> {
 /// The commits `git log <args>` lists, with their files: of a moved file both paths, because the package
 /// that it left changed too.
 priv fn read_commits(root: str, args: [str]) -> Vec<GitCommit> needs { std.sys.Fs, std.sys.Process, Child } fails { clikit.Fault } {
-    let all: Vec<str> = ["log"]
+    // With its own limit of 96 MiB, git keeps the trees of a wide workspace: 95 MB for 4,000 commits and
+    // 600 packages, and 15 MB with this one in the same time.
+    let all: Vec<str> = ["-c", "core.deltaBaseCacheLimit=4m", "log"]
     for a in args {
         all.push(a.clone())
     }
@@ -254,16 +256,54 @@ priv fn is_ignored_package(name: str, patterns: [str]) -> bool {
     false
 }
 
+/// The packages of a workspace by directory. `names` keeps the order of `dirs`, so a file's
+/// packages come out in that order.
+priv struct PackageDirs {
+    names: Vec<str>,
+    by_dir: std.Map<str, Vec<u64>>,
+}
+
+/// `dirs` indexed by directory, built once for all commits.
+priv fn package_dirs_index(dirs: [(str, str)]) -> PackageDirs {
+    let names: Vec<str> = []
+    let by_dir: std.Map<str, Vec<u64>> = std.Map.new()
+    for i in 0..dirs.len() {
+        let d = dirs[i]
+        names.push(d.1.clone())
+        by_dir.push_entry(d.0.clone(), i)
+    }
+    PackageDirs { names, by_dir }
+}
+
+priv fn push_dir_matches(mut matches: Vec<u64>, index: PackageDirs, dir: str) {
+    if index.by_dir.get_view_str(dir) is .Some(entries) {
+        for at in entries.view_of() { matches.push(at) }
+    }
+}
+
 /// The packages `files` touch: each package whose directory holds one of them, and the root
 /// package for any file.
-priv fn affected_packages(files: [str], dirs: [(str, str)]) -> Vec<str> {
+priv fn affected_packages_with(files: [str], index: PackageDirs) -> Vec<str> {
     let out: Vec<str> = []
+    let seen: std.Set<str> = std.Set.new()
+    let matches: Vec<u64> = []
     for f in files {
-        for d in dirs {
-            if d.0 == "." || f.starts_with("${d.0}/") { push_unique(mut out, d.1) }
+        matches.clear()
+        push_dir_matches(mut matches, index, ".")
+        for at in 0..f.len() {
+            if f.byte(at) == '/' { push_dir_matches(mut matches, index, f[..at]) }
+        }
+        matches.sort()
+        for at in matches {
+            let name = index.names[at]
+            if seen.insert_str_view(name) { out.push(name.clone()) }
         }
     }
     out
+}
+
+priv fn affected_packages(files: [str], dirs: [(str, str)]) -> Vec<str> {
+    affected_packages_with(files, package_dirs_index(dirs))
 }
 
 priv fn section_message(config: Config, c: GitCommit) -> str {
@@ -272,13 +312,6 @@ priv fn section_message(config: Config, c: GitCommit) -> str {
         if s.0 == key { return s.1.clone() }
     }
     "${c.kind} updates"
-}
-
-priv fn package_version(versions: [(str, str)], name: str) -> str {
-    for v in versions {
-        if v.0 == name { return v.1.clone() }
-    }
-    ""
 }
 
 /// The bump fields of `group` in the order `sis version` writes them.
@@ -302,23 +335,27 @@ priv fn analyze_commits(root: str, config: Config, filter: str, single: bool) ->
     if config.last_stone.commit.is_empty() { return [] }
     let commits = commits_since(root, .Some(config.last_stone.commit.clone()))?
     let kept: Vec<GitCommit> = []
-    for c in commits {
-        if !should_skip(c, rules) { kept.push(c.clone()) }
+    for c in move commits {
+        if !should_skip(c, rules) { kept.push(c) }
     }
     if kept.is_empty() { return [] }
     let tracked = tracked_commit_packages(root, config)?
     let w = scan_workspace(root, filter, single, config.units)?
+    let selectable: std.Set<str> = std.Set.new()
+    for n in w.names { selectable.insert_str_view(n) }
     let dirs: Vec<(str, str)> = []
-    let versions: Vec<(str, str)> = []
+    let versions: std.Map<str, str> = std.Map.new()
     for p in w.packages {
-        versions.push((p.name.clone(), p.version.clone()))
-        if w.names.contains(p.name) && !is_ignored_package(p.name, config.ignore) { dirs.push((package_dir(p), p.name.clone())) }
+        if !versions.contains_str(p.name) { versions.insert(p.name.clone(), p.version.clone()) }
+        if selectable.contains_str(p.name) && !is_ignored_package(p.name, config.ignore) { dirs.push((package_dir(p), p.name.clone())) }
     }
+    let package_dirs = package_dirs_index(dirs)
     let keys: Vec<str> = []
     let groups: Vec<CommitGroup> = []
+    let group_packages: Vec<std.Set<str>> = []
     for c in kept {
-        let affected = affected_packages(c.files, dirs)
-        let covered = covered_packages(tracked, short_hash(c.hash))
+        let affected = affected_packages_with(c.files, package_dirs)
+        let covered: Vec<str> = tracked.lookup(short_hash(c.hash)) ?? []
         affected.retain(|n| !covered.contains(n))
         if affected.is_empty() { continue }
         let release: Bump = if c.kind == FEATURE_COMMIT_TYPE { .Minor } else { .Patch }
@@ -330,12 +367,13 @@ priv fn analyze_commits(root: str, config: Config, filter: str, single: bool) ->
             .None => {
                 keys.push(key.clone())
                 groups.push(CommitGroup { message: section_message(config, c), bump })
+                group_packages.push(std.Set.new())
                 groups.len() - 1
             },
         }
         groups[i].commits.push(commit_info(c, move affected.clone()))
-        for n in affected {
-            push_unique(mut groups[i].packages, n)
+        for n in move affected {
+            if group_packages[i].insert_str_view(n) { groups[i].packages.push(n) }
         }
     }
     for i in 0..groups.len() {
@@ -343,7 +381,7 @@ priv fn analyze_commits(root: str, config: Config, filter: str, single: bool) ->
         let bumps: Vec<(str, Bump)> = []
         let lowered: Vec<str> = []
         for name in groups[i].packages {
-            let b = derived_bump(base, package_version(versions, name), config.breaking_below_one)
+            let b = derived_bump(base, versions.get_cloned_str(name) ?? "", config.breaking_below_one)
             bumps.push((name.clone(), b))
             if b != base { lowered.push(name.clone()) }
         }

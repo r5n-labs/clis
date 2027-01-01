@@ -33,9 +33,10 @@ priv fn strip_ignored_from_stones(stones: [Stone], ignore: [str]) -> StonePlan {
 }
 
 priv fn explain_empty_release(merged: Stone, packages: [Package], ignore: [str]) -> EmptyReason {
+    let index = package_indices(packages)
     let unknown: Vec<str> = []
     for name in all_packages(merged) {
-        if !known_package(packages, name) && !is_ignored_package(name, ignore) { unknown.push(name.clone()) }
+        if !index.contains_str(name) && !is_ignored_package(name, ignore) { unknown.push(name.clone()) }
     }
     if unknown.is_empty() { return .IgnoredOnly }
     .UnknownPackages(unique_sorted(unknown))

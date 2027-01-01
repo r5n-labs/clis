@@ -226,39 +226,38 @@ priv fn is_prerelease_version(version: str) -> bool {
     }
 }
 
-priv fn package_named(packages: [Package], name: str) -> Option<Package> {
-    for p in packages {
-        if p.name == name { return .Some(p.clone()) }
-    }
-    .None
-}
-
 /// The packages that leave their prerelease channel in an untagged release of `s`: explicitly
 /// bumped prerelease packages, then, transitively through the sections in `kinds`, the
 /// prerelease packages bumped as dependents of a package that leaves.
-priv fn graduating_packages(s: Stone, packages: [Package], kinds: [str]) -> Vec<str> {
+priv fn graduating_packages(s: Stone, packages: [Package], kinds: [str], index: std.Map<str, u64>) -> Vec<str> {
     let out: Vec<str> = []
+    let out_set: std.Set<str> = std.Set.new()
     if s.tag.is_some() { return out }
     for b in [Bump.Major, Bump.Minor, Bump.Patch] {
         for name in packages_of(s, b) {
-            let pkg = package_named(packages, name)
-            if pkg is .Some(p) && is_prerelease_version(p.version) { push_unique(mut out, name) }
+            if index.get_cloned_str(name) is .Some(at) {
+                let pkg = packages[at]
+                if is_prerelease_version(pkg.version) && out_set.insert_str_view(name) { out.push(name.clone()) }
+            }
         }
     }
     let candidates: Vec<Package> = []
     for name in s.dependency {
-        let pkg = package_named(packages, name)
-        if pkg is .Some(p) && is_prerelease_version(p.version) { candidates.push(p) }
+        if index.get_cloned_str(name) is .Some(at) {
+            let pkg = packages[at]
+            if is_prerelease_version(pkg.version) { candidates.push(pkg.clone()) }
+        }
     }
     loop {
         let changed = false
         for p in candidates {
-            if out.contains(p.name) { continue }
+            if out_set.contains_str(p.name) { continue }
             let joins = false
             for d in p.deps {
-                if contains_str(kinds, d.kind) && out.contains(d.name) { joins = true }
+                if contains_str(kinds, d.kind) && out_set.contains_str(d.name) { joins = true }
             }
             if !joins { continue }
+            out_set.insert_str_view(p.name)
             out.push(p.name.clone())
             changed = true
         }
@@ -270,16 +269,20 @@ priv fn graduating_packages(s: Stone, packages: [Package], kinds: [str]) -> Vec<
 /// The packages `s` releases with their bumps, as `Package.applyStone` gives them: known packages
 /// only, each once at its highest requested bump, in bump order.
 priv fn apply_stone(s: Stone, packages: [Package], kinds: [str]) -> Vec<Bumped> needs { std.sys.Clock } fails { clikit.Fault } {
-    let graduating = graduating_packages(s, packages, kinds)
-    let seen: Vec<str> = []
+    let index = package_indices(packages)
+    let graduating = graduating_packages(s, packages, kinds, index)
+    let graduating_set: std.Set<str> = std.Set.new()
+    for name in graduating { graduating_set.insert_str_view(name) }
+    let seen: std.Set<str> = std.Set.new()
     let out: Vec<Bumped> = []
     for b in BUMP_ORDER {
         for name in packages_of(s, b) {
-            if seen.contains(name) { continue }
-            let .Some(pkg) = package_named(packages, name) else { continue }
-            seen.push(name.clone())
-            let next = bump_version(pkg.version, b, s.tag, graduating.contains(name))?
-            out.push(Bumped { pkg, bump: b, tag: s.tag.clone(), new_version: next })
+            if seen.contains_str(name) { continue }
+            let .Some(at) = index.get_cloned_str(name) else { continue }
+            seen.insert_str_view(name)
+            let pkg = packages[at]
+            let next = bump_version(pkg.version, b, s.tag, graduating_set.contains_str(name))?
+            out.push(Bumped { pkg: pkg.clone(), bump: b, tag: s.tag.clone(), new_version: next })
         }
     }
     out
