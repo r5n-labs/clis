@@ -37,6 +37,7 @@ The Blood Hydra keeps the features, `_tag`s, messages and JSON documents of the 
 | `hydra remove` of a runner whose `.runner`, the file `config.sh` writes, is not JSON fails with `Cannot determine GitHub URL from runner config`, as for one without a URL, instead of the message of the JavaScript parser. | Both mean the same to the user, and nothing has been stopped or deleted at that point. |
 | A cleanup target that `config.json` names twice is cleaned and reported once. TypeScript cleaned it twice and reported the second time, when nothing was left to remove. | The report now says what was removed. |
 | `cleanup.lastRun` counts only when it is an RFC 3339 time, as Hydra writes it. Any other text means the automatic cleanup is due. | JavaScript's `Date.parse` also reads other spellings, in ways that depend on the engine. |
+| An update stages the new runner files inside the runner's directory and swaps them in, putting the old files back when a step fails, and restarts a runner that was running when the update failed. TypeScript removed the old files before placing the new ones, so a failed update left the runner with neither version and stopped. | A full disk, a permission or a missing source file must not leave a runner unusable; the failure is still reported as before. |
 
 ## Supervisor and service
 

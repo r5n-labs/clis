@@ -114,6 +114,19 @@ test "runner: a link that cannot be read keeps every download, and one target is
     }
 }
 
+test "runner: a cleanup keeps the version whose files an unfinished update moved away" {
+    provide { std.sys.Host, Child.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cleanup")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        build_fleet(t.path())?
+        let old_dir = swapped_out_files(std.path.join(t.path(), "runners/r-1"))
+        std.sys.Fs.make_dir_all(old_dir)?
+        std.sys.Fs.symlink("${t.path()}/shared/github/2.3.4/externals", std.path.join(old_dir, "externals"))?
+        let _ = cleaned(t.path(), CleanupCase { title: "a swap that stopped", targets: ["shared"] })?
+        assert names_in(std.path.join(t.path(), "shared/github"))?.contains("2.3.4")
+    }
+}
+
 test "runner: the automatic cleanup is off and weekly by default, and due once its interval has passed" {
     let plan = cleanup_plan(CleanupSettings {})
     assert !plan.auto && plan.interval_hours == 24.0 && plan.older_than_days == 7.0 && plan.targets == ["logs", "shared"]

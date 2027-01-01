@@ -35,11 +35,13 @@ pub enum ProvisioningProblem {
     MissingDirectory,
     Unregistered,
     Incomplete,
+    Unfinished,
 }
 
 priv fn provisioning_problem(directory: str) -> Option<ProvisioningProblem> needs { std.sys.Fs } {
     if !(std.sys.Fs.exists(directory) ?? false) { return .Some(.MissingDirectory) }
     if !is_registered(directory) { return .Some(.Unregistered) }
+    if is_swap_unfinished(directory) { return .Some(.Unfinished) }
     if !(std.sys.Fs.exists(std.path.join(directory, RUN_SCRIPT)) ?? false) { return .Some(.Incomplete) }
     .None
 }
@@ -48,10 +50,11 @@ priv fn not_provisioned(id: str, directory: str, problem: ProvisioningProblem, o
     let why = match problem {
         .Incomplete => "its runner files are incomplete (no run.sh)",
         .MissingDirectory => "its directory is missing",
+        .Unfinished => "an update stopped while it replaced its runner files",
         .Unregistered => "it has no .runner file, so it is not registered",
     }
     let hint: str = match problem {
-        .Incomplete => "Run hydra update to restore its runner files",
+        .Incomplete | .Unfinished => "Run hydra update to restore its runner files",
         _ => "Drop its record with hydra remove <profile> $id, then run hydra start <profile> --create; hydra cleanup --registrations deletes a leftover GitHub registration",
     }
     clikit.fault(NOT_PROVISIONED_TAG, "Cannot $operation runner $id: $why ($directory)", hint)

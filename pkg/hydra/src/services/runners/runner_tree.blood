@@ -1,6 +1,10 @@
 namespace hydra
 
 pub const DIRECTORY_EXISTS_TAG: str = "RunnerDirectoryExists"
+priv const UPDATE_STAGING: str = ".hydra-update"
+priv const UPDATE_NEW: str = "new"
+priv const UPDATE_OLD: str = "old"
+priv const UPDATE_REPLACED: str = "replaced"
 
 /// Makes the directory of a new runner, which nobody else can then make: whoever has it registers
 /// the runner.
@@ -16,15 +20,18 @@ priv fn claim_runner_directory(directory: str) needs { std.sys.Fs } fails { clik
 /// Puts the program files of the download at `version_dir` into the runner's `directory`: `bin` as
 /// hard links, `externals` as a symbolic link and the scripts as copies.
 priv fn place_runner_files(version_dir: str, directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
-    let placed: Result<(), std.sys.IoError> = try {
-        link_tree(std.path.join(version_dir, "bin"), std.path.join(directory, "bin"))?
-        let externals = std.path.join(directory, "externals")
-        if !std.sys.Fs.exists(externals)? { std.sys.Fs.symlink(absolute_path(std.path.join(version_dir, "externals")), externals)? }
-        for name in runner_scripts(version_dir)? {
-            let _ = std.sys.Fs.copy_file(std.path.join(version_dir, name), std.path.join(directory, name))?
-        }
-    }
+    let placed = try place_files(version_dir, directory)
     if placed is .Err(e) { fail file_fault("put the runner files into $directory", e) }
+}
+
+/// `place_runner_files` with the failure of the file system as it is.
+priv fn place_files(version_dir: str, directory: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    link_tree(std.path.join(version_dir, "bin"), std.path.join(directory, "bin"))?
+    let externals = std.path.join(directory, "externals")
+    if !std.sys.Fs.exists(externals)? { std.sys.Fs.symlink(absolute_path(std.path.join(version_dir, "externals")), externals)? }
+    for name in runner_scripts(version_dir)? {
+        let _ = std.sys.Fs.copy_file(std.path.join(version_dir, name), std.path.join(directory, name))?
+    }
 }
 
 /// Makes the directory `to` with a hard link for every file beneath `from`.
@@ -47,16 +54,95 @@ priv fn runner_scripts(directory: str) -> Vec<str> needs { std.sys.Fs } fails { 
     out
 }
 
-/// Takes the program files out of the runner's `directory` again and leaves all else in it.
-priv fn remove_runner_files(directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
+/// The program files directly in `directory`: the scripts, `bin`, and last `externals`, whose target
+/// tells the version of the runner.
+priv fn runner_file_names(directory: str) -> Vec<str> needs { std.sys.Fs } fails { std.sys.IoError } {
+    let out = runner_scripts(directory)?
+    let entries = std.sys.Fs.list(directory)?
+    for name in ["bin", "externals"] {
+        if entries.any({ e => e.name == name }) { out.push(name.clone()) }
+    }
+    out
+}
+
+/// Replaces the program files of `directory` with those of `version_dir`. The new files are made
+/// beside the old ones first, and a failure puts the old ones back.
+priv fn replace_runner_files(version_dir: str, directory: str) needs { std.sys.Fs } fails { clikit.Fault } {
+    let staging = std.path.join(directory, UPDATE_STAGING)
+    let new_dir = std.path.join(staging, UPDATE_NEW)
+    let old_dir = std.path.join(staging, UPDATE_OLD)
+    let replaced: Result<(), std.sys.IoError> = try {
+        recover_staging(directory, staging)?
+        std.sys.Fs.make_dir_all(new_dir)?
+        std.sys.Fs.make_dir_all(old_dir)?
+        place_files(version_dir, new_dir)?
+        swap_runner_files(directory, new_dir, old_dir)?
+    }
+    if replaced is .Err(e) {
+        let fault = file_fault("put the runner files into $directory", e)
+        if holds_runner_files(old_dir) { fail clikit.Fault { hint: "Files of the old version that could not be put back are in $old_dir; run hydra update again to restore them", ..fault } }
+        std.sys.Fs.remove_tree(staging) ?? ()
+        fail fault
+    }
     let removed: Result<(), std.sys.IoError> = try {
-        remove_whole(std.path.join(directory, "bin"))?
-        remove_present(std.path.join(directory, "externals"))?
-        for name in runner_scripts(directory)? {
-            remove_present(std.path.join(directory, name))?
+        std.sys.Fs.rename(old_dir, std.path.join(staging, UPDATE_REPLACED))?
+        remove_whole(staging)?
+    }
+    if removed is .Err(e) { fail file_fault("remove $staging", e) }
+}
+
+/// Removes what an interrupted update left in `staging`. While it holds old program files, the swap did
+/// not finish, so they go back first in place of the new ones: the runner is then whole again, whatever
+/// comes next.
+priv fn recover_staging(directory: str, staging: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let old_dir = std.path.join(staging, UPDATE_OLD)
+    if holds_runner_files(old_dir) {
+        let new_dir = std.path.join(staging, UPDATE_NEW)
+        std.sys.Fs.make_dir_all(new_dir)?
+        let old = runner_file_names(old_dir)?
+        // `externals` leaves last and comes back first: while it is away, `directory` has only new files.
+        let only_new = old.contains("externals")
+        for name in runner_file_names(directory)? {
+            if only_new || old.contains(name) { std.sys.Fs.rename(std.path.join(directory, name), std.path.join(new_dir, name))? }
+        }
+        for i in 0..old.len() {
+            let name = old[old.len() - 1 - i]
+            std.sys.Fs.rename(std.path.join(old_dir, name), std.path.join(directory, name))?
         }
     }
-    if removed is .Err(e) { fail file_fault("remove the old runner files from $directory", e) }
+    remove_whole(staging)?
+}
+
+/// Where an update keeps the old program files of `directory` until all new ones are in place.
+priv fn swapped_out_files(directory: str) -> str {
+    std.path.join(directory, "$UPDATE_STAGING/$UPDATE_OLD")
+}
+
+/// Whether an update of `directory` stopped while it swapped the program files.
+priv fn is_swap_unfinished(directory: str) -> bool needs { std.sys.Fs } {
+    holds_runner_files(swapped_out_files(directory))
+}
+
+/// Whether program files are in `directory`, or may be there because it cannot be read.
+priv fn holds_runner_files(directory: str) -> bool needs { std.sys.Fs } {
+    match (try runner_file_names(directory)) {
+        .Ok(names) => !names.is_empty(),
+        .Err(e) => !(e.kind is .NotFound),
+    }
+}
+
+/// Moves the program files of `directory` to `old_dir` and those of `new_dir` into `directory`. A
+/// failure undoes the moves that were made.
+priv fn swap_runner_files(directory: str, new_dir: str, old_dir: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let moves: Vec<(str, str)> = []
+    for name in runner_file_names(directory)? { moves.push((std.path.join(directory, name), std.path.join(old_dir, name))) }
+    for name in runner_file_names(new_dir)? { moves.push((std.path.join(new_dir, name), std.path.join(directory, name))) }
+    for i in 0..moves.len() {
+        let moved = try std.sys.Fs.rename(moves[i].0, moves[i].1)
+        let .Err(e) = moved else { continue }
+        for back in 1..i + 1 { std.sys.Fs.rename(moves[i - back].1, moves[i - back].0) ?? () }
+        fail e
+    }
 }
 
 /// Replaces the program files of the runner `id` with those of the latest version and writes its job
@@ -67,9 +153,8 @@ priv fn update_runner(mut provider: Provider, mut github: GitHub, id: str) needs
     let latest = ensure_downloaded(mut provider, mut github)?
     let directory = runner_directory(provider.profile, id)?
     let problem = provisioning_problem(directory)
-    if problem is .Some(found) && !(found is .Incomplete) { fail not_provisioned(id, directory, found, "update") }
-    remove_runner_files(directory)?
-    place_runner_files(latest.path, directory)?
+    if problem is .Some(found) && !(found is .Incomplete | .Unfinished) { fail not_provisioned(id, directory, found, "update") }
+    replace_runner_files(latest.path, directory)?
     let _ = write_job_hooks(directory, hooks)?
 }
 
