@@ -258,4 +258,13 @@ printf '#!/bin/sh\nprintf "%%s|%%s\\n" "$GH_TOKEN" "$*"\n' | place "$bin/gh" 755
 run_step "$release_pr" dispatch-ci "Run CI on the release PR's head commit" "$scratch" GH_TOKEN=workflow-token GITHUB_REPOSITORY=owner/project RELEASE_BRANCH=sisyphus/release
 same "the call" "$status $said" "0 workflow-token|workflow run ci.yml --repo owner/project --ref sisyphus/release"
 
+it "cancels replaced releases in a workflow of its own, outside the queue of the releases, with no more rights than that needs"
+yaml_json .github/workflows/replace-release.yml "$scratch/replace-release.json"
+holds "the workflow" "$scratch/replace-release.json" --arg on_release "$on_release" '
+  .["true"] == { push: { branches: ["develop"] } } and (has("concurrency") | not) and .permissions == { contents: "read" } and (.jobs | keys) == ["cancel-waiting"]
+  and (.jobs["cancel-waiting"] | .if == $on_release and .permissions == { actions: "write", contents: "read" } and (.["timeout-minutes"] | type == "number")
+    and .steps[0].with == { "fetch-depth": 0, "persist-credentials": false, ref: "${{ github.sha }}" }
+    and .steps[-1].run == "sh scripts/cancel-waiting-releases.sh \"$GITHUB_SHA\"" and (.steps | length) == 2)'
+holds "the setting" "$repository/.sisyphus/config.json" '.release | .replaceWaiting and .tags and .push'
+
 finish

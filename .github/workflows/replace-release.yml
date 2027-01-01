@@ -1,0 +1,34 @@
+name: Replace Release
+
+on:
+  push:
+    branches: [develop]
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+jobs:
+  cancel-waiting:
+    name: Cancel waiting releases
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: startsWith(github.event.head_commit.message, 'chore(release):')
+    permissions:
+      actions: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - name: Cancel the releases that this one replaces
+        run: sh scripts/cancel-waiting-releases.sh "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
