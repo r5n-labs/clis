@@ -124,7 +124,7 @@ What sisyphus 0.17, the last version in TypeScript, gave for the same input is r
 
 ## Packaging
 
-`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/sisyphus` (`@r5n/sisyphus`, whose commands `sis` and `sisyphus` are one POSIX `sh` launcher) and `npm/sisyphus-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. The shared `build-release.sh`, `launcher-test.sh` and `pack.sh` in the root `scripts/` take their settings from `release.conf`; the release binary has a budget of 3 MB (3,145,728 bytes).
+`npm/` holds the four npm packages, as [atlas](../atlas/AGENTS.md#packaging) has them: `npm/sisyphus` (`@r5n/sisyphus`, whose commands `sis` and `sisyphus` are one POSIX `sh` launcher) and `npm/sisyphus-<platform>` for `darwin-arm64`, `linux-x64` and `linux-arm64`. The shared `build-release.sh`, `launcher-test.sh` and `pack.sh` in the root `scripts/` take their settings from `release.conf`; the release binary has a budget of 4 MB (4,194,304 bytes).
 
 They are the members of the `sisyphus` release unit in `.sisyphus/config.json`. The `Release` workflow builds the binaries, and [atlas's release guide](../../docs/atlas/release.md) covers what the CLIs share: the packages, the binaries and the publication. CI packs them with `--dry-run`, and nobody publishes them by hand.
 

@@ -28,7 +28,8 @@ if [ "$(uname -s) $(uname -m)" = "Linux x86_64" ]; then
   export BLOOD_CPU=generic
 fi
 cd "$here"
-"$blood" build --release --opt z --lto full -o "$out"
+# `s` plans an argus review in a fifth less time than `z`, for about a third more bytes; `3` gains little more.
+"$blood" build --release --opt s --lto full -o "$out"
 size=$(wc -c < "$out" | tr -d ' ')
 if [ "$size" -gt "$budget" ]; then
   echo "error: $out is $size bytes, over the $budget-byte budget" >&2
