@@ -24,18 +24,18 @@ bool tree_sitter_godot_resource_external_scanner_scan(void *payload, TSLexer *le
       return false;
     }
 
-    uint32_t last_char = '"';
+    bool escaped = false;
     lexer->advance(lexer, false);
 
     while (lexer->lookahead) {
 
-      if (last_char != '\\' && lexer->lookahead == '"') {
+      if (!escaped && lexer->lookahead == '"') {
         lexer->advance(lexer, false);
         lexer->result_symbol = STRING;
         return true;
       }
 
-      last_char = lexer->lookahead;
+      escaped = !escaped && lexer->lookahead == '\\';
       lexer->advance(lexer, false);
     }
 

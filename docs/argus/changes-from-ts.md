@@ -130,6 +130,7 @@ The Blood Argus keeps the features, file formats, `_tag`s and messages of the Ty
 | A catalogue whose header entry has no `msgstr` gives the reason `The header entry has no msgstr`; a `msgstr` or `msgid_plural` with a comment before it and no `msgid` gives `A msgstr stands before the first msgid`. | gettext-parser ended in a `TypeError` there, and its text, `undefined is not an object`, was shown as the reason. The message and the line are the same. |
 | The reason for an unknown keyword that starts with a character outside the Basic Multilingual Plane, such as an emoji, names U+FFFD. | gettext-parser reads UTF-16 code units one by one and named half of the character, which Blood strings cannot hold. |
 | An escape for half a surrogate pair in a Godot string (`"\ud800"`) is U+FFFD. | JavaScript kept the half. Blood strings are always valid UTF-8, and Godot refuses such an escape itself. Two escapes that make up one character give that character, as before. |
+| A Godot string that ends in an escaped backslash (`"C:\\"`) ends there. | The grammar read on to the next quotation mark, so Argus refused the file or misread what followed. |
 
 ## GDScript
 
