@@ -231,7 +231,7 @@ priv fn recorded_states(root: str) -> str needs { std.sys.Fs } {
 }
 
 /// Starts the runners `ids` of the site `root` as someone did who used no command of Hydra.
-priv fn start_unasked(root: str, ids: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+priv fn start_unasked(root: str, ids: [str]) needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { clikit.Fault, std.sys.IoError } {
     for id in ids {
         let directory = std.path.join(root, "runners/$id")
         let pid = spawn_named(root, "$directory/bin/Runner.Listener run")?

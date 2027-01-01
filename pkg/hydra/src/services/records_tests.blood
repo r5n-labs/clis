@@ -141,7 +141,7 @@ test "config: a records update waits for another process's lock and keeps the re
         let ready = std.path.join(home, "ready")
         let released = std.path.join(home, "released")
         spawn_perl(RECORDING_HOLDER, [lock.clone(), std.path.join(home, "config.json"), ready.clone(), released.clone()])?
-        assert appears(ready)
+        must_appear(ready, "The recording holder")?
         record_runner(home, sample_record("web", "web-1"))?
         assert std.sys.Fs.exists(released)?
         assert record_keys(home) == ["web/other", "web/web-1"]
@@ -157,7 +157,7 @@ test "config: a records update goes on as soon as the process that held the lock
         let lock = records_lock_path(home)
         let ready = std.path.join(home, "ready")
         spawn_perl(DYING_HOLDER, [lock.clone(), ready.clone()])?
-        assert appears(ready)
+        must_appear(ready, "The dying holder")?
         record_runner(home, sample_record("web", "web-1"))?
         assert record_keys(home) == ["web/web-1"]
         assert !std.sys.Fs.exists(lock)?

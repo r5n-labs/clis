@@ -17,7 +17,7 @@ priv const SEAT_SCRIPT: str = """
     trap : INT
     stty rows "$$rows" cols "$$columns"
     before=$$(stty -g)
-    if [ -n "$$gate" ]; then echo '[waiting]'; while [ ! -e "$$gate" ]; do sleep 0.05; done; fi
+    if [ -n "$$gate" ]; then echo '[waiting]'; n=0; while [ ! -e "$$gate" ] && [ $$n -lt 2400 ]; do n=$$((n+1)); sleep 0.05; done; if [ ! -e "$$gate" ]; then echo 'the gate did not open within 120 seconds' >&2; exit 1; fi; fi
     sh -c 'echo "$$$$" > "$$0.tmp"; mv "$$0.tmp" "$$0"; exec "$$@"' "$$pid" "$$@"
     code=$$?
     if [ "$$before" = "$$(stty -g)" ]; then mode=restored; else mode=changed; fi

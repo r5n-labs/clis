@@ -76,11 +76,14 @@ priv fn renewal_plan(root: str, kind: ServiceKind) -> ServicePlan needs { std.sy
 }
 
 /// Starts `SUPERVISOR_STAND_IN` and returns the pid of the supervisor.
-priv fn start_supervisor(root: str, parent: bool) -> u64 needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+priv fn start_supervisor(root: str, parent: bool) -> u64 needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { clikit.Fault, std.sys.IoError } {
     spawn_perl(SUPERVISOR_STAND_IN, ["$root/supervisor stand-in", root.clone(), if parent { "1" } else { "" }])?
     let directory = std.path.join(root, ".hydra/supervisor")
-    let _ = appears(std.path.join(directory, PID_FILE))
-    while text_at(std.path.join(root, "service.main")).is_empty() { std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS)) }
+    if !appears(std.path.join(directory, PID_FILE)) { fail clikit.fault("Error", "the supervisor did not write ${std.path.join(directory, PID_FILE)}", "") }
+    let service_main = std.path.join(root, "service.main")
+    let deadline = std.sys.Clock.now() + HELPER_WAIT_NS
+    while text_at(service_main).is_empty() && std.sys.Clock.now() < deadline { std.sys.Clock.sleep(std.time.millis(HELPER_POLL_MS)) }
+    if text_at(service_main).is_empty() { fail clikit.fault("Error", "the supervisor did not write $service_main", "") }
     read_pid(directory) ?? 0
 }
 

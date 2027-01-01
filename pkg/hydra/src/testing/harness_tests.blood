@@ -80,6 +80,11 @@ priv fn appears(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
     }
 }
 
+/// Fails with `what` when `path` does not appear within 10 seconds on the clock.
+priv fn must_appear(path: str, what: str) needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    if !appears(path) { fail clikit.fault("Error", "$what did not appear at $path", "") }
+}
+
 /// Whether the file at `path` goes away within 10 seconds on the clock.
 priv fn vanishes(path: str) -> bool needs { std.sys.Fs, std.sys.Clock } {
     let deadline = std.sys.Clock.now() + HELPER_WAIT_NS

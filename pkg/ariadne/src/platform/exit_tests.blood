@@ -10,7 +10,7 @@ test "wait: a program that a signal ends cleans up and exits with 128 and its nu
             let work = std.path.join(control, "work")
             std.sys.Fs.make_dir_all(work)?
             start_background(control, "helper", ["${package_root()?}/.build/helper", "clean", work.clone()], [])?
-            assert appears(std.path.join(work, "ready"), LOOKS_FOR_FILE)
+            must_appear(std.path.join(work, "ready"), "The clean-up helper")?
             let made = read_file(std.path.join(work, "made"))?
             assert exists_at(made) && exists_at(std.path.join(work, "helper.lock"))
             signal_background(control, "helper", sig)?
@@ -33,7 +33,7 @@ test "wait: the standard input is read to its end, and a signal ends the wait fo
         }
         assert decoded(run_program(Program { argv: [helper.clone(), "read", "10"], input: .Some(std.text.repeat("x", 300_000)) })?.stderr.view_of()).len() < 7
         start_background(t.path(), "reader", ["sh", "-c", "mkfifo \"$$0\"; exec 3<>\"$$0\"; exec \"$$1\" read 9 \"$$0.mark\" <&3", std.path.join(t.path(), "pipe"), helper.clone()], [])?
-        assert appears(std.path.join(t.path(), "pipe.mark"), LOOKS_FOR_FILE)
+        must_appear(std.path.join(t.path(), "pipe.mark"), "The reader of the pipe")?
         signal_background(t.path(), "reader", std.os.SIGINT)?
         assert background_exit(t.path(), "reader")? == 130
     }

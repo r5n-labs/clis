@@ -78,12 +78,12 @@ test "child: a recorded group is ended only while its first process is the recor
         let t = std.r#test.TempDir.with_prefix("ariadne-proven")?
         defer std.r#test.TempDir.close_quiet(move t)
         let control = t.path().clone()
-        let script = "trap 'echo told >>\"$$0\"; exit 0' TERM; sleep 30 & echo $$! >\"$$0.inner\"; echo $$$$ >\"$$0.outer\"; wait"
+        let script = "trap 'echo told >>\"$$0\"; exit 0' TERM; sleep 30 & echo $$! >\"$$0.inner.new\"; mv \"$$0.inner.new\" \"$$0.inner\"; echo $$$$ >\"$$0.outer.new\"; mv \"$$0.outer.new\" \"$$0.outer\"; wait"
         let p = Program { argv: ["sh", "-c", "(exec sh -c \"$$1\" \"$$0\") </dev/null >/dev/null 2>&1 &", std.path.join(control, "group"), script], apart: true }
         let child = start_child(p)?
         let pgid = child.pid().to_i64()
         let _ = std.sys.IoChild.wait(move child)?
-        assert appears(std.path.join(control, "group.outer"), LOOKS_FOR_FILE)
+        must_appear(std.path.join(control, "group.outer"), "The outer process of the group")?
         let pid: i64 = leading_integer(read_file(std.path.join(control, "group.outer"))?) ?? 0
         let start = start_token(pid)?
         assert start.is_some()

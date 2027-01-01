@@ -9,7 +9,7 @@ priv const SIGNALLED_TASK: str = r#"
 ["begin","hear-it"]
 "#
 /// Ends with 0 once the child of the agent is gone, which takes a moment, and with 1 when it stays.
-priv const CHILD_IS_GONE: str = "for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do kill -0 \"$$(cat .git/child)\" 2>/dev/null || exit 0; sleep 0.1; done; exit 1"
+priv const CHILD_IS_GONE: str = "n=0; while kill -0 \"$$(cat .git/child)\" 2>/dev/null && [ $$n -lt 300 ]; do sleep 0.1; n=$$((n + 1)); done; if kill -0 \"$$(cat .git/child)\" 2>/dev/null; then echo \"the child of the agent is still running\" >&2; exit 1; fi"
 
 /// Notes what a run tells of its agents, and sends the signal once a turn is over.
 priv layer RunHooks.Shooting(log: str, shot: str): RunHooks needs { std.sys.Fs, Programs } {

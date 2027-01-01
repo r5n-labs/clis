@@ -224,7 +224,7 @@ test "wait: a child that ends by the signal first does not hide it" {
     provide { std.sys.Host, Groups.Live } {
         provide { Interrupts.Live } {
             let parent = std.sys.Process.pid()
-            let f = refused(try run_program(shell("(sleep 0.2; kill -INT $parent) >/dev/null 2>&1 & exit 130", "")))
+            let f = refused(try run_program(shell("(while kill -0 $$$$ 2>/dev/null; do sleep 0.01; done; kill -INT $parent) >/dev/null 2>&1 & exit 130", "")))
             assert f.code == 130 && is_interruption(f)
         }
         provide { Interrupts.Live } {

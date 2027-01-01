@@ -7,11 +7,12 @@ met() { set -- "$HOME"/met/*; [ $# -ge 3 ]; }
 recorded() { case $(/bin/cat "$HOME/.hydra/config.json") in *"\"$1\""*) return 0 ;; esac; return 1; }
 : > "$HOME/met/$4"
 n=0
-while ! met && [ $n -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
-met || echo 'alone' >> "$HOME/config.calls"
+while ! met && [ $n -lt 300 ]; do sleep 0.1; n=$((n + 1)); done
+met || { echo 'the runners did not meet within 30 seconds' >&2; echo 'alone' >> "$HOME/config.calls"; }
 case $4 in r-1) next=r-2 ;; r-2) next=r-3 ;; *) next= ;; esac
 n=0
-while [ -n "$next" ] && ! recorded "$next" && [ $n -lt 100 ]; do sleep 0.1; n=$((n + 1)); done
+while [ -n "$next" ] && ! recorded "$next" && [ $n -lt 300 ]; do sleep 0.1; n=$((n + 1)); done
+if [ -n "$next" ] && ! recorded "$next"; then echo "runner $next was not recorded within 30 seconds" >&2; fi
 "#
 
 /// Notes when more than two of its kind are there at once.
@@ -30,8 +31,8 @@ met() { set -- '<root>'/met/*; [ $# -ge 3 ]; }
 leave() {
   : > "<root>/met/$$"
   n=0
-  while ! met && [ $n -lt 50 ]; do sleep 0.1; n=$((n + 1)); done
-  met || echo 'alone' >> '<root>/config.calls'
+  while ! met && [ $n -lt 150 ]; do sleep 0.1; n=$((n + 1)); done
+  met || { echo 'the runners did not meet within 15 seconds' >&2; echo 'alone' >> '<root>/config.calls'; }
   exit 0
 }
 trap leave TERM

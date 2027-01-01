@@ -10,7 +10,7 @@ priv const LOUD_SIGNER: str = "#!/bin/sh\nhead -c 300000 /dev/zero | tr '\\0' o\
 priv const LEAVING_SIGNER: str = "#!/bin/sh\nsleep 20 2>&- &\necho $$! >\"$$(dirname \"$$0\")/left.pid\"\necho touched >\"$$7.sig\"\n"
 
 /// One that Ctrl-C ends before it ends ari.
-priv const EARLY_SIGNER: str = "#!/bin/sh\n(sleep 0.3; kill -INT \"$$PPID\") >/dev/null 2>&1 &\nexit 130\n"
+priv const EARLY_SIGNER: str = "#!/bin/sh\n(while kill -0 $$$$ 2>/dev/null; do sleep 0.01; done; kill -INT \"$$PPID\") >/dev/null 2>&1 &\nexit 130\n"
 
 /// The stand-in `text` for a signing program in `dir`.
 priv fn signer_in(dir: str, text: str) -> str needs { std.sys.Fs, FileMode } fails { std.sys.IoError } {
@@ -107,7 +107,7 @@ test "decision: all that the signing program says is passed on byte for byte, wh
 }
 
 /// An agent that holds a throwaway key, whose private file is gone, signs for the setting `key::`.
-priv const AGENT_SCRIPT: str = "ssh-keygen -q -t ed25519 -N '' -C person -f person\nssh-agent -D -a agent.sock >/dev/null 2>&1 &\nagent=$$!\ntrap 'kill \"$$agent\"' EXIT\nfor _ in $$(seq 100); do [ -S agent.sock ] && break; sleep 0.1; done\nexport SSH_AUTH_SOCK=agent.sock\nssh-add -q person 2>/dev/null\nmv person away\n\"$$HELPER\" sign ssh-keygen \"key::$$(cut -d' ' -f1,2 person.pub)\" signature\n"
+priv const AGENT_SCRIPT: str = "ssh-keygen -q -t ed25519 -N '' -C person -f person\nssh-agent -D -a agent.sock >/dev/null 2>&1 &\nagent=$$!\ntrap 'kill \"$$agent\"' EXIT\nn=0\nwhile [ ! -S agent.sock ]; do n=$$((n + 1)); if [ $$n -ge 300 ]; then echo \"ssh-agent did not create agent.sock\" >&2; exit 1; fi; sleep 0.1; done\nexport SSH_AUTH_SOCK=agent.sock\nssh-add -q person 2>/dev/null\nmv person away\n\"$$HELPER\" sign ssh-keygen \"key::$$(cut -d' ' -f1,2 person.pub)\" signature\n"
 
 @timeout(ms: 600000)
 test "decision: a key that only an agent holds signs, and its signature is good" {

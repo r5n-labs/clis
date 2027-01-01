@@ -46,9 +46,9 @@ case $action in
     trap 'echo INT >> "$1.heard"; exit 22' INT
     trap 'echo TERM >> "$1.heard"; exit 23' TERM
     echo $$ > "$1.new" && mv "$1.new" "$1"
-    for _ in $(seq 100); do sleep 0.1; done
+    for _ in $(seq 6000); do sleep 0.1; done
     ;;
-  die) exec perl -e 'open my $f, ">", "$ARGV[0].new"; print $f $$; close $f; rename "$ARGV[0].new", $ARGV[0]; sleep 30' "$1" ;;
+  die) exec perl -e 'open my $f, ">", "$ARGV[0].new"; print $f $$; close $f; rename "$ARGV[0].new", $ARGV[0]; sleep 600' "$1" ;;
 esac
 STUB
 chmod 755 "$native"
@@ -62,7 +62,9 @@ $SIG{$_} = 'DEFAULT' for qw(HUP INT TERM);
 my $pid = fork // die "fork: $!";
 if ($pid == 0) { exec @command or die "exec: $!" }
 if ($signal ne 'none') {
-  for (1 .. 200) { last if -e $file; select(undef, undef, undef, 0.05) }
+  my $seen = 0;
+  for (1 .. 600) { if (-e $file) { $seen = 1; last } select(undef, undef, undef, 0.05) }
+  print STDERR "ending.pl: $file did not appear within 30 seconds\n" unless $seen;
   kill $signal, $pid;
 }
 waitpid($pid, 0);

@@ -29,9 +29,8 @@ priv fn start_holder(f: LockFixture, name: str, pauses: str, guard_pid: str, var
 }
 
 /// Waits until `<name>.<point>` stands in the control directory.
-priv fn must_reach(f: LockFixture, mark: str) needs { std.sys.Fs, std.sys.Clock } {
-    let reached = appears(std.path.join(f.control, mark), LOOKS_FOR_FILE)
-    assert reached
+priv fn must_reach(f: LockFixture, mark: str) needs { std.sys.Fs, std.sys.Clock } fails { clikit.Fault } {
+    if !appears(std.path.join(f.control, mark), LOOKS_FOR_FILE) { fail plain_fault("The holder did not reach $mark") }
 }
 
 priv fn mark_control(f: LockFixture, mark: str) needs { std.sys.Fs } fails { std.sys.IoError } {
@@ -50,7 +49,7 @@ priv fn release_in_turn(f: LockFixture, names: [str]) needs { std.sys.Fs, std.sy
         if waiting.is_empty() { break }
         std.sys.Clock.sleep(std.time.millis(10))
     }
-    assert waiting.is_empty()
+    if !waiting.is_empty() { fail plain_fault("The holders ${std.text.join(waiting, ", ")} never entered") }
     for name in names { assert background_exit(f.control, name)? == 0 }
     assert (std.sys.Fs.read_text(std.path.join(f.control, "overlap")) ?? "") == ""
     assert names_in(f.locks)?.is_empty()
@@ -136,8 +135,10 @@ test "lock: a signal ends the wait for a lock and leaves the lock to its holder"
         let own = provide { Interrupts.Unheard } { lock_owner()? }
         put(f.lock, own)?
         provide { Interrupts.Live } {
-            let sender = Program { argv: ["sh", "-c", "(sleep 0.3; kill -TERM ${std.sys.Process.pid()}) >/dev/null 2>&1 &"] }
+            let trigger = std.path.join(f.control, "signal")
+            let sender = Program { argv: ["sh", "-c", "(while [ ! -e '$trigger' ]; do sleep 0.01; done; kill -TERM ${std.sys.Process.pid()}) >/dev/null 2>&1 &"] }
             assert exit_number(run_program(sender)?.exit) == 0
+            put(trigger, "")?
             provide { StillClock(std.sys.Clock.now()) } { assert refused(try with_lock(f.lock, "x") { => {} }).code == 143 }
             std.sys.Fs.remove(f.lock)?
             assert is_interruption(refused(try with_lock(f.lock, "x") { => {} }))
@@ -152,17 +153,17 @@ priv fn judge_dead_breaker(dir: str) needs { Programs } fails { clikit.Fault, st
     let f = lock_fixture(dir)?
     put(f.lock, GONE_PID)?
     start_holder(f, "crashed", "remove", "", [])?
-    must_reach(f, "crashed.remove")
+    must_reach(f, "crashed.remove")?
     let guard_pid = "${background_pid(f.control, "crashed")?}"
     signal_background(f.control, "crashed", std.sys.SIGKILL)?
     assert background_exit(f.control, "crashed")? == 137
     assert names_in(f.locks)?.filter({ name => name.contains(GUARD_INFIX) }).len() == 1
     start_holder(f, "first", "guard,remove", guard_pid, [])?
-    must_reach(f, "first.guard")
+    must_reach(f, "first.guard")?
     start_holder(f, "second", "guard", guard_pid, [])?
-    must_reach(f, "second.guard")
+    must_reach(f, "second.guard")?
     mark_control(f, "first.guard.go")?
-    must_reach(f, "first.remove")
+    must_reach(f, "first.remove")?
     mark_control(f, "second.guard.go")?
     assert !appears(std.path.join(f.control, "second.in"), SETTLE_LOOKS)
     mark_control(f, "first.remove.go")?
@@ -181,7 +182,7 @@ test "lock: two processes that judged the guard of a dead breaker never hold the
 priv fn hold_across_zones(dir: str) needs { Programs } fails { clikit.Fault, std.sys.IoError } {
     let f = lock_fixture(dir)?
     start_holder(f, "first", "", "", [("TZ", .Some("UTC"))])?
-    must_reach(f, "first.in")
+    must_reach(f, "first.in")?
     start_holder(f, "second", "", "", [("TZ", .Some("Asia/Tokyo")), ("LC_ALL", .Some("pl_PL.UTF-8"))])?
     assert !appears(std.path.join(f.control, "second.in"), SETTLE_LOOKS)
     release_in_turn(f, ["first", "second"])?

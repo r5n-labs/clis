@@ -33,11 +33,11 @@ priv fn plant_runner(directory: str) needs { std.sys.Fs } fails { std.sys.IoErro
 
 /// Starts `perl` in a process group of its own that takes the name `title` and sleeps for up to a
 /// minute, and returns its pid.
-priv fn spawn_named(root: str, title: str) -> u64 needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+priv fn spawn_named(root: str, title: str) -> u64 needs { std.sys.Fs, std.sys.Process, std.sys.Clock } fails { clikit.Fault, std.sys.IoError } {
     let note = std.path.join(root, "named.pid")
     std.sys.Fs.remove(note) ?? ()
     spawn_perl(r#"setpgrp(0, 0); $0 = $ARGV[0]; open(F, ">$ARGV[1].new"); print F $$; close(F); rename("$ARGV[1].new", $ARGV[1]); sleep 60"#, [title.clone(), note.clone()])?
-    let _ = appears(note)
+    if !appears(note) { fail clikit.fault("Error", "the process $title did not write $note", "") }
     std.num.parse_u64(text_at(note)) ?? 0
 }
 

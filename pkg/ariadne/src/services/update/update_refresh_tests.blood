@@ -63,7 +63,7 @@ priv fn refresh_line(dir: str, home: str, helper: str, story: RefreshStory) -> s
         let outcome = try refresh_when_stale_as(.Some([helper.clone(), "child", "update", "--json"]))
         let warnings: Vec<str> = if outcome is .Err(f) { [refresh_warning(f)?] } else { [] }
         let started = outcome is .Ok(o) && o == .Started
-        if started { assert appears(std.path.join(home, "child"), LOOKS_FOR_FILE) }
+        if started { must_appear(std.path.join(home, "child"), "The refresh child")? }
         let seen: std.json.Value = if started { parse_js(read_file(std.path.join(home, "child"))?)? } else { .Null }
         let told = thrown_line(match outcome { .Ok(o) => .Ok(clikit.str_json(name_of(REFRESH_OUTCOMES, o))), .Err(f) => .Err(f.clone()) })
         let kept: Option<str> = if story.blocked { .None } else { read_file_if_there(update_cache_path()?)? }
@@ -158,14 +158,14 @@ test "update: ari goes on while its child waits for the registry, and the child 
         let ran = run_program(Program { argv: [helper, "refresh", "update", BUN_ENTRY.clone(), STORY_ARI.clone(), "pipe", "--json"], cwd: dir.clone(), vars: vars.map({ v => (v.0.clone(), .Some(v.1.clone())) }), bare: true })?
         assert exit_number(ran.exit) == 0 && std.text.from_utf8_lossy(ran.stderr.view_of()) == "started\n"
         provide { std.sys.Env.Fixed(std.sys.EnvMap.from(vars)?) } {
-            assert appears(std.path.join(s.control, "requests"), LOOKS_FOR_FILE)
+            must_appear(std.path.join(s.control, "requests"), "The request of the refresh")?
             let waiting = read_update_cache()?
             assert waiting is .Some(cache) && cache.failure == .Some(UNFINISHED_REFRESH) && cache.checked_at.is_none()
             let lock = update_lock_path()?
             assert exists_at(lock)
             assert refresh_when_stale_as(.Some(["/usr/bin/false"]))? == .Fresh
             remove_file(hold)?
-            assert disappears(lock, LOOKS_FOR_FILE)
+            must_disappear(lock, "The lock of the refresh")?
             let kept = read_update_cache()?
             assert kept is .Some(cache) && cache.failure.is_none() && cache.tags.latest == .Some("99.0.0")
         }
@@ -194,7 +194,7 @@ test "update: the child is this ari itself, which checks and answers in JSON" {
         let vars = refresh_vars(home, [])
         let ran = run_program(Program { argv: ["${package_root()?}/.build/helper", "own-refresh"], cwd: dir.clone(), vars: vars.map({ v => (v.0.clone(), .Some(v.1.clone())) }), bare: true })?
         assert exit_number(ran.exit) == 0 && std.text.from_utf8_lossy(ran.stderr.view_of()) == "no warning\n"
-        assert appears(std.path.join(home, "child"), LOOKS_FOR_FILE)
+        must_appear(std.path.join(home, "child"), "The child that the refresh started")?
         assert read_file(std.path.join(home, "child"))?.starts_with("[[\"update\",\"--json\"],")
     }
 }

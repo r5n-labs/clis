@@ -14,7 +14,7 @@ priv fn terminal_argv(f: Files, sig: std.sys.Signal, mode: str, redirected: bool
 
 /// Sends `sig` as `target` says to Atlas running under `script` (the recorder's parent, which
 /// leads the terminal's foreground group), and reports what the recorder saw.
-priv fn terminal_case(t: std.r#test.TempDir, sig: std.sys.Signal, mode: str, target: Target, redirected: bool) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Env, std.sys.Clock } fails { std.sys.IoError } {
+priv fn terminal_case(t: std.r#test.TempDir, sig: std.sys.Signal, mode: str, target: Target, redirected: bool) -> Seen needs { std.sys.Process, std.sys.ProcSys, std.sys.Fs, std.sys.Env, std.sys.Clock, std.sys.Stdio } fails { std.sys.IoError } {
     reset_interrupts()
     let f = files_in(t)?
     let argv = terminal_argv(f, sig, mode, redirected)?

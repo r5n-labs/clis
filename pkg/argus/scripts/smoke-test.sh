@@ -102,8 +102,11 @@ ANSWER
 cc -o "$scratch/server" "$(dirname -- "$0")/stand-in-server.c"
 "$scratch/server" sh "$scratch/answer.sh" "$asked" > "$scratch/port" &
 server=$!
+tries=0
 until [ -s "$scratch/port" ]; do
-  kill -0 "$server" || fail "the stand-in for the model did not start"
+  tries=$((tries + 1))
+  kill -0 "$server" 2>/dev/null || fail "the stand-in for the model did not start"
+  [ "$tries" -le 600 ] || fail "the stand-in for the model did not print its port within 60 seconds"
   sleep 0.1
 done
 export TYPESAFE_API_KEY=fixture-key TYPESAFE_API_URL="http://127.0.0.1:$(cat "$scratch/port")/v1/review"

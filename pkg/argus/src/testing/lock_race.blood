@@ -21,7 +21,16 @@ pub fn race_lock(args: [str]) -> u8 needs { EndSignals, std.sys.Fs, FileMode, st
     let written = try write_text(result, said, clikit.PRIVATE_MODE)
     if written.is_err() { return 1 }
     let .Ok(lock) = taken else { return 0 }
-    while !(std.sys.Fs.exists(done) ?? true) { std.sys.Clock.sleep(RACE_POLL) }
+    let waits: u64 = 12000
+    let looked: u64 = 0
+    while !(std.sys.Fs.exists(done) ?? true) && looked < waits {
+        std.sys.Clock.sleep(RACE_POLL)
+        looked += 1
+    }
+    if !(std.sys.Fs.exists(done) ?? false) {
+        std.sys.Stdio.eprintln("lock-racer: the file $done did not appear within 120 seconds")
+        return 1
+    }
     let released = try unlock_cache(lock)
     if released.is_ok() { 0 } else { 1 }
 }

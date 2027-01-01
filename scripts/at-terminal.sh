@@ -24,7 +24,12 @@ type_answer() {
     sleep 0.1
   done
   printf "$answer"
-  until [ -e "$screen.ended" ]; do sleep 0.1; done
+  tries=0
+  until [ -e "$screen.ended" ]; do
+    tries=$((tries + 1))
+    if [ "$tries" -gt 1200 ]; then echo "at-terminal.sh: the command did not end within 120 seconds" >&2; return; fi
+    sleep 0.1
+  done
 }
 
 quoted() {

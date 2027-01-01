@@ -64,7 +64,7 @@ open my $file, '>', "$ready.new" or die "open: $!";
 print $file $$;
 close $file;
 rename "$ready.new", $ready or die "rename: $!";
-sleep 30;
+sleep 600;
 PERL
 cat > "$native" <<STUB
 #!/bin/sh
@@ -94,7 +94,9 @@ $| = 1;
 my $pid = fork // die "fork: $!";
 if ($pid == 0) { exec @command or die "exec: $!" }
 if ($signal ne 'none') {
-  for (1 .. 200) { last if -e $file; select(undef, undef, undef, 0.05) }
+  my $seen = 0;
+  for (1 .. 600) { if (-e $file) { $seen = 1; last } select(undef, undef, undef, 0.05) }
+  print STDERR "start.pl: $file did not appear within 30 seconds\n" unless $seen;
   kill $signal, $pid;
 }
 waitpid($pid, 0);

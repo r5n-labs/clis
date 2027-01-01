@@ -103,13 +103,13 @@ test "models: a refusal is known from its head, before its body has come" {
 
 /// Waits until `count` bytes of the answer have come, on a clock of its own that stands still for the
 /// call.
-priv fn await_bytes(mut call: WireCall, count: u64) needs { EndSignals, std.sys.Process, std.sys.Clock } {
-    for _ in 0..LOOPBACK_WAITS {
+priv fn await_bytes(mut call: WireCall, count: u64) needs { EndSignals, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    for _ in 0..15_000 {
         if call.received.len() >= count { return }
         provide { std.sys.Clock.Test } { assert look_at_curl(mut call).is_none() }
         std.sys.Clock.sleep(std.time.Duration { ns: 1000000 })
     }
-    assert call.received.len() >= count
+    fail std.sys.io(.TimedOut, "only ${call.received.len()} of $count bytes of the answer came")
 }
 
 test "models: a provider that says nothing, or stops halfway, is given up after a minute" {
@@ -123,7 +123,7 @@ test "models: a provider that says nothing, or stops halfway, is given up after 
             defer std.sys.Net.close_quiet(move fd)
             let _ = heard_request(fd)?
             std.sys.Net.send(fd, std.bytes.of_str(head))?
-            await_bytes(mut call, head.len())
+            await_bytes(mut call, head.len())?
             let early: Option<WireResult> = provide { std.sys.Clock.Test } {
                 std.sys.Clock.Test.advance(std.time.Duration { ns: 60000000000 })
                 look_at_curl(mut call)

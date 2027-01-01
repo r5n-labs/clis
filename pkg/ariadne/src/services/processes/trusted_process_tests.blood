@@ -73,13 +73,13 @@ priv const ROUTED_STAND_INS: [str; 9] = [
 /// Stand-ins at work when `signal` reaches ari, which is once the file `sign` is there. What outlives ari
 /// makes the file `survived`: `$PPID` is ari, also in a subshell.
 priv const INTERRUPTED_STAND_INS: [str; 7] = [
-    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap 'echo ending; sleep 0.3; echo ended; exit 9' TERM; echo before; echo $$ >ready; while :; do sleep 0.05; done"],"stdout":"log","recorder":"task","gentle":true,"signal":"SIGTERM","sign":"ready"}"#,
-    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap '' TERM; echo deaf; echo $$ >ready; sleep 8 && : >survived || kill -KILL $$"],"stdout":"log","recorder":"review","signal":"SIGINT","sign":"ready"}"#,
-    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap 'exit 1' TERM; echo $$ >ready; while :; do sleep 0.05; done"],"stdout":"capture","signal":"SIGHUP","sign":"ready"}"#,
-    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; (trap 'while kill -0 $PPID; do sleep 0.05; done; : >survived; exit' TERM; echo $$ >ready; while :; do sleep 0.05; done) & until [ -e ready ]; do sleep 0.05; done; sleep 0.2; : >over"],"stdout":"log","recorder":"task","gentle":true,"signal":"SIGTERM","sign":"over"}"#,
+    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap 'echo ending; sleep 0.3; echo ended; exit 9' TERM; echo before; echo $$ >ready.new; mv ready.new ready; while :; do sleep 0.05; done"],"stdout":"log","recorder":"task","gentle":true,"signal":"SIGTERM","sign":"ready"}"#,
+    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap '' TERM; echo deaf; echo $$ >ready.new; mv ready.new ready; sleep 8 && : >survived || kill -KILL $$"],"stdout":"log","recorder":"review","signal":"SIGINT","sign":"ready"}"#,
+    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; trap 'exit 1' TERM; echo $$ >ready.new; mv ready.new ready; while :; do sleep 0.05; done"],"stdout":"capture","signal":"SIGHUP","sign":"ready"}"#,
+    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; (trap 'while kill -0 $PPID; do sleep 0.05; done; : >survived; exit' TERM; echo $$ >ready.new; mv ready.new ready; while :; do sleep 0.05; done) & until [ -e ready ]; do sleep 0.05; done; sleep 0.2; : >over"],"stdout":"log","recorder":"task","gentle":true,"signal":"SIGTERM","sign":"over"}"#,
     r#"{"argv":["/bin/sh","-c",": >ran"],"stdout":"log","recorder":"task","held":"waits","signal":"SIGKILL","sign":"held"}"#,
     r#"{"argv":["/bin/sh","-c",": >ran"],"stdout":"capture","held":"waits","signal":"SIGKILL","sign":"held"}"#,
-    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; perl -MPOSIX -e 'setsid(); open(F, q(>), q(away)); close F; sleep 8' & until [ -e away ]; do sleep 0.05; done; echo begun; echo $$ >ready; sleep 8 || kill -TERM $$"],"stdout":"log","recorder":"task","signal":"SIGTERM","sign":"ready"}"#,
+    r#"{"argv":["/bin/sh","-c","exec 2>/dev/null; perl -MPOSIX -e 'setsid(); open(F, q(>), q(away)); close F; sleep 8' & until [ -e away ]; do sleep 0.05; done; echo begun; echo $$ >ready.new; mv ready.new ready; sleep 8 || kill -TERM $$"],"stdout":"log","recorder":"task","signal":"SIGTERM","sign":"ready"}"#,
 ]
 /// Stand-ins that ari has to stop, or that leave something behind. A signal reaches the processes of a group one
 /// after another, so a shell can see its child end first: it then ends itself by the same signal. A child sleeps
@@ -190,7 +190,7 @@ test "agent: a signal to ari ends the program, and one that is held back never s
         let expected = answer(mut r, "signals", directory, "agent-signals", ["[${std.text.join(INTERRUPTED_STAND_INS.to_vec(), ",")}]"])?
         for i in 0..cases.len() { start_background(own, "ari-$i", [helper.clone(), "agent", std.path.join(own, "case-$i"), INTERRUPTED_STAND_INS[i].clone()], [])? }
         for i in 0..cases.len() {
-            assert appears(std.path.join(own, "case-$i/${text_member(cases[i], "sign") ?? ""}"), LOOKS_FOR_FILE)
+            must_appear(std.path.join(own, "case-$i/${text_member(cases[i], "sign") ?? ""}"), "The sign of case $i")?
             signal_background(own, "ari-$i", signal_number(text_member(cases[i], "signal") ?? ""))?
         }
         let shown: Vec<str> = []
@@ -229,12 +229,12 @@ test "agent: after a signal ari does not wait for a process outside the group, w
         for (name, rest) in [("runs", "while [ -e away ]; do sleep 0.05; done"), ("ended", "exit 0")] {
             let root = std.path.join(t.path(), name)
             start_background(t.path(), name, [std.path.join(package_root()?, ".build/helper"), "agent-without-time", root.clone(), leaving_stand_in(rest)], [])?
-            assert appears(std.path.join(root, "ready"), LOOKS_FOR_FILE)
+            must_appear(std.path.join(root, "ready"), "The stand-in $name")?
             if name == "ended" { assert ends_soon(std.path.join(root, "ready")) }
             signal_background(t.path(), name, std.os.SIGTERM)?
             assert background_exit(t.path(), name)? == 143
             std.sys.Fs.remove(std.path.join(root, "away"))?
-            assert appears(std.path.join(root, "let-go"), LOOKS_FOR_FILE)
+            must_appear(std.path.join(root, "let-go"), "The outsider of $name")?
         }
     }
 }
@@ -245,7 +245,7 @@ test "agent: a signal that comes while the program is held back ends it before i
         defer std.r#test.TempDir.close_quiet(move t)
         let root = std.path.join(t.path(), "case")
         start_background(t.path(), "ari", [std.path.join(package_root()?, ".build/helper"), "agent", root.clone(), INTERRUPTED_STAND_INS[4].clone()], [])?
-        assert appears(std.path.join(root, "held"), LOOKS_FOR_FILE)
+        must_appear(std.path.join(root, "held"), "The held program")?
         signal_background(t.path(), "ari", std.os.SIGTERM)?
         assert background_exit(t.path(), "ari")? == 143
         assert ends_soon(std.path.join(root, "held")) && !exists_at(std.path.join(root, "ran"))

@@ -63,7 +63,7 @@ test "presence: only one request for a touch is open at a time" {
         let vars: Vec<(str, Option<str>)> = [("HOME", .Some(dir.clone())), ("TMPDIR", .Some(dir.clone())), ("GIT_CONFIG_NOSYSTEM", .Some("1")), ("GIT_CEILING_DIRECTORIES", .Some(dir.clone())), (STAND_IN_VARIABLE, .Some("hold"))]
         for name in AGENT_VARIABLES { vars.push((name.clone(), .None)) }
         start_background(dir, "holder", ["sh", "-c", HOLDER, dir.clone(), helper.clone(), "presence", "probe", dir.clone(), "?"], vars)?
-        assert appears(std.path.join(dir, ".ari/$TOUCH_LOCK_FILE"), LOOKS_FOR_FILE)
+        must_appear(std.path.join(dir, ".ari/$TOUCH_LOCK_FILE"), "The lock of the touch request")?
         for entry in mut vars { if entry.0 == STAND_IN_VARIABLE { entry.1 = .Some("accept") } }
         let probe = Program { argv: [helper.clone(), "presence", "probe", dir.clone(), "?"], cwd: dir.clone(), vars }
         let busy = run_program(probe)?
