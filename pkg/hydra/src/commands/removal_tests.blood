@@ -120,6 +120,29 @@ test "command: a cleanup that is due follows start and update, and never fails t
     }
 }
 
+test "command: cleanup --work reports a linked _work and leaves it and its target alone" {
+    provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
+        let t = std.r#test.TempDir.with_prefix("hydra-cleanup-link")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let root = std.sys.Fs.resolve(t.path())?
+        build_shell_site(root, ShellCourse { name: "", steps: [], records: [record_text("r-1", 1, "stopped"), record_text("r-2", 2, "stopped")] })?
+        put(std.path.join(root, "keep/file"), "precious")?
+        put(std.path.join(root, "runners/r-2/_work/job"), "old")?
+        std.sys.Fs.make_dir_all(std.path.join(root, "runners/r-1"))?
+        std.sys.Fs.symlink(std.path.join(root, "keep"), std.path.join(root, "runners/r-1/_work"))?
+        let vars = shell_vars(root)?
+        let shown = run_hydra(["cleanup", "--work", "--dry-run"], root, vars)?
+        assert shown.code == 0
+        assert shown.stdout.starts_with("work: would remove 1 item(s), 3 B\n  left alone, _work is a symbolic link: r-1\n")
+        let done = run_hydra(["cleanup", "--work", "--yes", "--json"], root, vars)?
+        assert done.code == 0
+        let work = member(member(clikit.doc_of(done.stdout), "report") ?? .Null, "work") ?? .Null
+        assert clikit.strings_at(work, "linked") == ["r-1"] && number_at(work, "removed") == .Some(1.0)
+        assert text_at(std.path.join(root, "keep/file")) == "precious"
+        assert (std.sys.Fs.lstat(std.path.join(root, "runners/r-1/_work"))?).kind is .Symlink
+    }
+}
+
 test "command: cleanup --registrations deletes only what this home recorded and lost, and says what it keeps" {
     provide { std.sys.Host, clikit.Sys.Live, Groups.Live } {
         let on_github: Vec<(u64, str, str, bool)> = [(1, "r-1", "offline", false), (2, "r-2", "offline", false), (3, "r-3", "offline", true), (4, "r-4", "online", false), (8, "r-8", "offline", false)]
