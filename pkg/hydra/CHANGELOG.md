@@ -1,5 +1,170 @@
 # @r5n/hydra
 
+## ✨ 3.2.0 (2027-01-01)
+
+### 🪨 Features
+
+- [`9db51d2`](https://github.com/r5n-labs/clis/commit/9db51d2) feat(clikit): print completion scripts for bash, zsh and fish (#325)
+  <details>
+  <summary>Details</summary>
+
+  Every CLI can now print a completion script for bash, zsh and fish: `atlas
+  completions zsh`, and the same for `sis`, `hydra`, `argus` and `ari`. After
+  that, Tab offers commands and options, with their descriptions in zsh and
+  fish, fixed values such as the presets of `argus config preset`, and file
+  names elsewhere.
+  
+  - `clikit` makes the scripts from the tables that already describe the
+  commands for the help and for `--help --json`, so a new command or option is
+  in them without further work. The generator is
+  `pkg/clikit/src/cli/completion/`, one file per shell.
+  - The scripts are static. They call no program, so Tab does not start the
+  CLI, and the one for bash needs no bash-completion and works in the bash 3.2
+  of macOS.
+  - In bash the script leaves file names to readline, which quotes them. So
+  bash also offers file names where a command takes no argument, as after
+  `atlas init`; zsh and fish offer nothing there.
+  - After `atlas run`, Tab offers the commands and files of the shell. Bash
+  offers files only when no command matches, when the word holds a slash, or
+  when it is the whole name of a directory.
+  - Behind a command, Tab offers only options that the command takes, so
+  `--json` only where it is supported, and never `--interactive` or
+  `--version`. Atlas does accept `--version` there, but its scripts do not
+  offer it. Behind `--` no option is offered.
+  - Behind an unknown word or `--` no command is offered, because the programs
+  refuse one there. The exception is `--` directly behind `hydra`, `argus` or
+  `ari`: they take a command there, but Tab does not offer it.
+  - In bash a redirection without a blank, as in `hydra status>lo`, completes a
+  file and not a command.
+  - The `--no-` form of an option is described as what it does, such as `Turn
+  off --push`.
+  - `--home` of Hydra, which its command table does not list, is in its scripts
+  too.
+  - With `--json` the answer is `{ "shell", "script" }`. Another shell than
+  these three is a usage error with exit code 2.
+  - The READMEs say how to set it up. `sis` and `ari` also register their long
+  names.
+  
+  Not covered: the value of an option completes as a file name, also where only
+  a few words are valid, as for `sis version --bump`. A value written directly
+  behind its short option, as in `-oalp`, is not completed. In bash 3.2,
+  `--out=dir` gets a blank behind the slash when somebody took `=` out of
+  `COMP_WORDBREAKS`.
+  
+  Behaviour change: one more command in every CLI, and in the help and `--help
+  --json`. The interactive menus leave it out.
+  </details>
+- [`8cf58d0`](https://github.com/r5n-labs/clis/commit/8cf58d0) feat(hydra): show the load of each scope in status --github (#311)
+  <details>
+  <summary>Details</summary>
+
+  * feat(hydra): show the load of each scope in status --github
+  
+  `hydra status --github` lists each runner with its online and busy
+  state, but its summary counted only where runners are recorded. Whether
+  a fleet is too small had to be counted by eye.
+  
+  * test(hydra): cover the load in cleanup --registrations --json
+  
+  The recordings leave the load out, so nothing noticed when that document lost it. One test had a placeholder left in the directory of its runner.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`33e5e7f`](https://github.com/r5n-labs/clis/commit/33e5e7f) fix: start the platform package of the launcher's own version (#327)
+  <details>
+  <summary>Details</summary>
+
+  Since the launchers start no other program where npm and Bun put the
+  packages, they look for the platform package beside their own first and
+  in their own `node_modules` second. Node looks the other way round, and
+  so does the slower search of the same launchers.
+  </details>
+- [`77b5d86`](https://github.com/r5n-labs/clis/commit/77b5d86) fix(hydra): supervise the runners when the alerts cannot be used (#310)
+  <details>
+  <summary>Details</summary>
+
+  When the alert queue could not be used, the supervisor did nothing at
+  all. A damaged `alerts/queue.json`, a sink that could not be set up or
+  a full disk ended every pass before the first runner was looked at, so
+  runners that were down stayed down.
+  </details>
+- [`0569e21`](https://github.com/r5n-labs/clis/commit/0569e21) fix(hydra): keep cleanup --work away from links and live runners (#309)
+  <details>
+  <summary>Details</summary>
+
+  `hydra cleanup --work` empties the `_work` directory of each stopped runner.
+  It got two things wrong, and both could delete files that are in use:
+  
+  - A linked `_work`. When `_work` was a symbolic link, for example to a larger
+  disk that other programs use as well, everything behind the link was deleted.
+  Such a runner is now left alone, and the command says so: `left alone, _work
+  is a symbolic link: r-1`. The JSON document names these runners in `linked`.
+  - A runner taken for stopped. Only the pid file was asked, so a runner that
+  was started by hand, or whose `.pid` was missing or old, lost its workspace
+  during a job. A runner now counts as running when `run.sh`, `Runner.Listener`
+  or `Runner.Worker` runs from its directory, or when its pid file names a
+  process that did not start after the file was written.
+  
+  Behaviour change: people who link `_work` on purpose have to empty the target
+  themselves.
+  </details>
+- [`3e96e33`](https://github.com/r5n-labs/clis/commit/3e96e33) fix(clikit): escape control characters in failures (#308)
+  <details>
+  <summary>Details</summary>
+
+  * fix(clikit): escape control characters in failures
+  
+  Atlas and Ariadne wrote failures to the terminal as they were, so a
+  control character in a file name, a config value or the output of
+  another program reached the terminal: it could change the window title,
+  move the cursor or hide text. `atlas profiles` did the same with names
+  and descriptions from a project's config, which may come from somebody
+  else's repository.
+  
+  * fix(clikit): escape every control character in a JSON failure
+  
+  JSON escapes only those below U+0020, so U+009D and the like still reached the terminal, and atlas profiles <name> printed them in the profile.
+  </details>
+- [`8c02160`](https://github.com/r5n-labs/clis/commit/8c02160) fix(hydra): keep the old runner files until the new ones are in place (#303)
+  <details>
+  <summary>Details</summary>
+
+  * fix(hydra): keep the old runner files until the new ones are in place
+  
+  `hydra update` deleted the old files of a runner before it put the new
+  ones in place, and it had stopped the runner first. When the second
+  step failed, for example on a full disk, the runner was left with
+  neither version and stayed stopped.
+  
+  * fix(hydra): bring the whole old version back after a stopped update
+  
+  Recovery put back only the old files whose names were missing and deleted the rest, so a second failure left a mix of two versions. A runner in the middle of a swap is no longer started or taken for up to date, and cleanup keeps the version it needs. The failure now also says why a runner stays stopped.
+  
+  * test(hydra): give a cleanup test the programs that it may start
+  
+  Another open pull request makes the cleanup look for running runners, and the test would not compile together with it.
+  </details>
+
+### 🪨 Build
+
+- [`bdd960f`](https://github.com/r5n-labs/clis/commit/bdd960f) build(blood): build with Blood 0.0.29 (#331)
+  <details>
+  <summary>Details</summary>
+
+  The current Blood refuses to work in a checkout that pins an older release,
+  so everyone with an updated toolchain had to override the pin.
+  
+  Taking over a standard descriptor with `std.os.from_raw` needs `std.os.Libc`
+  since 0.0.29. clikit does that to ask the terminal for its width and to put it
+  in raw mode, so every caller up to `main` names the service now.
+  
+  The YAML package has one parse function with options in place of many, and it
+  refuses a byte order mark outside quotes, as YAML 1.2 does. ari therefore
+  refuses such a contract, knowledge entry or pack. What ari writes itself
+  stands in quotes and is read as before.
+  </details>
+
 ## 🐛 3.1.3 (2026-12-29)
 
 ### 🪨 Performance

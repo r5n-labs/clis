@@ -1,0 +1,20 @@
+{
+  "commits": [
+    {
+      "body": "Two tests of Ariadne failed now and then on Linux, most recently in the\nchecks of #321 and #325. Both compare what ari does with the recordings\nof the TypeScript version, and both depended on chance. Only the tests\nchange.",
+      "hash": "5bf41d2",
+      "message": "stop two tests from failing by chance (#330)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "test(ariadne): stop two tests from failing by chance (#330)",
+      "type": "test"
+    }
+  ],
+  "id": "0003-19f9d532",
+  "message": "Tests",
+  "patch": [
+    "@r5n/ariadne"
+  ]
+}

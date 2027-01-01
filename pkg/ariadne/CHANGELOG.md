@@ -1,5 +1,126 @@
 # @r5n/ariadne
 
+## ✨ 0.23.0 (2027-01-01)
+
+### 🪨 Features
+
+- [`9db51d2`](https://github.com/r5n-labs/clis/commit/9db51d2) feat(clikit): print completion scripts for bash, zsh and fish (#325)
+  <details>
+  <summary>Details</summary>
+
+  Every CLI can now print a completion script for bash, zsh and fish: `atlas
+  completions zsh`, and the same for `sis`, `hydra`, `argus` and `ari`. After
+  that, Tab offers commands and options, with their descriptions in zsh and
+  fish, fixed values such as the presets of `argus config preset`, and file
+  names elsewhere.
+  
+  - `clikit` makes the scripts from the tables that already describe the
+  commands for the help and for `--help --json`, so a new command or option is
+  in them without further work. The generator is
+  `pkg/clikit/src/cli/completion/`, one file per shell.
+  - The scripts are static. They call no program, so Tab does not start the
+  CLI, and the one for bash needs no bash-completion and works in the bash 3.2
+  of macOS.
+  - In bash the script leaves file names to readline, which quotes them. So
+  bash also offers file names where a command takes no argument, as after
+  `atlas init`; zsh and fish offer nothing there.
+  - After `atlas run`, Tab offers the commands and files of the shell. Bash
+  offers files only when no command matches, when the word holds a slash, or
+  when it is the whole name of a directory.
+  - Behind a command, Tab offers only options that the command takes, so
+  `--json` only where it is supported, and never `--interactive` or
+  `--version`. Atlas does accept `--version` there, but its scripts do not
+  offer it. Behind `--` no option is offered.
+  - Behind an unknown word or `--` no command is offered, because the programs
+  refuse one there. The exception is `--` directly behind `hydra`, `argus` or
+  `ari`: they take a command there, but Tab does not offer it.
+  - In bash a redirection without a blank, as in `hydra status>lo`, completes a
+  file and not a command.
+  - The `--no-` form of an option is described as what it does, such as `Turn
+  off --push`.
+  - `--home` of Hydra, which its command table does not list, is in its scripts
+  too.
+  - With `--json` the answer is `{ "shell", "script" }`. Another shell than
+  these three is a usage error with exit code 2.
+  - The READMEs say how to set it up. `sis` and `ari` also register their long
+  names.
+  
+  Not covered: the value of an option completes as a file name, also where only
+  a few words are valid, as for `sis version --bump`. A value written directly
+  behind its short option, as in `-oalp`, is not completed. In bash 3.2,
+  `--out=dir` gets a blank behind the slash when somebody took `=` out of
+  `COMP_WORDBREAKS`.
+  
+  Behaviour change: one more command in every CLI, and in the help and `--help
+  --json`. The interactive menus leave it out.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`fc71a47`](https://github.com/r5n-labs/clis/commit/fc71a47) fix(ariadne): let an agent stop after it has written knowledge (#329)
+  <details>
+  <summary>Details</summary>
+
+  When an agent ends its turn, the `stop` hook of ari sends it back to
+  `ari done` if the files changed since the last gates ran. A note
+  written with `ari note --global` counted as such a change, although the
+  agent is told to record there what it learns. The agent then heard that
+  its task "has changes that no gate has passed yet", ran every gate
+  again for the same result, and could use up an attempt of the next
+  stage.
+  </details>
+- [`5c47e46`](https://github.com/r5n-labs/clis/commit/5c47e46) fix(ariadne): hold a finishing commit to the contract that was frozen (#328)
+  <details>
+  <summary>Details</summary>
+
+  Where a project sets `requireTask`, the pre-commit hook `ari scope
+  --staged` accepts a commit that finishes a task when its files lie in
+  the scope of the task. It took that scope from the staged contract
+  without asking whether this is the contract that the task was done
+  under. A scope that was widened after `ari done` therefore let any file
+  through, and only `ari verify` refused it later, at the push or in CI.
+  </details>
+- [`33e5e7f`](https://github.com/r5n-labs/clis/commit/33e5e7f) fix: start the platform package of the launcher's own version (#327)
+  <details>
+  <summary>Details</summary>
+
+  Since the launchers start no other program where npm and Bun put the
+  packages, they look for the platform package beside their own first and
+  in their own `node_modules` second. Node looks the other way round, and
+  so does the slower search of the same launchers.
+  </details>
+
+### 🪨 Tests
+
+- [`5bf41d2`](https://github.com/r5n-labs/clis/commit/5bf41d2) test(ariadne): stop two tests from failing by chance (#330)
+  <details>
+  <summary>Details</summary>
+
+  Two tests of Ariadne failed now and then on Linux, most recently in the
+  checks of #321 and #325. Both compare what ari does with the recordings
+  of the TypeScript version, and both depended on chance. Only the tests
+  change.
+  </details>
+
+### 🪨 Build
+
+- [`bdd960f`](https://github.com/r5n-labs/clis/commit/bdd960f) build(blood): build with Blood 0.0.29 (#331)
+  <details>
+  <summary>Details</summary>
+
+  The current Blood refuses to work in a checkout that pins an older release,
+  so everyone with an updated toolchain had to override the pin.
+  
+  Taking over a standard descriptor with `std.os.from_raw` needs `std.os.Libc`
+  since 0.0.29. clikit does that to ask the terminal for its width and to put it
+  in raw mode, so every caller up to `main` names the service now.
+  
+  The YAML package has one parse function with options in place of many, and it
+  refuses a byte order mark outside quotes, as YAML 1.2 does. ari therefore
+  refuses such a contract, knowledge entry or pack. What ari writes itself
+  stands in quotes and is read as before.
+  </details>
+
 ## ✨ 0.22.0 (2026-12-30)
 
 ### 🪨 Features
