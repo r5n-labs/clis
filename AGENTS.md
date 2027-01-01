@@ -25,6 +25,7 @@ Keep this file under 150 lines. Detail that only one package needs belongs in th
 | Test a CLI or `clikit` | `sh scripts/test.sh <package>`, such as `sh scripts/test.sh atlas`; `-k export:` for one area |
 | Test the scripts, the workflows and the documents | `sh scripts/test.sh repository` |
 | Check file sizes | `sh scripts/file-size.sh` |
+| Write or compare a CLI's command-line contract | `sh scripts/contract.sh <cli> [--check | --against <git-ref>]` |
 | Preview a diff's argus checks (no model call) | `npx argus run --dry-run --base <rev>` |
 | Lint workflows | `actionlint` |
 | Run the sisyphus that releases this repository, the argus that reviews it or the ari that tracks its tasks | `npx sis <command>`, `npx argus <command>`, `npx ari <command>`: the published versions that `package.json` pins, not the sources in `pkg/` |
