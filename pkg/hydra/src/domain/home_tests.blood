@@ -100,3 +100,24 @@ test "home: absolute paths fold dots and keep the root" {
     assert parent_of("/a") == "/"
     assert base_name("/a/b/") == "b"
 }
+
+test "home: paths read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let full = absolute_path(text.clone())
+    assert full.starts_with("/") && !full.is_empty()
+    assert parent_of(text.clone()).starts_with("/")
+    let _ = base_name(text.clone())
+    let _ = resolve_state_path(text.clone(), t.utf8(40))
+    let _ = resolve_state_path("/work/.hydra", text.clone())
+    let _ = try resolve_home([text.clone()], .Some(t.utf8(40)), t.utf8(40))
+    let _ = try resolve_home(["status"], .Some(text.clone()), t.utf8(40))
+    let _ = try resolve_home(["--home=$text"], .None, t.utf8(40))
+    let _ = try resolve_home([text.clone(), "--"], .Some(""), t.utf8(40))
+    for path in ["", ".", "..", "/", "//", "~", "~/", "~//", "/a/../../b", "\u{feff}", "a\u{0}b", "a\r\nb", "日本語/../é"] {
+        let _ = absolute_path(path)
+        let _ = parent_of(path)
+        let _ = base_name(path)
+        let _ = resolve_state_path(path, "r")
+        let _ = resolve_state_path("/srv/fleet", path)
+    }
+}

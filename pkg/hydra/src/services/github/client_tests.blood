@@ -379,3 +379,76 @@ test "github: the gh login needs neither openssl nor curl on PATH" {
         assert read_once(t.path(), vars, "GET") == "ok"
     }
 }
+
+test "github: answers, headers, links and rate limits read any text" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Clock.Test } {
+        let roots = ["https://api.github.com", "http://127.0.0.1:1/api/v3", "https://api.github.com/", "https://x", "https://例え.jp/é/"]
+        let numbers: [f64; 8] = [std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY, -1.0, 0.0, 0.5, 61.0, 1e300]
+        assert parse_http_answer("HTTP/1.1 200 OK\r\n\r\n{}").is_some()
+        let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+        let _ = parse_http_answer(text.clone())
+        let _ = answer_message(text)
+        let _ = next_link(text)
+        let _ = is_entity_tag(text)
+        let _ = scrub(text, if t.bool() { t.utf8(12) } else { "" })
+        let _ = without_token_shapes(text)
+        let _ = with_page_size(text)
+        let _ = curl_quote(text)
+        let root = roots[t.pick(roots.len())].clone()
+        let _ = api_url(root, text)
+        let _ = display_path(root, text)
+        let _ = is_beneath(root, text)
+        let answer = HttpAnswer {
+            status: t.pick(600),
+            headers: [("link", text.clone()), ("etag", text.clone()), ("retry-after", text.clone()), ("x-ratelimit-remaining", text.clone()), ("x-ratelimit-reset", text.clone())],
+            body: text.clone(),
+        }
+        let _ = header(answer, "link")
+        let _ = number_header(answer, "retry-after")
+        let _ = rate_limit(answer)
+        let _ = rate_limit_detail(answer)
+        let _ = ms_of(numbers[t.pick(numbers.len())])
+        let label = RequestLabel { operation: "Read", method: "GET", path: "/a" }
+        let _ = try answer_document(answer, label)
+        for text in [
+            "",
+            "HTTP/1.1 200 OK\r\n\r\n{}",
+            "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\n\r\n{}",
+            "HTTP/1.1 200\r\n",
+            "HTTP/1.1 200",
+            "HTTP/1.1 200 OK\nX: y\n",
+            "HTTP/1.1 200 OK\nX: y\n\nbody",
+            "HTTP/1.1 99999999999999999999 OK\n\n",
+            "HTTP/1.1 200 OK\n: v\n\n",
+            "HTTP/1.1 200 OK\nX: é\n\n",
+            "<html>not json</html>",
+            "{\"message\":\"cut off",
+            "{\"message\":\"Bearer fixture-token-value refused; ghs_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa too\"}",
+            "{\"message\":\"<html>\"}",
+        ] {
+            let _ = parse_http_answer(text)
+            let _ = answer_message(text)
+            let _ = next_link(text)
+            let _ = is_entity_tag(text)
+            let _ = scrub(text, "fixture-token-value")
+            let _ = without_token_shapes(text)
+            let _ = with_page_size(text)
+        }
+        let header_cases: Vec<Vec<(str, str)>> = [
+            [("retry-after", "2")].to_vec(),
+            [("retry-after", " "), ("retry-after", "61")].to_vec(),
+            [("retry-after", "1e300"), ("x-ratelimit-remaining", "0")].to_vec(),
+            [("x-ratelimit-remaining", "0"), ("x-ratelimit-reset", "9223372036")].to_vec(),
+            [("x-ratelimit-remaining", "0"), ("x-ratelimit-reset", "9223372037")].to_vec(),
+            [("x-ratelimit-remaining", "0"), ("x-ratelimit-reset", "1e300")].to_vec(),
+            [("x-ratelimit-remaining", "0"), ("x-ratelimit-reset", "-1")].to_vec(),
+        ]
+        for status in [403u64, 429, 500, 200] {
+            for headers in header_cases {
+                let answer = HttpAnswer { status, headers: headers.clone(), body: "" }
+                let _ = rate_limit(answer)
+                let _ = rate_limit_detail(answer)
+            }
+        }
+    }
+}

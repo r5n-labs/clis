@@ -77,3 +77,23 @@ test "config: a record outside its profile's directory is a moved runner" {
     assert f.message == "Runner web-1 is recorded in /old/web-1, but profile \"web\" keeps its runners in /srv/runners"
     assert f.hint == "Restore the profile's directory in config.json, or move the runner directory to /srv/runners/web-1"
 }
+
+test "config: runner rules read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(80)) } else { t.utf8(80) }
+    let _ = js_number(text)
+    let _ = runner_count_problem(text)
+    let _ = runner_prefix_problem(text)
+    let count = try parse_runner_count(text)
+    assert count.is_ok() || count.is_err()
+    let prefix = try parse_runner_prefix(text)
+    assert prefix.is_ok() || prefix.is_err()
+    for text in ["", "0", "-1", "1.5", "1e300", "-1e300", "9007199254740991", "9007199254740992", "18446744073709551616", "-9223372036854775809", "0x10", "0xffffffffffffffffffff", "+5", ".5e1", "5.", " 4 ", "\u{a0}6\n", "日本語", "a\u{0}b"] {
+        let _ = js_number(text)
+        let _ = runner_count_problem(text)
+        let _ = runner_prefix_problem(text)
+        let count = try parse_runner_count(text)
+        assert count.is_ok() || count.is_err()
+        let prefix = try parse_runner_prefix(text)
+        assert prefix.is_ok() || prefix.is_err()
+    }
+}

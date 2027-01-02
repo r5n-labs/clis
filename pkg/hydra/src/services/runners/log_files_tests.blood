@@ -1,0 +1,40 @@
+namespace hydra
+
+test "runner: logs of a runner read any bytes and keep the last lines" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let directory = "/srv/runner"
+        let path = std.path.join(directory, "_diag/Runner_1.log")
+        std.sys.Fs.make_dir_all(std.path.join(directory, "_diag"))?
+        let bytes = if seed % 2 == 0 { t.bytes(300) } else { std.bytes.of_str(t.utf8(300)) }
+        std.sys.Fs.write(path, bytes)?
+        let files = runner_log_files(directory)?
+        assert files.len() == 1 && files[0].kind == .Runner && files[0].name == "Runner_1.log"
+        let content = std.text.from_utf8_lossy(std.sys.Fs.read(path)?)
+        let count = t.draw<u64>()
+        let tail = tail_lines(content, count)
+        if count == 0 { assert tail.is_empty() }
+        let _ = format_file_size(t.draw<u64>())
+        let name = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(60)) } else { t.utf8(60) }
+        let _ = log_kind(name)
+        let _ = tail_lines(std.text.from_utf8_lossy(bytes), t.draw<u64>())
+        if seed == 0 {
+            let long = "x".repeat(100_000)
+            std.sys.Fs.write(path, std.bytes.of_str(long))?
+            let files = runner_log_files(directory)?
+            assert files[0].size == 100_000
+            let read = std.text.from_utf8_lossy(std.sys.Fs.read(path)?)
+            assert tail_lines(read, 1) == "x".repeat(100_000)
+            for name in ["Runner_1.log", "Worker_1.log", "Runner_.log", "Runner_1.log.tmp", "xRunner_1.log", "", "日本語.log"] {
+                let _ = log_kind(name)
+            }
+            for size in [0u64, 1, 1023, 1024, 1048575, 1073741824, std.u64.MAX] {
+                assert !format_file_size(size).is_empty()
+            }
+            let cuts: Vec<Vec<u8>> = [Vec.new<u8>(), [195u8].to_vec(), [226u8, 130].to_vec(), [240u8, 159].to_vec(), [255u8].to_vec(), [0u8].to_vec(), std.bytes.of_str("\u{feff}")]
+            for cut in cuts {
+                let text = std.text.from_utf8_lossy(cut)
+                assert tail_lines(text, 1).len() <= 3 * cut.len()
+            }
+        }
+    }
+}

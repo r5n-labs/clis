@@ -81,6 +81,7 @@ priv fn deliver_alerts(mut queue: AlertQueue, flush: bool) needs { std.sys.Fs, s
 priv fn retry_delay(attempts: u64) -> i64 {
     let delay = BASE_RETRY_MS
     for _ in 1..attempts {
+        if delay == MAX_RETRY_MS { break }
         delay = std.num.min(delay * 2, MAX_RETRY_MS)
     }
     delay

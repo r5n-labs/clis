@@ -119,3 +119,24 @@ test "runner: downloads at the same time publish one complete version" {
         assert names_in(std.path.join(root, "shared"))? == ["github"]
     }
 }
+
+test "runner: release answers read any JSON and tag" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let _ = read_release(parse_json(text.clone()))
+    let _ = is_release_version(text)
+    for text in [
+        "{\"tag_name\":\"v1.2.3\",\"assets\":[{\"name\":\"a\",\"digest\":\"sha256:ABC\"}]}",
+        "{\"tag_name\":\"v\",\"assets\":[]}",
+        "{\"tag_name\":1}",
+        "{\"assets\":1}",
+        "{\"tag_name\":\"v1.2.3.4\"}",
+        "{\"tag_name\":\"v1.2.3\",\"assets\":[{\"name\":1,\"digest\":\"sha256:x\"},{\"name\":\"a\",\"digest\":\"sha512:x\"}]}",
+    ] {
+        let _ = read_release(parse_json(text))
+        let _ = is_release_version(text)
+    }
+    for tag in ["1.2.3", "v1.2.3", "1.2", "1.2.3.4", "", "1..2", "a.b.c", "1.2.3-rc1", "1.2.3\n"] {
+        let _ = is_release_version(tag)
+    }
+    assert read_release(parse_json("{\"tag_name\":\"v1.2.3\"}")).is_some()
+}

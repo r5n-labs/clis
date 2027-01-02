@@ -181,3 +181,77 @@ test "config: a good profile constant parses" {
     let c = parsed(with_profile(GOOD_PROFILE))?
     assert c.profiles[0].url == "https://github.com/r5n-labs/clis"
 }
+
+test "config: reads any config.json bytes and writes JSON back" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/srv/state")?
+        let bytes = if seed % 2 == 0 { t.bytes(160) } else { std.bytes.of_str(t.utf8(160)) }
+        std.sys.Fs.write("/srv/state/config.json", bytes)?
+        let outcome = try load_config("/srv/state")
+        assert outcome.is_ok() || outcome.is_err()
+        let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(80)) } else { t.utf8(80) }
+        let value: std.json.Value = match t.pick(4) {
+            0 => jstr(text),
+            1 => jbool(t.bool()),
+            2 => jnum(t.pick(1_000_000)),
+            _ => from_members([("k", jstr(text)), ("n", jnum(t.pick(1_000_000)))]),
+        }
+        let written = json_text(value)
+        let .Some(back) = parse_json(written) else { assert false; return }
+        assert std.json.encode(back) == std.json.encode(value)
+        if seed == 0 {
+            let deep = "[".repeat(200)
+            deep.push("]".repeat(200))
+            let bytes_cases: Vec<Vec<u8>> = [
+                Vec.new<u8>(),
+                [195u8].to_vec(),
+                [226u8, 130].to_vec(),
+                [240u8, 159].to_vec(),
+                [255u8].to_vec(),
+                [0u8].to_vec(),
+                std.bytes.of_str("\u{feff}{}"),
+                std.bytes.of_str("{}\r\n"),
+                std.bytes.of_str("{\"profiles\":{},\"profiles\":{}}"),
+                std.bytes.of_str("{\"runners\":$deep}"),
+                std.bytes.of_str("{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"d\",\"os\":\"osx\",\"provider\":\"github\",\"numberOfMachines\":18446744073709551616}}}"),
+            ]
+            for bytes in bytes_cases {
+                std.sys.Fs.write("/srv/state/config.json", bytes)?
+                let outcome = try load_config("/srv/state")
+                assert outcome.is_ok() || outcome.is_err()
+            }
+            let deep_arr = "[".repeat(200)
+            deep_arr.push("]".repeat(200))
+            let deep_obj = "{\"a\":".repeat(200)
+            let longarg = "a".repeat(10_000)
+            let text_cases: Vec<str> = [
+                "",
+                "\u{feff}{}",
+                "{}\r\n",
+                "{\"profiles\":{},\"profiles\":{}}",
+                "{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"d\",\"os\":\"osx\",\"provider\":\"github\"}},\"profiles\":{\"b\":{}}}",
+                "{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"d\",\"os\":\"osx\",\"provider\":\"github\",\"numberOfMachines\":1e300}}}",
+                "{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"d\",\"os\":\"osx\",\"provider\":\"github\",\"numberOfMachines\":-1e300}}}",
+                "{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"d\",\"os\":\"osx\",\"provider\":\"github\",\"numberOfMachines\":1e-999}}}",
+                "{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"d\",\"os\":\"osx\",\"provider\":\"github\",\"numberOfMachines\":9007199254740991.5}}}",
+                "{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"d\",\"os\":\"osx\",\"provider\":\"github\",\"jobHooks\":$deep_obj}}}",
+                "{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"$deep_arr\",\"os\":\"osx\",\"provider\":\"github\"}}}",
+                "{\"profiles\":{\"a\":{\"url\":\"u\",\"name\":\"r\",\"directory\":\"d\",\"os\":\"osx\",\"provider\":\"github\",\"labels\":\"\\u0000\"}}}",
+                "{\"cleanup\":{\"auto\":true,\"intervalHours\":1e300,\"olderThanDays\":-1e300,\"lastRun\":\"1677-09-21T00:12:43.145224192Z\",\"targets\":[]}}",
+                "{\"cleanup\":{\"intervalHours\":-1e300,\"olderThanDays\":0.0}}",
+                "{\"credentials\":{\"mode\":\"app\",\"appId\":1e300,\"installationId\":-1e300,\"privateKeyPath\":\"/k\"}}",
+                "{\"alerts\":{\"command\":{\"argv\":[\"/x\",\"$deep_arr\"]}}}",
+                "{\"alerts\":{\"command\":{\"argv\":[\"/x\",\"$longarg\"]}}}",
+                "{\"alerts\":{\"discord\":{\"botTokenFile\":\"/b\",\"channelId\":\"1234567890123456\"}}}",
+                "{\"alerts\":{\"discord\":{\"webhookFile\":\"/w\",\"webhookFile\":\"/w2\"}}}",
+                "{\"runners\":[{\"id\":\"r\",\"profile\":\"p\",\"directory\":\"/d\",\"agentId\":1e300}]}",
+                "{\"runners\":[{\"id\":\"r\",\"profile\":\"p\",\"directory\":\"/d\",\"desired\":\"running\",\"desired\":\"stopped\"}]}",
+                "{\"profiles\":{},\"runners\":$deep_arr}",
+            ]
+            for text in text_cases {
+                let outcome = try parse_config("/srv/state", text)
+                assert outcome.is_ok() || outcome.is_err()
+            }
+        }
+    }
+}

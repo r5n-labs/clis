@@ -57,3 +57,14 @@ test "home: the working directory's .hydra counts only with a regular config.jso
         assert working_directory_home(std.path.join(other, ".hydra"), other).is_none()
     }
 }
+
+test "home: other homes read any config bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let home = "/srv/other"
+        std.sys.Fs.make_dir_all(home)?
+        let bytes = if seed % 2 == 0 { t.bytes(160) } else { std.bytes.of_str(t.utf8(160)) }
+        std.sys.Fs.write(std.path.join(home, "config.json"), bytes)?
+        let _ = recorded_runner_names(home)
+        let _ = home_counts(home)
+    }
+}

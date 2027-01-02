@@ -136,3 +136,23 @@ test "reconcile: names sort as localeCompare with numeric order sorts them" {
         close_recording(r)?
     }
 }
+
+test "reconcile: comparisons and names read any text" (seed: u64, mut t: std.Tape) {
+    let name = t.utf8(30)
+    let given = ComparisonInput {
+        elsewhere: [t.utf8(20)],
+        elsewhere_unreadable: t.bool(),
+        github: [at_github(t.draw<u64>() % 1_000_000, name.clone(), t.utf8(12), t.bool())],
+        local: [here("id", [name.clone(), t.utf8(20)], if t.bool() { .Some(t.pick(1000)) } else { .None }, t.bool())],
+        prefixes: [t.utf8(12)],
+        protected_names: [t.utf8(12)],
+    }
+    let rows = compare_runners(given)
+    let _ = scope_load(rows)
+    let _ = compare_names(name.clone(), t.utf8(30))
+    let _ = is_managed_name(name, [t.utf8(12)])
+    for text in ["", "日本語", "a\u{0}b", "a\r\nb", "\u{feff}", "99999999999999999999999"] {
+        assert compare_names(text, text) == .Equal
+        let _ = is_managed_name(text, [text.clone()])
+    }
+}

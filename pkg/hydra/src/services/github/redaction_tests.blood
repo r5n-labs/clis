@@ -18,3 +18,20 @@ test "github: a detail is one line of at most 200 characters without control cha
     assert scrub("${"x".repeat(199)}😀", "") == "x".repeat(199)
     assert scrub("${"x".repeat(198)}😀y", "") == "${"x".repeat(198)}😀"
 }
+
+test "github: details and tokens read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let token = if t.bool() { t.utf8(20) } else { "" }
+    let cleaned = scrub(text.clone(), token)
+    assert utf16_len(cleaned) <= MAX_DETAIL_LENGTH
+    let _ = without_token_shapes(text)
+    if seed == 0 {
+        let long = "a".repeat(10_000)
+        let short = "a".repeat(19)
+        for text in ["", "ghs_$long", "github_pat_$long", "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOjF9.c2ln-_x!", "日本語", "ghs_\u{0}", "x ghs_$short"] {
+            let cleaned = scrub(text, "token")
+            assert utf16_len(cleaned) <= MAX_DETAIL_LENGTH
+            let _ = without_token_shapes(text)
+        }
+    }
+}

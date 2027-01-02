@@ -127,3 +127,95 @@ test "alert: a sink that refused stays stopped for the other version, and the qu
         assert !is_same_signature(bot, r#"[{"channelId":"2","botTokenFile":"/b"},"2:3"]"#)
     }
 }
+
+test "alert: a queue file reads any bytes and writes the same" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/srv/state/alerts")?
+        let bytes = if seed % 2 == 0 { t.bytes(240) } else { std.bytes.of_str(t.utf8(240)) }
+        std.sys.Fs.write(alert_queue_path("/srv/state"), bytes)?
+        let outcome = try load_queue("/srv/state")
+        assert outcome.is_ok() || outcome.is_err()
+        let state = QueueState {
+            messages: [QueuedMessage {
+                attempts: t.pick(1000),
+                created_at: t.int_span(-MAX_TIME_MS, MAX_TIME_MS),
+                error: if t.bool() { .Some(t.utf8(20)) } else { .None },
+                held: t.bool(),
+                id: t.utf8(20),
+                items: [DigestItem { count: t.pick(1000), profile: t.utf8(20), reason: .Test }],
+                is_digest: t.bool(),
+                next_attempt_at: t.int_span(-MAX_TIME_MS, MAX_TIME_MS),
+                sink: .Command,
+                text: t.utf8(40),
+            }],
+            reasons: [("a/test", ReasonEntry { alert: Alert { reason: .Test, detail: t.utf8(20), profile: t.utf8(20), runner: t.utf8(20) }, first_repeat_at: .Some(t.int_span(-MAX_TIME_MS, MAX_TIME_MS)), repeats: t.pick(1000), sent_at: t.int_span(-MAX_TIME_MS, MAX_TIME_MS) })],
+            stopped: [(.Command, SinkStop { at: t.int_span(-MAX_TIME_MS, MAX_TIME_MS), detail: t.utf8(20), signature: t.utf8(20), status: t.pick(1000) })],
+            windows: [(.Command, SinkWindow { sent: t.pick(1000), start: t.int_span(-MAX_TIME_MS, MAX_TIME_MS) })],
+        }
+        let written = std.json.encode(state_json(state))
+        let .Some(doc) = parse_json(written.clone()) else { assert false; return }
+        let .Some(back) = state_in(doc) else { assert false; return }
+        assert std.json.encode(state_json(back)) == written
+        if seed == 0 {
+            let deep = "[".repeat(200)
+            deep.push("]".repeat(200))
+            let byte_cases: Vec<Vec<u8>> = [
+                Vec.new<u8>(),
+                [195u8].to_vec(),
+                [226u8, 130].to_vec(),
+                [240u8, 159].to_vec(),
+                [255u8].to_vec(),
+                [0u8].to_vec(),
+                std.bytes.of_str("\u{feff}{\"messages\":[],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}"),
+                std.bytes.of_str("{\"messages\":[],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}\r\n"),
+                std.bytes.of_str("{\"messages\":$deep,\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}"),
+                std.bytes.of_str("{\"messages\":[],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{},\"version\":2}"),
+            ]
+            for bytes in byte_cases {
+                std.sys.Fs.write(alert_queue_path("/srv/state"), bytes)?
+                let outcome = try load_queue("/srv/state")
+                assert outcome.is_ok() || outcome.is_err()
+            }
+            let refused_cases = [
+                r#"{"messages":[{"attempts":0,"createdAt":1e300,"id":"m","items":[],"kind":"alert","nextAttemptAt":1,"sink":"command","text":"t"}],"reasons":{},"stopped":{},"version":2,"windows":{}}"#,
+                r#"{"messages":[{"attempts":0,"createdAt":-1e300,"id":"m","items":[],"kind":"alert","nextAttemptAt":1,"sink":"command","text":"t"}],"reasons":{},"stopped":{},"version":2,"windows":{}}"#,
+                r#"{"messages":[{"attempts":0,"createdAt":1,"id":"m","items":[],"kind":"alert","nextAttemptAt":9223372036855,"sink":"command","text":"t"}],"reasons":{},"stopped":{},"version":2,"windows":{}}"#,
+                r#"{"messages":[],"reasons":{"a/test":{"alert":{"reason":"test"},"firstRepeatAt":1e300,"repeats":0,"sentAt":1}},"stopped":{},"version":2,"windows":{}}"#,
+                r#"{"messages":[],"reasons":{"a/test":{"alert":{"reason":"test"},"repeats":0,"sentAt":-1e300}},"stopped":{},"version":2,"windows":{}}"#,
+                r#"{"messages":[],"reasons":{},"stopped":{"command":{"at":9223372036855,"detail":"d","signature":"s","status":500}},"version":2,"windows":{}}"#,
+                r#"{"messages":[],"reasons":{},"stopped":{},"version":2,"windows":{"command":{"sent":1,"start":-1e300}}}"#,
+            ]
+            for text in refused_cases {
+                std.sys.Fs.write(alert_queue_path("/srv/state"), std.bytes.of_str(text))?
+                let refused = match (try load_queue("/srv/state")) {
+                    .Ok(_) => false,
+                    .Err(f) => f.tag == "Error" && f.message.contains("damaged"),
+                }
+                assert refused
+            }
+            let text_cases: Vec<str> = [
+                "",
+                "null",
+                "[]",
+                "{",
+                "\u{feff}{\"messages\":[],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}",
+                "{\"messages\":[],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}\r\n",
+                "{\"version\":1,\"messages\":\"anything\"}",
+                "{\"messages\":$deep,\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}",
+                "{\"messages\":[],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{},\"version\":2}",
+                "{\"messages\":[{\"attempts\":9007199254740991,\"createdAt\":5,\"id\":\"m\",\"items\":[{\"count\":9007199254740991,\"reason\":\"test\"}],\"kind\":\"alert\",\"nextAttemptAt\":5,\"sink\":\"command\",\"text\":\"t\"}],\"reasons\":{},\"stopped\":{},\"version\":2,\"windows\":{}}",
+            ]
+            for text in text_cases {
+                std.sys.Fs.write(alert_queue_path("/srv/state"), std.bytes.of_str(text))?
+                match (try load_queue("/srv/state")) {
+                    .Ok(state) => {
+                        let written = std.json.encode(state_json(state))
+                        let .Some(doc) = parse_json(written) else { assert false; return }
+                        assert state_in(doc) is .Some(_)
+                    },
+                    .Err(_) => {},
+                }
+            }
+        }
+    }
+}

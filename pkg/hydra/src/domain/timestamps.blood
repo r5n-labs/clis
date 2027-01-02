@@ -1,6 +1,8 @@
 namespace hydra
 
 priv const MS_PER_NS: u32 = 1_000_000
+/// The last millisecond that a `std.time.Timestamp`, which counts nanoseconds, can tell.
+priv const MAX_TIME_MS: i64 = 9_223_372_036_854
 
 /// `at` as JavaScript's `toISOString()` writes it.
 priv fn iso_time(at: std.time.Timestamp) -> str {
@@ -22,7 +24,7 @@ priv fn padded(n: u64, width: u64) -> str {
     out
 }
 
-/// The time `ms` milliseconds after 1970 as `iso_time` writes it.
+/// The time `ms` milliseconds after 1970 as `iso_time` writes it, or the nearest that it can tell.
 priv fn iso_ms(ms: i64) -> str {
-    iso_time(std.time.Timestamp { ns: ms * MS_PER_NS.to_i64() })
+    iso_time(std.time.Timestamp { ns: std.i64.saturating_mul(ms, MS_PER_NS.to_i64()) })
 }

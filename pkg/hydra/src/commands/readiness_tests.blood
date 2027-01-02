@@ -1,0 +1,11 @@
+namespace hydra
+
+test "command: a time option of any length stays below the longest time" (seed: u64, mut t: std.Tape) {
+    for unit in [1_000i64, 60_000] {
+        let count = t.int_span(1, std.i64.MAX)
+        let ms = milliseconds(count, unit)
+        assert ms == LONGEST_MS || ms == count * unit
+        assert milliseconds(1, unit) == unit
+        assert milliseconds(std.i64.MAX, unit) == LONGEST_MS
+    }
+}

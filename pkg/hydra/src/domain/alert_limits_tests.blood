@@ -1,0 +1,31 @@
+namespace hydra
+
+test "alert: limits read any time and count that the queue file can hold" (seed: u64, mut t: std.Tape) {
+    let alert = Alert { reason: .Test, profile: t.utf8(20) }
+    let entry = ReasonEntry {
+        alert: alert.clone(),
+        first_repeat_at: if t.bool() { .Some(t.int_span(-MAX_TIME_MS, MAX_TIME_MS)) } else { .None },
+        repeats: t.pick(MAX_SAFE_INTEGER),
+        sent_at: t.int_span(-MAX_TIME_MS, MAX_TIME_MS),
+    }
+    assert_limits_hold(entry, t.int_span(-MAX_TIME_MS, MAX_TIME_MS))
+    for sent_at in [-MAX_TIME_MS, 0, MAX_TIME_MS] {
+        for now in [-MAX_TIME_MS, 0, MAX_TIME_MS] {
+            assert_limits_hold(ReasonEntry { alert: alert.clone(), repeats: MAX_SAFE_INTEGER, sent_at }, now)
+        }
+    }
+}
+
+/// An alert is held back exactly while the window of its reason is open, and no repeat gets lost.
+priv fn assert_limits_hold(entry: ReasonEntry, now: i64) {
+    let is_open = now < entry.sent_at + REASON_WINDOW_MS
+    let admitted: Vec<(str, ReasonEntry)> = [(reason_key(entry.alert), entry.clone())]
+    match admit_alert(mut admitted, entry.alert, now) {
+        .Some(a) => assert !is_open && a.count == entry.repeats + 1,
+        .None => assert is_open && admitted[0].1.repeats == entry.repeats + 1,
+    }
+    let due: Vec<(str, ReasonEntry)> = [(reason_key(entry.alert), entry.clone())]
+    let sent = due_repeats(mut due, now)
+    assert sent.len() == if !is_open && entry.repeats > 0 { 1 } else { 0 }
+    assert has_window_ended(.Some(SinkWindow { sent: 1, start: entry.sent_at }), now) == (now >= entry.sent_at + SINK_WINDOW_MS)
+}

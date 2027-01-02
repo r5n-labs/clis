@@ -51,3 +51,34 @@ test "runner: every directory of a profile is listed with what it says about its
         assert !is_runner_busy(std.path.join(root, "runners/r-2"))?
     }
 }
+
+test "runner: .runner files read any text and bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let directory = "/srv/runner"
+        std.sys.Fs.make_dir_all(directory)?
+        let path = std.path.join(directory, RUNNER_FILE)
+        let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+        let found = parse_registration(text.clone())
+        assert found.name.len() <= text.len() + 7
+        let bytes = if seed % 2 == 0 { t.bytes(120) } else { std.bytes.of_str(t.utf8(120)) }
+        std.sys.Fs.write(path, bytes)?
+        let disk = read_registration(directory)
+        assert disk.name.len() <= 7 + 120
+        if seed == 0 {
+            let deep = "{\"a\":".repeat(200)
+            for text in [
+                "",
+                "\u{feff}{\"agentId\":7,\"agentName\":\"a\"}",
+                "\u{feff}",
+                "{\"agentId\":1e300,\"agentName\":\"a\"}",
+                "{\"agentId\":9007199254740992,\"agentName\":\"a\"}",
+                "{\"agentName\":\"a\\u0000b\"}",
+                "{\"agentName\":\"a\\r\\nb\"}",
+                deep,
+                "{\"agentName\":\"日本語\"}",
+            ] {
+                let _ = parse_registration(text)
+            }
+        }
+    }
+}

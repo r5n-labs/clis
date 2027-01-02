@@ -262,3 +262,12 @@ test "runner: an update for a GitHub App without openssl or curl changes nothing
 test "runner: a removal for a GitHub App without openssl or curl changes nothing" {
     provide { std.sys.Host, clikit.Sys.Live, Groups.Live } { assert_needs_app_programs(step("remove", "r-1"))? }
 }
+
+test "runner: registration token answers read any JSON" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let _ = read_runner_token(parse_json(text))
+    for text in ["{\"token\":\"t\"}", "{\"token\":\" \"}", "{\"token\":1}", "{\"token\":\"\"}", "{}", "[]", "null"] {
+        let _ = read_runner_token(parse_json(text))
+    }
+    assert read_runner_token(parse_json("{\"token\":\"t\"}")).is_some()
+}

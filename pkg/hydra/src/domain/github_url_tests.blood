@@ -39,3 +39,29 @@ test "github: a URL names a repository or an organisation as in TypeScript" {
         close_recording(r)?
     }
 }
+
+test "github: URLs read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    for url in [text.clone(), "https://github.com/$text", "https://github.com/a/$text", "http://www.github.com/$text/$text"] {
+        let parsed = try parse_github_url(url)
+        assert parsed.is_ok() || parsed.is_err()
+        match parsed {
+            .Ok(target) => {
+                assert !describe_target(target).is_empty()
+                let _ = runners_path(target)
+            },
+            .Err(_) => {},
+        }
+    }
+    for url in [
+        "https://github.com/日本語/é.git",
+        "https://github.com/a/b.git.git",
+        "https://github.com/a\u{0}b/c",
+        "https://github.com/a\r\nb/c",
+        "https://github.com/%zz/x",
+        "https://github.com//a//b//",
+        "https://github.com/a/b/c/d/e",
+    ] {
+        let _ = try parse_github_url(url)
+    }
+}

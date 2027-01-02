@@ -70,3 +70,22 @@ test "supervise: the restart policy gives the verdicts and tracks of TypeScript"
         close_recording(r)?
     }
 }
+
+test "supervise: the restart policy reads any track and time" (seed: u64, mut t: std.Tape) {
+    let track = Track {
+        failures: t.pick(MAX_SAFE_INTEGER),
+        next_attempt_at: t.int_span(-MAX_TIME_MS, MAX_TIME_MS),
+        restarts: [t.int_span(-MAX_TIME_MS, MAX_TIME_MS), t.int_span(-MAX_TIME_MS, MAX_TIME_MS)],
+        crash_loop_until: if t.bool() { .Some(t.int_span(-MAX_TIME_MS, MAX_TIME_MS)) } else { .None },
+        up_since: if t.bool() { .Some(t.int_span(-MAX_TIME_MS, MAX_TIME_MS)) } else { .None },
+    }
+    let now = t.int_span(-MAX_TIME_MS, MAX_TIME_MS)
+    let (up, healthy) = observe(track, true, now, default_restart())
+    assert healthy == .Healthy && up.up_since.is_some()
+    let (down, verdict) = observe(track, false, now, default_restart())
+    match verdict {
+        .Restart => assert down.next_attempt_at > now && down.failures > 0,
+        .CrashLoop => assert down.crash_loop_until is .Some(_),
+        _ => {},
+    }
+}

@@ -119,3 +119,31 @@ test "config: saved profiles carry absolute directories and their unknown keys" 
         assert member_keys(raw) == ["url", "name", "directory", "os", "provider", "custom"]
     }
 }
+
+test "config: what a save writes reads back the same" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Host } {
+        let tdir = std.r#test.TempDir.with_prefix("hydra-config")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let deep_home = std.path.join(tdir.path(), "deep")
+        let deep_path = std.path.join(deep_home, "config.json")
+        let deep = "{\"a\":".repeat(300)
+        let closing = "}".repeat(300)
+        put(deep_path, "{\"profiles\":{},\"deep\":${deep}null${closing}")?
+        let _ = try load_config(deep_home)
+        let _ = try set_config_key(deep_home, "x", jstr("y"))
+        let home = std.path.join(tdir.path(), "state")
+        let path = std.path.join(home, "config.json")
+        set_config_key(home, "x", jstr("y"))?
+        let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+        let value: std.json.Value = match t.pick(4) {
+            0 => jstr(text),
+            1 => jbool(t.bool()),
+            2 => jnum(t.pick(1_000_000)),
+            _ => from_members([("k", jstr(text)), ("n", jnum(t.pick(1_000_000)))]),
+        }
+        set_config_key(home, "probe", value)?
+        let doc = parse_json(text_at(path)) ?? .Null
+        assert member(doc, "probe") == .Some(value)
+        assert (try load_config(home)) is .Ok(_)
+    }
+}
