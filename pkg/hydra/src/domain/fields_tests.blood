@@ -1,0 +1,29 @@
+namespace hydra
+
+test "config: field checks read any text and JSON number" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(80)) } else { t.utf8(80) }
+    let trimmed = js_trim(text)
+    assert trimmed.len() <= text.len()
+    assert utf16_len(text) <= text.len()
+    let _ = is_blank(text)
+    let _ = has_control(text)
+    let _ = is_digits(text)
+    let _ = is_segment(text)
+    let doc = parse_json("{\"n\":$text}") ?? .Null
+    let number = member(doc, "n") ?? .Null
+    let _ = safe_integer(number)
+    let _ = safe_integer_at_least(number, 1)
+    for text in ["", "\u{feff}", "\u{feff}{}", "a\u{0}b", "a\r\nb", "  \u{a0}\u{2028}x\u{3000} ", "日本語"] {
+        let _ = js_trim(text)
+        let _ = is_blank(text)
+        let _ = has_control(text)
+        let _ = is_digits(text)
+        let _ = is_segment(text)
+    }
+    for number in ["0", "-0", "1", "1.5", "1e300", "-1e300", "9007199254740991", "9007199254740992", "18446744073709551616", "-9223372036854775809", "1e-999"] {
+        let doc = parse_json("{\"n\":$number}") ?? .Null
+        let value = member(doc, "n") ?? .Null
+        let _ = safe_integer(value)
+        let _ = safe_integer_at_least(value, 0)
+    }
+}

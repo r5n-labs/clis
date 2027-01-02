@@ -257,3 +257,25 @@ test "runner: the newest log of the wanted kind is picked, else the newest of al
         assert pick_log_file(runner_log_files(std.path.join(t.path(), "keep"))?, .Runner).is_none()
     }
 }
+
+test "runner: cleanup times, version links and numbers read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(80)) } else { t.utf8(80) }
+    let _ = externals_version(text.clone())
+    let _ = leading_number(text.clone())
+    let _ = is_newer(text.clone(), t.utf8(30))
+    let _ = removable_versions([text.clone(), t.utf8(20)], [t.utf8(20)])
+    let plan = cleanup_plan(CleanupSettings { last_run: .Some(text) })
+    let _ = is_cleanup_due(plan, t.int_span(0, MAX_TIME_MS))
+    if seed == 0 {
+        for text in ["", "/", "github/1/externals", "a/github//externals", "github/2.3.4/externals", "github/2.3.4/externals/", "日本語/github/1/externals", "a/github/1/externals\u{0}", "999999999999999999999999999999999999999999"] {
+            let _ = externals_version(text)
+            let _ = leading_number(text)
+            let _ = is_newer(text, "2.3.4")
+        }
+        for text in ["", "1970-01-01T00:00:00Z", "1677-09-21T00:12:43.145224192Z", "2262-04-11T23:47:16.854775807Z", "9999-12-31T23:59:59Z", "yesterday", "\u{feff}1970-01-01T00:00:00Z", "1970-01-01T00:00:00Z\u{0}"] {
+            let _ = is_cleanup_due(cleanup_plan(CleanupSettings { last_run: .Some(text.clone()) }), 1_700_000_000_000)
+        }
+    }
+    assert externals_version("github/1/externals") == .Some("1")
+    assert !is_cleanup_due(cleanup_plan(CleanupSettings { interval_hours: .Some(24.0), last_run: .Some("1970-01-01T00:00:00Z") }), 0)
+}

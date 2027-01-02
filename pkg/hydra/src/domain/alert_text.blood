@@ -33,7 +33,7 @@ priv fn render_alert(alert: Alert, at: i64, count: u64, since: Option<i64>, host
 priv fn render_digest(items: [DigestItem], at: i64, from: i64, host: str) -> str {
     let total: u64 = 0
     for item in items {
-        total += item.count
+        total = std.u64.saturating_add(total, item.count)
     }
     let lines: Vec<str> = ["[hydra] digest: $total ${if total == 1 { "alert" } else { "alerts" }} held back from ${iso_seconds(from)} to ${iso_seconds(at)}"]
     if !host.is_empty() { lines.push("host ${safe_name(host)}") }
@@ -49,7 +49,7 @@ priv fn merge_items(items: [DigestItem]) -> Vec<DigestItem> {
     let merged: Vec<DigestItem> = []
     for item in items {
         let known: Option<u64> = merged.find_index(|m| m.reason == item.reason && m.profile == item.profile)
-        if known is .Some(at) { merged[at].count += item.count } else { merged.push(item.clone()) }
+        if known is .Some(at) { merged[at].count = std.u64.saturating_add(merged[at].count, item.count) } else { merged.push(item.clone()) }
     }
     merged.sort_by(|a, b| b.count.cmp(a.count))
     merged

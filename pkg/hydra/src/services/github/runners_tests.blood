@@ -63,3 +63,24 @@ test "github: what the credentials need is said for each kind and scope" {
     assert runner_permission_hint(gh, repo) == "gh needs admin access to the repository"
     assert runner_permission_hint(gh, org) == "gh needs the admin:org scope"
 }
+
+test "github: runner answers read any JSON" (seed: u64, mut t: std.Tape) {
+    assert read_runner(parse_json("{\"id\":1,\"name\":\"n\",\"status\":\"online\",\"busy\":false}") ?? .Null).is_some()
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let doc = parse_json(text) ?? .Null
+    let _ = read_runner(doc)
+    let _ = read_optional_runner(.Some(doc))
+    let _ = read_optional_runner(.None)
+    for text in [
+        "{\"id\":1,\"name\":\"n\",\"status\":\"online\",\"busy\":false}",
+        "{\"id\":1e300,\"name\":\"n\",\"status\":\"online\",\"busy\":false}",
+        "{\"id\":-1,\"name\":\"n\",\"status\":\"online\",\"busy\":false}",
+        "{\"id\":18446744073709551616,\"name\":\"n\",\"status\":\"online\",\"busy\":false}",
+        "{}",
+        "[]",
+    ] {
+        let doc = parse_json(text) ?? .Null
+        let _ = read_runner(doc)
+        let _ = read_optional_runner(.Some(doc))
+    }
+}

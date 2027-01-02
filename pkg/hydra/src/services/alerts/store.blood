@@ -205,10 +205,14 @@ priv fn number_at(v: std.json.Value, key: str) -> Option<f64> {
     found.as_f64()
 }
 
-/// The time at `key`, which JavaScript may have written with a fraction of a millisecond.
+/// The time at `key`, which JavaScript may have written with a fraction of a millisecond. A time
+/// that no clock can tell is none, so whoever reads the queue can add to its times.
 priv fn time_at(v: std.json.Value, key: str) -> Option<i64> {
     let .Some(ms) = number_at(v, key) else { return .None }
-    .Some(std.f64.to_i64(std.f64.ceil(ms)))
+    if !std.f64.is_finite(ms) { return .None }
+    let rounded = std.f64.ceil(ms)
+    if rounded < (0 - MAX_TIME_MS).to_f64() || rounded > MAX_TIME_MS.to_f64() { return .None }
+    .Some(rounded.to_i64())
 }
 
 priv fn whole_at(v: std.json.Value, key: str) -> Option<u64> {

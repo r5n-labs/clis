@@ -116,3 +116,41 @@ test "runner: this process is found in the list of the real ps, and only living 
         assert pid_answers(own) && pid_answers(1) && !pid_answers(NO_PID)
     }
 }
+
+test "runner: process lists and pid files read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let _ = parse_process_lines(text.clone())
+    let _ = parse_process_line(text.clone())
+    let _ = elapsed_seconds(text.clone())
+    let _ = read_pid_text(text)
+    let directory = t.utf8(30)
+    let command = t.utf8(60)
+    let _ = runner_role([directory.clone()], command.clone())
+    let _ = is_launcher([directory.clone()], command.clone())
+    let _ = runner_role([directory.clone()], "x$directory/bin.Runner.Worker")
+    let _ = runner_role([directory.clone()], "$directory/bin.$command/Runner.Listener")
+    let _ = is_launcher([directory.clone()], "$directory/run.sh $command")
+    for text in [
+        "",
+        "1 1 S 00:10 日本語",
+        "1 1 S 00:10 é 100 100 S 00:10 bash",
+        "999999999 999999999 S 999999999-999999999:999999999:999999999 x",
+        "1 1 S 1-2-3:4:5 x",
+        "1 1 S -00:10 x",
+        " 1 1 S 00:10 x",
+        "1 1 S 00:10",
+        "1 1 S 00:10 ",
+        "\u{feff}100\n",
+        "100\u{0}\n",
+        "100\r\n",
+        "9223372036854775807",
+        "-1",
+        "0x10",
+    ] {
+        let _ = parse_process_lines(text)
+        let _ = parse_process_line(text)
+        let _ = elapsed_seconds(text)
+        let _ = read_pid_text(text)
+    }
+    assert read_pid_text("100") == .Some(100)
+}

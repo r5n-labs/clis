@@ -1,0 +1,27 @@
+namespace hydra
+
+test "command: child environment reads any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(80)) } else { t.utf8(80) }
+    let vars = [t.utf8(30), "PATH=$text", "HOME=/x", "NAME=$text"]
+    assert var_in(vars, "PATH") is .Some(_)
+    let _ = var_in(vars, text)
+    let _ = without_var(vars, text)
+    let _ = with_var(vars, text, t.utf8(20))
+}
+
+test "command: child program lookup reads any PATH" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Host } {
+        let tdir = std.r#test.TempDir.with_prefix("hydra-child")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let root = std.sys.Fs.resolve(tdir.path())?
+        std.sys.Fs.make_dir_all(std.path.join(root, "bin"))?
+        let paths = ["$root/bin", "$root/bin:$root/bin", "$root/bin::", "$root/bin:relative", "", "$root/missing:$root/bin"]
+        let programs = ["sh", "curl", "x", "a/b", "$root/bin/x", "", "日本語"]
+        let path = paths[t.pick(paths.len())]
+        let program = programs[t.pick(programs.len())]
+        provide { Child.Fixed(["PATH=$path", "HOME=$root"]) } {
+            let found = program_path(program)
+            assert !found.is_empty()
+        }
+    }
+}

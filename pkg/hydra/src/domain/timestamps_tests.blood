@@ -1,0 +1,18 @@
+namespace hydra
+
+test "fault: times format any millisecond or nanosecond value" (seed: u64, mut t: std.Tape) {
+    let ms = t.draw<i64>()
+    let shown = iso_ms(ms)
+    assert shown.ends_with("Z") && shown.len() >= 20
+    let seconds = iso_seconds(ms)
+    assert seconds.ends_with("Z")
+    let at = iso_time(std.time.Timestamp { ns: t.draw<i64>() })
+    assert at.ends_with("Z")
+    for ms in [std.i64.MIN, std.i64.MIN + 1, -MAX_TIME_MS - 1, -MAX_TIME_MS, -1, 0, 1, MAX_TIME_MS, MAX_TIME_MS + 1, std.i64.MAX] {
+        assert iso_ms(ms).ends_with("Z")
+        assert iso_seconds(ms).ends_with("Z")
+    }
+    for ns in [std.i64.MIN, -1, 0, 1, std.i64.MAX] {
+        assert iso_time(std.time.Timestamp { ns }).ends_with("Z")
+    }
+}

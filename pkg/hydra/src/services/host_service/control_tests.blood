@@ -1,0 +1,29 @@
+namespace hydra
+
+test "service: service manager output reads hand-seeded text" {
+    provide { std.sys.Host } {
+        let tdir = std.r#test.TempDir.with_prefix("hydra-control")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let root = tdir.path()
+        let output = std.path.join(root, "out")
+        for manager in ["launchctl", "systemctl"] {
+            put_mode(root, "bin/$manager", "0755", "#!/bin/sh\n/bin/cat '$output'\n")?
+        }
+        let launchd = ServiceTarget { kind: .Launchd, label: SERVICE_LABEL, path: "", uid: 501 }
+        let systemd = ServiceTarget { kind: .Systemd, label: SERVICE_LABEL, path: "", uid: 501 }
+        provide { Child.Fixed(["PATH=$root/bin", "HOME=$root"]) } {
+            std.sys.Fs.write(output, std.bytes.of_str("pid = 123\n"))?
+            assert service_pid(launchd)? == .Some(123)
+            std.sys.Fs.write(output, std.bytes.of_str("123\n"))?
+            assert service_pid(systemd)? == .Some(123)
+            for text in ["pid = 99999999999999999999\n", "pid = \n", "  pid = 0x10\n", "pid = 日本語\n"] {
+                std.sys.Fs.write(output, std.bytes.of_str(text))?
+                let _ = try service_pid(launchd)
+            }
+            for text in [" 42 ", "99999999999999999999", "", "-1", "日本語"] {
+                std.sys.Fs.write(output, std.bytes.of_str(text))?
+                let _ = try service_pid(systemd)
+            }
+        }
+    }
+}

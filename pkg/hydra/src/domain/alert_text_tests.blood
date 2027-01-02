@@ -62,3 +62,39 @@ test "alert: messages have the text of TypeScript, cleaned and cut where it cuts
         close_recording(r)?
     }
 }
+
+test "alert: messages read any text, count and time" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let reason: AlertReason = match t.pick(6) {
+        0 => .AlertUndelivered,
+        1 => .RunnerCrashLoop,
+        2 => .RunnerDown,
+        3 => .RunnerOffline,
+        4 => .SinkStopped,
+        _ => .Test,
+    }
+    let alert = Alert { reason, detail: text.clone(), profile: text.clone(), runner: text.clone() }
+    let at = t.draw<i64>()
+    let since = t.draw<i64>()
+    let shown = render_alert(alert, at, t.draw<u64>(), .Some(since), text.clone())
+    assert utf16_len(shown) <= MAX_ALERT_LENGTH
+    let items: Vec<DigestItem> = []
+    for _ in 0..t.pick(8) {
+        items.push(DigestItem { count: t.draw<u64>(), profile: text.clone(), reason })
+    }
+    let digest = render_digest(items, at, since, text.clone())
+    assert utf16_len(digest) <= MAX_ALERT_LENGTH
+    let _ = safe_detail(text.clone())
+    let _ = safe_name(text.clone())
+    let _ = single_spaced(text.clone())
+    let _ = shortened(text.clone(), 1 + t.pick(400))
+    let _ = utf16_prefix(text.clone(), t.pick(400))
+    let _ = clip_lines([text.clone(), text.clone()])
+    if seed == 0 {
+        let many = [DigestItem { count: std.u64.MAX, reason: .Test }, DigestItem { count: 1, reason: .Test }]
+        let merged = merge_items(many.clone())
+        assert merged.len() == 1 && merged[0].count == std.u64.MAX
+        let digest = render_digest(many, 1000, 500, "host")
+        assert utf16_len(digest) <= MAX_ALERT_LENGTH
+    }
+}

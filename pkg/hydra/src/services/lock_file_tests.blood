@@ -216,3 +216,26 @@ test "lock: TypeScript waits while Blood holds the records lock and takes it aft
         close_recording(r)?
     }
 }
+
+test "lock: a lock file reads any content" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Host } {
+        let tdir = std.r#test.TempDir.with_prefix("hydra-lock")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let path = std.path.join(tdir.path(), "x.lock")
+        let bytes = if seed % 2 == 0 { t.bytes(120) } else { std.bytes.of_str(t.utf8(120)) }
+        std.sys.Fs.write(path, bytes)?
+        if inspect_lock(path)? is .Some(seen) {
+            assert !lock_key(seen).is_empty()
+            let _ = is_abandoned(seen, 1000)
+        }
+    }
+}
+
+test "lock: keys and ages read any content" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Clock.Test } {
+        let content = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+        let seen = SeenLock { content, inode: t.draw<u64>(), modified_ns: t.draw<i64>(), flocked: t.bool() }
+        assert lock_key(seen).len() == KEY_LENGTH
+        let _ = is_abandoned(seen, t.pick(100_000).to_i64())
+    }
+}

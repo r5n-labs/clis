@@ -251,3 +251,56 @@ test "alert: no answer from Discord is a failure without curl's own words" {
         }
     }
 }
+
+test "alert: sink signatures read any text" (seed: u64, mut t: std.Tape) {
+    let a = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(100)) } else { t.utf8(100) }
+    let b = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(100)) } else { t.utf8(100) }
+    assert is_same_signature(a, a)
+    let _ = is_same_signature(a, b)
+    assert !js_ms(t.draw<i64>()).is_empty()
+    if seed == 0 {
+        for text in ["", "\"s\"", "[{\"argv\":[\"/x\"]}]", "{\"argv\":[\"/x\"]}", "[]", "null", "日本語"] {
+            assert is_same_signature(text, text)
+        }
+        for ns in [std.i64.MIN, -1, 0, 1, std.i64.MAX] {
+            assert !js_ms(ns).is_empty()
+        }
+    }
+}
+
+test "alert: secret files read any bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Host, clikit.Sys.Live } {
+        let tdir = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let path = std.path.join(tdir.path(), "secret")
+        put_mode(tdir.path(), "secret", "0600", "")?
+        let bytes = if seed % 2 == 0 { t.bytes(120) } else { std.bytes.of_str(t.utf8(120)) }
+        std.sys.Fs.write(path, bytes)?
+        match (try read_secret_file(path, "fixture file")) {
+            .Ok(text) => {
+                assert !text.is_empty() && !text.contains("\n") && !text.contains("\r")
+            },
+            .Err(_) => {},
+        }
+        let _ = secret_file_problem(path)
+    }
+}
+
+test "alert: a command sink reads hand-seeded standard error bytes" {
+    provide { std.sys.Host } {
+        let tdir = std.r#test.TempDir.with_prefix("hydra-alerts")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let root = std.sys.Fs.resolve(tdir.path())?
+        let err = std.path.join(root, "err")
+        let sink = std.path.join(root, "sink")
+        put_mode(root, "sink", "0755", "#!/bin/sh\n/bin/cat '$err' >&2\nexit 1\n")?
+        let cases: Vec<Vec<u8>> = [Vec.new<u8>(), [195u8, 0, 226, 130].to_vec(), std.bytes.of_str("x".repeat(2_000))]
+        provide { Child.Fixed(["HOME=$root"]) } {
+            for bytes in cases {
+                std.sys.Fs.write(err, bytes)?
+                let delivery = send_to_command([sink.clone()], "x", 5)
+                assert delivery is .Failed { .. }
+            }
+        }
+    }
+}

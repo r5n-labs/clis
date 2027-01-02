@@ -97,3 +97,39 @@ test "service: a service starts the launcher of the npm package, wherever the pr
         assert lasting_program("$root/project/nested/$other") == "$root/project/nested/$own/bin/hydra"
     }
 }
+
+test "service: definitions write and read back any arguments" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let pieces: [str; 14] = ["", " ", "a b", "a\"b\\c", "%h$$x", "日本語", "\n\t", "a\r\nb", "\u{0}", "<string>", "</array>", "&amp;", r#"$HOME/%h"#, "\u{feff}"]
+        let args: Vec<str> = []
+        for _ in 0..1 + t.pick(4) {
+            if t.pick(3) == 0 { args.push(t.utf8(30)) } else { args.push(pieces[t.pick(pieces.len())].clone()) }
+        }
+        let d = ServiceDefinition { arguments: args.clone(), environment: [], label: SERVICE_LABEL.clone(), log_path: "/x/supervisor.log", user_name: "u" }
+        for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+            for daemon in [false, true] {
+                let text = render_service(kind, d, daemon)
+                assert definition_arguments(kind, text) == args
+            }
+        }
+        if seed == 0 {
+            for arg in pieces {
+                let d = ServiceDefinition { arguments: [arg.clone()], environment: [], label: SERVICE_LABEL.clone(), log_path: "/x/supervisor.log", user_name: "u" }
+                for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+                    assert definition_arguments(kind, render_service(kind, d, false)) == [arg.clone()]
+                }
+            }
+        }
+        let root = "/srv/install"
+        let place = Place { home: "$root/.hydra", cwd: root.clone(), user_home: root.clone() }
+        for kind in [ServiceKind.Launchd, ServiceKind.Systemd] {
+            let target = service_target(kind, place, 501)
+            std.sys.Fs.make_dir_all(parent_of(target.path))?
+            let daemon = std.path.join(root, "${target.label}.plist")
+            let bytes = if seed % 2 == 0 { t.bytes(160) } else { std.bytes.of_str(t.utf8(160)) }
+            std.sys.Fs.write(target.path, bytes)?
+            if kind == .Launchd { std.sys.Fs.write(daemon, bytes)? }
+            let _ = installed_definitions(target, place, root)
+        }
+    }
+}

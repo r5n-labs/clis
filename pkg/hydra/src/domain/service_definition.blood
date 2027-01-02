@@ -177,6 +177,6 @@ priv fn xml_text(value: str) -> str {
 
 /// `value` as one quoted word of a systemd unit, with the `%` of its specifiers doubled.
 priv fn systemd_quoted(value: str) -> str {
-    let escaped = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("%", "%%")
+    let escaped = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("%", "%%").replace("\n", "\\n")
     "\"$escaped\""
 }

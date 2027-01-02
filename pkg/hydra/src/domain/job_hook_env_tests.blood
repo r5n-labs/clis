@@ -1,0 +1,19 @@
+namespace hydra
+
+test "runner: hook env merges any content and reads its lines back" (seed: u64, mut t: std.Tape) {
+    let content = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let lines = [
+        HookLine { key: "ACTIONS_RUNNER_HOOK_JOB_STARTED", path: "/a/b/job-started.sh", set: true },
+        HookLine { key: "ACTIONS_RUNNER_HOOK_JOB_COMPLETED", path: "/a/b/job-completed.sh", set: t.bool() },
+    ]
+    let merged = merge_hook_env(content.clone(), lines)
+    let again = merge_hook_env(merged.clone(), lines)
+    assert again == merged
+    assert last_env_value(merged, "ACTIONS_RUNNER_HOOK_JOB_STARTED") == .Some("/a/b/job-started.sh")
+    let _ = last_env_value(content, "ACTIONS_RUNNER_HOOK_JOB_STARTED")
+    for content in ["", "\n", "\u{feff}", "A=1\r\n", "A=1\nA=2\n", "ACTIONS_RUNNER_HOOK_JOB_STARTED=/other.sh", "ACTIONS_RUNNER_HOOK_JOB_STARTED", "=x\n", "a\u{0}b=1"] {
+        let lines = [HookLine { key: "ACTIONS_RUNNER_HOOK_JOB_STARTED", path: "/a/b/job-started.sh", set: true }]
+        let merged = merge_hook_env(content, lines)
+        assert last_env_value(merged, "ACTIONS_RUNNER_HOOK_JOB_STARTED") == .Some("/a/b/job-started.sh")
+    }
+}

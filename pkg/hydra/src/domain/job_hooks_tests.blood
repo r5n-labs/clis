@@ -73,3 +73,16 @@ test "config: hostnames are at most 253 letters, digits, dots and dashes" {
     long.push("a")
     assert !is_hostname(long)
 }
+
+test "config: job hook settings read any JSON text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let outcome = try resolve_job_hooks(parse_json(text.clone()))
+    assert outcome.is_ok() || outcome.is_err()
+    let _ = is_hostname(text)
+    let deep = "{\"dns\":".repeat(200)
+    let longhost = "a".repeat(300)
+    for text in ["{}", "[]", "null", "{\"dns\":{\"hosts\":[\"github.com\"]}}", "{\"dns\":{\"timeoutSeconds\":1e300}}", "{\"dns\":{\"hosts\":[\"$longhost\"]}}", deep, "{\"dns\":{\"hosts\":[\"a\u{0}b\"]}}"] {
+        let outcome = try resolve_job_hooks(parse_json(text))
+        assert outcome.is_ok() || outcome.is_err()
+    }
+}

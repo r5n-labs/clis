@@ -1,0 +1,45 @@
+namespace hydra
+
+test "alert: Discord answers read any text and number" (seed: u64, mut t: std.Tape) {
+    let numbers: [f64; 8] = [std.f64.NAN, std.f64.INFINITY, std.f64.NEG_INFINITY, -1.0, 0.0, 1.0, 1e9, 1e300]
+    provide { std.sys.Clock.Test } {
+        let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+        let _ = webhook_path(text.clone())
+        let _ = retry_seconds(text.clone())
+        let _ = message_id(text.clone())
+        let _ = is_token(text.clone(), t.bool(), t.pick(300))
+        let answer = HttpAnswer { status: t.pick(600), headers: [("x-ratelimit-reset-after", text.clone()), ("retry-after", text.clone())], body: text.clone() }
+        let _ = header_seconds(answer, "retry-after")
+        let _ = header_seconds(answer, "x-ratelimit-reset-after")
+        let _ = curl_failure(t.draw<i64>())
+        let blocked: i64 = 0
+        hold_off(mut blocked, .Some(numbers[t.pick(numbers.len())]))
+        let _ = blocked
+        let options: [Option<f64>; 8] = [.None, .Some(std.f64.NAN), .Some(std.f64.INFINITY), .Some(std.f64.NEG_INFINITY), .Some(-1.0), .Some(0.0), .Some(1.0), .Some(1e300)]
+        for seconds in options {
+            let blocked: i64 = 0
+            hold_off(mut blocked, seconds)
+            assert blocked >= 0
+        }
+    }
+    for text in [
+        "https://discord.com/api/webhooks/1234567890123456/token",
+        "https://discord.com/api/v10/webhooks/1234567890123456/token",
+        "https://discord.com/api/webhooks/1234567890123456/",
+        "https://discord.com/api/webhooks/v/1234567890123456/token",
+        "https://user@discord.com/api/webhooks/1234567890123456/token",
+        "https://discord.com/api/webhooks/1234567890123456/token?x=1",
+        "https://discord.com/api/webhooks/1234567890123456/token#x",
+        "https://discord.com//api/webhooks/1234567890123456/token",
+        "http://discord.com/api/webhooks/1234567890123456/token",
+        "https://discord.com:8443/api/webhooks/1234567890123456/token",
+        "https://discord.com/api/webhooks/1234567890123456/token\u{0}",
+        "https://discord.com/api/webhooks/1234567890123456/token\r\n",
+        "日本語",
+        "",
+    ] {
+        let _ = webhook_path(text)
+        let _ = retry_seconds(text)
+        let _ = message_id(text)
+    }
+}

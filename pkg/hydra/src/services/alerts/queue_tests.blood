@@ -45,3 +45,16 @@ test "alert: a queue delivers, repeats, holds back and retries as in TypeScript"
         close_recording(r)?
     }
 }
+
+test "alert: retry delays and undelivered alerts take any count and time of the queue file" (seed: u64, mut t: std.Tape) {
+    let attempts = t.pick(MAX_SAFE_INTEGER)
+    let delay = retry_delay(attempts)
+    assert delay >= BASE_RETRY_MS && delay <= MAX_RETRY_MS
+    assert retry_delay(0) == BASE_RETRY_MS && retry_delay(1) == BASE_RETRY_MS && retry_delay(2) == BASE_RETRY_MS * 2
+    assert retry_delay(MAX_SAFE_INTEGER) == MAX_RETRY_MS
+    let now = t.int_span(-MAX_TIME_MS, MAX_TIME_MS)
+    for created_at in [-MAX_TIME_MS, t.int_span(-MAX_TIME_MS, MAX_TIME_MS), MAX_TIME_MS] {
+        let state = QueueState { messages: [QueuedMessage { created_at, id: "m", items: [], next_attempt_at: 0, sink: .Command, text: "" }] }
+        assert undelivered_alerts(state, now, [.Command]).is_empty() == (now - created_at < UNDELIVERED_AFTER_MS)
+    }
+}

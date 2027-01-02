@@ -262,3 +262,36 @@ test "cli: control characters of the command line are shown escaped, also in JSO
         assert_course(ShellCourse { name: "cli-escapes", steps: steps.to_vec() })?
     }
 }
+
+test "cli: the parser reads any command line" (seed: u64, mut t: std.Tape) {
+    let pool: [str; 38] = ["", "-", "--", "--json", "-j", "-fj", "-oj", "--out", "--out=x", "--profile", "-o", "make", "exec", "old", "--watch", "--Secret=x", "a b", "日本語", "status", "start", "stop", "logs", "service", "install", "alerts", "--home", "--home=/x", "--no-json", "---x", "--unknown", "--=", "-=", "-no-x", "-_", "--no-", "--no-x=y", "-é", "😀"]
+    let candidates = ["status", "start", "stop", "service", "alerts"]
+    let args: Vec<str> = []
+    for _ in 0..t.pick(8) {
+        if t.pick(4) == 0 { args.push(t.utf8(40)) } else { args.push(pool[t.pick(pool.len())].clone()) }
+    }
+    let kind = request_kind(args.clone())
+    assert kind is .Help | .Read | .Diagnose | .Write
+    let _ = asks_for_json(args.clone())
+    let _ = try open_words(args.clone(), global_options(), shared_options())
+    let _ = try help_request(args.clone())
+    let _ = try parse_words(args.clone(), global_options())
+    let _ = did_you_mean(close_matches("${args.len()}", candidates))
+    if !args.is_empty() {
+        let rest: Vec<str> = if args.len() > 1 { args[1..].to_vec() } else { [] }
+        let _ = try find_command(args[0].clone(), rest)
+    }
+    let long = "x".repeat(10_000)
+    let _ = request_kind([long.clone(), "--json"])
+    let _ = asks_for_json([long.clone()])
+    let _ = try open_words([long.clone()], global_options(), shared_options())
+    let _ = try parse_words([long.clone()], global_options())
+    let shorter = "x".repeat(1_000)
+    let _ = did_you_mean(close_matches(shorter.clone(), candidates))
+    for word in ["", "\u{feff}", "a\u{0}b", "a\r\nb", "日本語", "--no-", "-_", "---x", "--=", "-="] {
+        let kind = request_kind([word.clone()])
+        assert kind is .Help | .Read | .Diagnose | .Write
+        let _ = asks_for_json([word.clone()])
+        let _ = did_you_mean(close_matches(word, candidates))
+    }
+}

@@ -23,3 +23,33 @@ test "command: a lookup that gives no answer is ended after ten seconds" {
         }
     }
 }
+
+test "command: DNS answers read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let servers = dns_servers_in(text.clone(), t.bool())
+    assert servers.len() <= text.len() + 1
+    let _ = dns_servers_in("nameserver$text", t.bool())
+    let _ = dns_servers_in("nameserver[0] : $text", true)
+    let _ = addresses_in(if t.bool() { "getent" } else { "dscacheutil" }, text.clone())
+    let _ = first_word(text)
+    for text in [
+        "",
+        "nameserver",
+        "nameserver\n",
+        "nameserver[0] : 192.0.2.53\n",
+        "nameserver[] : 192.0.2.1\n",
+        "nameserver[x] : 192.0.2.2\n",
+        "nameserver[99999999999999999999] : 1.2.3.4\n",
+        "nameserver[0] : [2001:db8::53]:53\n",
+        "nameserver 日本語\r\n",
+        "nameserver \u{0}\n",
+        "nameserver[0] : é] : 1.2.3.4\n",
+        "ip_address: 192.0.2.53\nipv6_address:\n",
+    ] {
+        let _ = dns_servers_in(text, true)
+        let _ = dns_servers_in(text, false)
+        let _ = addresses_in("getent", text)
+        let _ = addresses_in("dscacheutil", text)
+        let _ = first_word(text)
+    }
+}

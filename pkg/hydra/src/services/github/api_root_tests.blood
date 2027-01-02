@@ -36,3 +36,17 @@ test "github: HYDRA_GITHUB_API_URL is accepted and refused as in TypeScript" {
         assert fault_of(try resolve_api_root(.Some("x"))).tag == "Exit"
     }
 }
+
+test "github: API roots read any text" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { std.text.from_utf8_lossy(t.bytes(120)) } else { t.utf8(120) }
+    let api = try resolve_api_root(.Some(text.clone()))
+    assert api.is_ok() || api.is_err()
+    let discord = try resolve_discord_root(.Some(text.clone()))
+    assert discord.is_ok() || discord.is_err()
+    for text in ["http://127.0.0.1:1/api/v3//", "http://[::1]:9/", "https://例え.jp/é/", "https://api.example/\u{0}", "https://api.example/a\r\nb", "https://api.example?x=1", "https://api.example#x", "https://api.example:99999"] {
+        let api = try resolve_api_root(.Some(text.clone()))
+        assert api.is_ok() || api.is_err()
+        let discord = try resolve_discord_root(.Some(text.clone()))
+        assert discord.is_ok() || discord.is_err()
+    }
+}
