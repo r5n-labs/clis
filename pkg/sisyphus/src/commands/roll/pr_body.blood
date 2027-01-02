@@ -26,9 +26,8 @@ pub struct ReleasePrContext {
 }
 
 priv fn short_commit(commit: str) -> str {
-    if commit.len() <= SHORT_COMMIT_LENGTH { return commit.clone() }
-    let short: str = commit[..SHORT_COMMIT_LENGTH].clone()
-    short
+    if utf16_len(commit) <= SHORT_COMMIT_LENGTH { return commit.clone() }
+    utf16_prefix(commit, SHORT_COMMIT_LENGTH)
 }
 
 priv fn release_pr_title(packages: [Released]) -> str {

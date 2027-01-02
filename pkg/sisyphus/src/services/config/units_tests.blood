@@ -79,3 +79,21 @@ test "units: a version pattern counts its capture groups as countCaptureGroups d
     assert is_unit_id("atlas") && is_unit_id("atlas-2") && !is_unit_id("Atlas") && !is_unit_id("a--b") && !is_unit_id("-a") && !is_unit_id("")
     assert is_unit_path("atlas/package.blood", "atlas") && !is_unit_path("atlas", "atlas") && !is_unit_path("atlas/./x", "atlas") && !is_unit_path("atlasx/y", "atlas")
 }
+
+test "units: reads any version pattern into a capture count" (seed: u64, mut t: std.Tape) {
+    let patterns = ["(.*)", "(.+)", "version: (.*)", "[", "(", "(?<x>a)", "((a))", "()", "a|b", "\\", "é(.*)", "(.{0,2})", "(?s)(.*)"]
+    for _ in 0..8 {
+        let _ = count_capture_groups(fuzz_mutate(patterns[t.pick(patterns.len())], mut t))
+        let _ = is_unit_id(fuzz_text(seed, mut t, 20))
+        let _ = is_unit_path(fuzz_text(seed, mut t, 30), "pkg")
+    }
+    assert count_capture_groups("(a)") == 1
+}
+
+test "units: reads hand-seeded version patterns without trapping" {
+    let cases: Vec<str> = ["", "\u{feff}(.*)", "(.*)\u{0}", "(\n)", "[é-🎉]", "\\", "(?<name>é)"]
+    for text in cases {
+        let _ = count_capture_groups(text)
+    }
+    assert count_capture_groups("(a)") == 1
+}

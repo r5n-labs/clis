@@ -372,10 +372,10 @@ priv fn title_type(title: str) -> str {
     if n >= title.len() || title.byte(n) != '(' { return OTHER_COMMIT_TYPE.clone() }
     let found = loop (j: u64 = n + 1) {
         if j >= title.len() { break false }
-        let b = title.byte(j)
-        if b == 10 || b == 13 || title[j..].starts_with("\u{2028}") || title[j..].starts_with("\u{2029}") { break false }
-        if b == ')' && bang_colon_at(title, j + 1) { break true }
-        continue(j + 1)
+        let (c, width) = char_at(title, j)
+        if c == 10 || c == 13 || c == 0x2028 || c == 0x2029 { break false }
+        if c == ')' && bang_colon_at(title, j + width) { break true }
+        continue(j + width)
     }
     if found { word } else { OTHER_COMMIT_TYPE.clone() }
 }

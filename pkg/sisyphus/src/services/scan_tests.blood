@@ -326,3 +326,60 @@ test "workspace: an entry that is not text fails instead of being passed over" {
         }
     }
 }
+
+test "workspace: reads any package manifest and pnpm-workspace bytes into a workspace or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        for _ in 0..8 {
+            std.sys.Fs.make_dir_all(MEM_ROOT)?
+            std.sys.Fs.write("$MEM_ROOT/package.json", t.bytes(160))?
+            std.sys.Fs.write("$MEM_ROOT/pnpm-workspace.yaml", t.bytes(160))?
+            let _ = try scan_workspace(MEM_ROOT, "", false, [])
+            let _ = try scan_workspace(MEM_ROOT, "", true, [])
+        }
+    }
+}
+
+test "workspace: reads mutated package manifests and workspace patterns into a workspace or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let root_fixture = "{\"name\":\"root\",\"version\":\"1.0.0\",\"private\":true,\"workspaces\":[\"packages/*\",\"!packages/old\"],\"dependencies\":{\"@fixture/a\":\"workspace:*\",\"x\":\"^1.0.0\"}}"
+        let pkg_fixture = "{\"name\":\"@fixture/a\",\"version\":\"1.0.0\",\"private\":false,\"dependencies\":{\"@fixture/b\":\"workspace:^\"}}"
+        for _ in 0..8 {
+            put("$MEM_ROOT/package.json", fuzz_mutate(root_fixture, mut t))?
+            put("$MEM_ROOT/packages/a/package.json", fuzz_mutate(pkg_fixture, mut t))?
+            let _ = try scan_workspace(MEM_ROOT, "", false, [])
+        }
+    }
+}
+
+test "workspace: reads hand-seeded manifests and patterns without trapping" {
+    provide { std.sys.MemFs } {
+        let raw: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+        for bytes in raw {
+            std.sys.Fs.make_dir_all(MEM_ROOT)?
+            std.sys.Fs.write("$MEM_ROOT/package.json", bytes)?
+            let _ = try scan_workspace(MEM_ROOT, "", false, [])
+            let _ = try scan_workspace(MEM_ROOT, "", true, [])
+        }
+        let texts = [
+            "",
+            "{\"name\":\"root\",\"workspaces\":[\"packages/*\"]}\r\n",
+            "{\"name\":\"root\",\"name\":\"last\",\"workspaces\":[\"packages/*\"]}",
+            "{\"name\":\"root\",\"workspaces\":[],\"version\":18446744073709551616}",
+            "{\"name\":\"root\",\"workspaces\":[\"packages/*\"],\"dependencies\":{\"a\":-9223372036854775809}}",
+            "{\"name\":\"root\",\"workspaces\":[\"packages/*\"],\"deep\":[[[[[[[[[[[[[[[[[[[[1]]]]]]]]]]]]]]]]]]]]}",
+            "{\"name\":\"root\",\"workspaces\":[\"packages/*\"]}\u{0}",
+        ]
+        for text in texts {
+            put("$MEM_ROOT/package.json", text)?
+            let _ = try scan_workspace(MEM_ROOT, "", false, [])
+        }
+        let groups = std.text.repeat("{a,}", MAX_GLOB_GROUPS + 1)
+        put("$MEM_ROOT/package.json", "{\"name\":\"root\",\"workspaces\":[\"$groups\"]}")?
+        let f = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+        assert f.tag == "InvalidWorkspaces" && f.message == "A workspace pattern in package.json has more than 1000 groups"
+        put("$MEM_ROOT/package.json", "{\"name\":\"root\"}")?
+        put("$MEM_ROOT/pnpm-workspace.yaml", "packages:\n  - \"$groups\"\n")?
+        let g = fault_of(try scan_workspace(MEM_ROOT, "", false, []))
+        assert g.tag == "InvalidWorkspaces" && g.message == "A workspace pattern in pnpm-workspace.yaml has more than 1000 groups"
+    }
+}

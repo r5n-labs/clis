@@ -155,7 +155,7 @@ priv fn status_paths(output: str) -> Vec<str> {
     loop (i: u64 = 0) {
         if i >= records.len() { break }
         let record = records[i]
-        paths.push(if record.len() > STATUS_PATH_OFFSET { record[STATUS_PATH_OFFSET..].clone() } else { "" })
+        paths.push(if record.len() > STATUS_PATH_OFFSET && record.is_char_boundary(STATUS_PATH_OFFSET) { record[STATUS_PATH_OFFSET..].clone() } else { "" })
         let x = if record.len() > 0 { record.byte(0) } else { ' ' }
         let y = if record.len() > 1 { record.byte(1) } else { ' ' }
         let renamed = x == 'R' || x == 'C' || y == 'R' || y == 'C'

@@ -89,6 +89,9 @@ priv fn parse_prebuilt(path: str, root: str, raw: std.json.Value) -> UnitPrebuil
     let .Some(raw_outputs) = field(entry, "outputs") else { return UnitPrebuilt { command, tarballs } }
     let outputs: Vec<str> = strings_of(raw_outputs) ?? [""]
     if !all_unit_paths(outputs, root) { fail invalid("$path.outputs", "an array of globs under $root") }
+    for pattern in outputs {
+        if has_too_many_groups(pattern) { fail invalid("$path.outputs", "an array of globs with at most $MAX_GLOB_GROUPS groups each") }
+    }
     UnitPrebuilt { command, tarballs, outputs: .Some(outputs) }
 }
 

@@ -332,6 +332,104 @@ priv fn parse_outcome(text: str, root: str) -> str {
     }
 }
 
+/// A complete ledger with artifacts, npm, push and provider operations, as the writer emits it.
+priv fn rich_ledger_text() -> str {
+    let data = LedgerData {
+        id: "0001-release",
+        base_commit: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        created_at: "2026-01-01T00:00:00.000Z",
+        updated_at: "2026-01-01T00:00:01.000Z",
+        phase: .External,
+        options: LedgerOptions { changelog: true, create_release: true, npm: true, npm_tag: "latest", publish_only: false, push: true, tags: true },
+        packages: [
+            LedgerPackage { name: "@fixture/public", file: "packages/public/package.json", old_version: "1.0.0", new_version: "1.0.1", is_private: false },
+            LedgerPackage { name: "@fixture/cli", file: "packages/cli/package.json", old_version: "1.0.0", new_version: "1.0.1", is_private: false },
+        ],
+        release_tags: ["@fixture/cli@1.0.1", "@fixture/public@1.0.1"],
+        tags_ready: true,
+        stones: [clikit.doc_of("{\"id\":\"0001-release\",\"message\":\"ship\",\"patch\":[\"@fixture/cli\",\"@fixture/public\"]}")],
+        expected_release_tree: .Some("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
+        release_commit: .Some("cccccccccccccccccccccccccccccccccccccccc"),
+        artifacts: [("@fixture/public", Artifact { path: artifact_relative_path("0001-release", "@fixture/public"), integrity: "sha512-${std.enc.base64_str(std.crypto.sha512(std.bytes.of_str("x").view_of()), std.enc.Base64.Standard)}" })],
+        npm: [("@fixture/cli", Operation { state: .Pending }), ("@fixture/public", Operation { state: .Started, started_at: "2026-01-01T00:00:01.000Z" })],
+        npm_registries: [("@fixture/public", "https://registry.npmjs.org/")],
+        push: .Some(PushOperation { destination: RemoteDestination { canonical_url: "https://github.com/fixture/repo.git", provider: .Some("github"), owner: "fixture", repo: "repo" }, remote: "origin", refs: [PushRef { source: "refs/heads/main", destination: "refs/heads/main", oid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }], op: Operation { state: .Started, started_at: "2026-01-01T00:00:01.000Z" } }),
+        provider_releases: [("@fixture/cli", ProviderReleaseOperation { release: ProviderRelease { tag: "@fixture/cli@1.0.1", title: "t", notes: "n" }, op: Operation { state: .Pending } })],
+    }
+    ledger_text(data)
+}
+
+test "ledger: reads mutated ledger documents into a ledger or a fault" (seed: u64, mut t: std.Tape) {
+    let fixture = rich_ledger_text()
+    let base = try parse_ledger_data(clikit.doc_of(fixture), "/work/repo")
+    assert base is .Ok(data) && ledger_text(data) == fixture
+    for _ in 0..8 {
+        let text = fuzz_mutate(fixture, mut t)
+        match (try parse_ledger_data(clikit.doc_of(text), "/work/repo")) {
+            .Ok(d) => {
+                let again = try parse_ledger_data(clikit.doc_of(ledger_text(d)), "/work/repo")
+                assert again is .Ok(_)
+            },
+            .Err(_) => {},
+        }
+    }
+}
+
+test "ledger: reads hand-seeded ledger files without trapping" {
+    let fixture = rich_ledger_text()
+    let raw: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+    for bytes in raw {
+        let text = std.text.from_utf8_lossy(bytes)
+        let _ = parse_outcome(text, "/work/repo")
+    }
+    let deep = std.text.repeat("[", 5000)
+    deep.push(std.text.repeat("]", 5000))
+    let cases = [
+        "",
+        "\u{feff}{}\r\n",
+        fixture.replace("\"schemaVersion\": 1", "\"schemaVersion\": 0"),
+        fixture.replace("\"schemaVersion\": 1", "\"schemaVersion\": 2"),
+        fixture[..fixture.len() / 2].clone(),
+        fixture.replace("\"phase\": \"external\"", "\"phase\": \"external\",\"phase\":\"planned\""),
+        fixture.replace("\"createdAt\": \"2026-01-01T00:00:00.000Z\"", "\"createdAt\": \"9999-12-31T23:59:59.999Z\""),
+        "{\"schemaVersion\":18446744073709551616}",
+        "{\"deep\":$deep}",
+    ]
+    for text in cases {
+        let _ = parse_outcome(text, "/work/repo")
+    }
+    assert parse_outcome("", "/work/repo").starts_with("Invalid release ledger at")
+}
+
+/// The nanoseconds of the clock end in April of this year.
+priv const LAST_CLOCK_YEAR: u64 = 2262
+
+test "ledger: advances any canonical timestamp into one or a fault" (seed: u64, mut t: std.Tape) {
+    provide { FixedWall(TEST_WALL_NS) } {
+        for _ in 0..8 {
+            let y = 1000 + t.pick(9000)
+            let mo = 1 + t.pick(12)
+            let d = 1 + t.pick(28)
+            let h = t.pick(24)
+            let mi = t.pick(60)
+            let s = t.pick(60)
+            let ts = "${pad(y, 4)}-${pad(mo, 2)}-${pad(d, 2)}T${pad(h, 2)}:${pad(mi, 2)}:${pad(s, 2)}.000Z"
+            let next = try next_timestamp(ts)
+            assert y == LAST_CLOCK_YEAR || next.is_ok() == (y < LAST_CLOCK_YEAR)
+            let later = next.ok() ?? "~"
+            assert ts < later
+        }
+    }
+}
+
+test "ledger: a timestamp beyond the clock is refused instead of trapping" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let r = try next_timestamp("9999-12-31T23:59:59.999Z")
+        let f = fault_of(move r)
+        assert f.tag == LEDGER_ERROR_TAG && f.message == "Invalid release ledger at updatedAt: 9999-12-31T23:59:59.999Z cannot be advanced"
+    }
+}
+
 @timeout(ms: 300000)
 test "ledger: validates every rule of the ledger document with the TypeScript messages" {
     provide { std.sys.Host } {

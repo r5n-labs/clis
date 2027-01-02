@@ -142,3 +142,24 @@ test "gitstate: a failed rollback reports git's own message" {
         }
     }
 }
+
+test "gitstate: reads any status output and owned path without trapping" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let _ = status_paths(fuzz_text(seed, mut t, 120))
+        let name = "a${fuzz_text(seed, mut t, 40).replace("\u{0}", "")}"
+        assert status_paths("?? $name\u{0}") == [name]
+        let owned = (try normalize_owned_path("/work/repo", fuzz_text(seed, mut t, 40))).ok() ?? "a"
+        assert !owned.is_empty() && !is_escaping_path(owned)
+    }
+}
+
+test "gitstate: reads hand-seeded status output and paths without trapping" {
+    let cases = ["", "\u{0}", "R  new\u{0}old\u{0} M x\u{0}?? y z\u{0}", "é🎉x", "\u{feff}?? a\r\n", "?? a\u{0}\u{0}"]
+    for text in cases {
+        let _ = status_paths(text)
+    }
+    for path in ["", ".", "..", "../x", "/x", "a/../b", "é/🎉", "a\u{0}b"] {
+        let _ = try normalize_owned_path("/work/repo", path)
+    }
+    assert status_paths("").is_empty()
+}

@@ -122,9 +122,24 @@ test "npm: stops probing an unresponsive registry after one bounded round" {
 
 test "npm: accepts a whole, non-negative visibility timeout in seconds" {
     assert resolve_npm_visibility_timeout(0.0)? == 0 && resolve_npm_visibility_timeout(30.0)? == 30
-    let hint = "Use a whole number of seconds, or 0 to skip the registry visibility check"
+    let hint = "Use a whole number of seconds up to a year (31536000), or 0 to skip the registry visibility check"
     let fraction = try resolve_npm_visibility_timeout(1.5)
     assert fault_text(fault_of(move fraction)) == "Exit|Invalid release.npmVisibilityTimeout: 1.5|$hint"
     let negative = try resolve_npm_visibility_timeout(-1.0)
     assert fault_of(move negative).message == "Invalid release.npmVisibilityTimeout: -1"
+}
+
+test "npm: reads any visibility timeout into seconds or a fault" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let value = t.uint_span(0, 2000000000).to_f64() + (if t.bool() { 0.0 } else { 0.5 })
+        let signed = if t.bool() { value } else { -value }
+        let fits = signed >= 0.0 && signed.floor() == signed && signed <= MAX_VISIBILITY_TIMEOUT_SECONDS.to_f64()
+        assert (try resolve_npm_visibility_timeout(signed)).is_ok() == fits
+    }
+}
+
+test "npm: refuses a visibility timeout beyond a year without trapping" {
+    let huge = try resolve_npm_visibility_timeout(9007199254740991.0)
+    assert fault_of(move huge).tag == EXIT_TAG
+    assert resolve_npm_visibility_timeout(MAX_VISIBILITY_TIMEOUT_SECONDS.to_f64())? == MAX_VISIBILITY_TIMEOUT_SECONDS
 }

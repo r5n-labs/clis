@@ -67,10 +67,10 @@ priv fn bold_headings(text: str) -> str {
         let r = skip_js_space(text, q)
         if r == q { continue }
         let s: u64 = if r < text.len() { r } else {
-            loop (i: u64 = r - 1) {
+            loop (i: u64 = text.floor_char_boundary(r - 1)) {
                 if i <= q { break std.u64.MAX }
                 if !is_line_end(text, i) { break i }
-                continue(i - 1)
+                continue(text.floor_char_boundary(i - 1))
             }
         }
         if s == std.u64.MAX { continue }

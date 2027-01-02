@@ -43,8 +43,20 @@ priv struct Glob {
     head: Option<u64>
 }
 
+/// The most groups that one pattern may open. The matcher goes deeper with each of them, and tens of
+/// thousands end its stack. How many names a group lists does not matter.
+priv const MAX_GLOB_GROUPS: u64 = 1000
 priv const PATTERN_END: u64 = 0
 priv const ANYTHING: u64 = 1
+
+/// Whether `pattern` opens more groups than the matcher can follow. Every reader of patterns asks.
+priv fn has_too_many_groups(pattern: str) -> bool {
+    let opened: u64 = 0
+    for at in 0..pattern.len() {
+        if pattern.byte(at) == '{' || pattern.byte(at) == '(' { opened += 1 }
+    }
+    opened > MAX_GLOB_GROUPS
+}
 
 priv fn glob_of(pattern: str) -> Glob {
     let start: u64 = 0

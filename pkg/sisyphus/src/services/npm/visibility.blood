@@ -6,6 +6,8 @@ priv const POLL_INTERVAL_MS: u64 = 5000
 priv const MIN_PROBE_TIMEOUT_MS: u64 = 5000
 priv const NOT_FOUND_CODE: str = "E404"
 priv const MAX_SAFE_NUMBER: f64 = 9007199254740991.0
+/// A year. Nobody waits longer, and the clock counts in nanoseconds.
+priv const MAX_VISIBILITY_TIMEOUT_SECONDS: u64 = 31536000
 
 /// Where one published package stands on its registry.
 @derive(Copy)
@@ -47,8 +49,9 @@ priv fn visibility_state_name(s: VisibilityState) -> str {
 /// `release.npmVisibilityTimeout` as whole seconds; anything else is refused.
 priv fn resolve_npm_visibility_timeout(value: f64) -> u64 fails { clikit.Fault } {
     let whole = value.floor() == value && value.abs() <= MAX_SAFE_NUMBER
-    if whole && value >= 0.0 { return value.to_i64().to_u64() }
-    fail clikit.fault(EXIT_TAG, "Invalid release.npmVisibilityTimeout: ${js_number_text(value)}", "Use a whole number of seconds, or 0 to skip the registry visibility check")
+    let limit: f64 = MAX_VISIBILITY_TIMEOUT_SECONDS.to_f64()
+    if whole && value >= 0.0 && value <= limit { return value.to_i64().to_u64() }
+    fail clikit.fault(EXIT_TAG, "Invalid release.npmVisibilityTimeout: ${js_number_text(value)}", "Use a whole number of seconds up to a year ($MAX_VISIBILITY_TIMEOUT_SECONDS), or 0 to skip the registry visibility check")
 }
 
 priv fn lookup_artifact(data: LedgerData, name: str) -> Option<Artifact> {

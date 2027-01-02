@@ -261,3 +261,37 @@ test "provider: finds a GitLab merge request in this project, ignoring forks and
         }
     }
 }
+
+test "provider: reads any HTTP response and GitLab document into a value or a fault" (seed: u64, mut t: std.Tape) {
+    let responses = [
+        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{\"ok\":true}",
+        "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 302 Found\r\nLocation: /next\r\n\r\n",
+        "<html><body>502 Bad Gateway</body></html>",
+        "HTTP/1.1 200 OK\r\n\r\n<html>é</html>",
+        "HTTP/1.1 999999999999999999999\r\n\r\n",
+    ]
+    let mr = "{\"iid\":5,\"title\":\"t\",\"description\":null,\"web_url\":\"u\",\"state\":\"merged\",\"target_branch\":\"main\",\"source_branch\":\"s\",\"merge_commit_sha\":null,\"squash_commit_sha\":\"abc\",\"sha\":\"def\",\"author\":{\"username\":\"bot\"},\"labels\":[\"a\"],\"source_project_id\":11,\"target_project_id\":11}"
+    for _ in 0..8 {
+        let _ = try parse_http_response(fuzz_text(seed, mut t, 120))
+        let _ = try parse_http_response(fuzz_mutate(responses[t.pick(responses.len())], mut t))
+        let doc = clikit.doc_of(fuzz_mutate(mr, mut t))
+        let request = gitlab_mr(doc)
+        assert request.merged || request.landed_commit_sha.is_none()
+        let _ = gitlab_same_project(doc)
+        assert gitlab_changes(doc).is_none()
+    }
+}
+
+test "provider: reads hand-seeded HTTP responses and GitLab documents without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191]]
+    for bytes in cuts {
+        let text = std.text.from_utf8_lossy(bytes)
+        assert (try parse_http_response(text)).is_err()
+        assert gitlab_mr(clikit.doc_of(text)).author == UNKNOWN_AUTHOR && gitlab_changes(clikit.doc_of(text)).is_none()
+    }
+    for text in ["", "\u{feff}{}", "{\"changes\":[{\"old_path\":\"\",\"new_path\":\"a\"}],\"overflow\":false}"] {
+        assert gitlab_changes(clikit.doc_of(text)).is_none()
+    }
+    assert gitlab_changes(clikit.doc_of("{\"changes\":[{\"old_path\":\"é\",\"new_path\":\"🎉\"}],\"overflow\":false}")) is .Some(c) && c.0 == ["é", "🎉"] && !c.1
+    assert gitlab_changes(clikit.doc_of("{\"changes\":[],\"overflow\":true}")) is .Some(d) && d.0.is_empty() && d.1
+}

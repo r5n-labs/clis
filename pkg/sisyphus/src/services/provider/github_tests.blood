@@ -201,3 +201,32 @@ test "provider: finds a GitHub release pull request in this repository, ignoring
         }
     }
 }
+
+test "provider: reads any GitHub document and HTTP header into a value or a fault" (seed: u64, mut t: std.Tape) {
+    let pages = "[[{\"filename\":\"a.ts\",\"status\":\"modified\"},{\"filename\":\"b.ts\",\"previous_filename\":\"old.ts\",\"status\":\"renamed\"}]]"
+    let cli_pr = "{\"number\":7,\"url\":\"u\",\"title\":\"t\",\"body\":null,\"labels\":[{\"name\":\"release\"}],\"author\":{\"login\":\"bot\"},\"headRefName\":\"h\",\"baseRefName\":\"b\",\"mergeCommit\":{\"oid\":\"abc\"},\"state\":\"MERGED\"}"
+    let rest_pr = "{\"number\":7,\"html_url\":\"u\",\"title\":\"t\",\"body\":null,\"merged\":true,\"merge_commit_sha\":\"abc\",\"user\":{\"login\":\"bot\"},\"base\":{\"ref\":\"main\"},\"head\":{\"ref\":\"sisyphus/release\"},\"labels\":[{\"name\":\"release\"},{\"name\":\"\"},3]}"
+    for _ in 0..8 {
+        let _ = gh_file_pages(fuzz_text(seed, mut t, 120))
+        let files = gh_file_pages(fuzz_mutate(pages, mut t)) ?? []
+        assert files.find_index(|f| f.filename.is_empty()).is_none()
+        let _ = http_status(fuzz_text(seed, mut t, 80))
+        let from_cli = gh_cli_pr(clikit.doc_of(fuzz_mutate(cli_pr, mut t)))
+        let from_rest = gh_rest_pr(clikit.doc_of(fuzz_mutate(rest_pr, mut t)))
+        assert !from_cli.author.is_empty() && !from_rest.author.is_empty() && !from_rest.labels.contains("")
+    }
+}
+
+test "provider: reads hand-seeded GitHub documents and headers without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191]]
+    for bytes in cuts {
+        let text = std.text.from_utf8_lossy(bytes)
+        assert gh_file_pages(text).is_none() && http_status(text).is_none()
+        assert gh_cli_pr(clikit.doc_of(text)).author == UNKNOWN_AUTHOR && gh_rest_pr(clikit.doc_of(text)).author == UNKNOWN_AUTHOR
+    }
+    let docs = ["", "<html><body>502</body></html>", "{\"filename\":\"\",\"status\":\"added\"}", "{\"number\":18446744073709551616}"]
+    for text in docs {
+        assert gh_file_pages(text).is_none() && http_status(text).is_none()
+        assert gh_cli_pr(clikit.doc_of(text)).author == UNKNOWN_AUTHOR && gh_rest_pr(clikit.doc_of(text)).author == UNKNOWN_AUTHOR
+    }
+}

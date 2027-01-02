@@ -215,9 +215,8 @@ priv fn with_body(c: GitCommit, move body: Option<str>) -> GitCommit {
 }
 
 priv fn short_hash(hash: str) -> str {
-    if hash.len() <= SHORT_HASH_LENGTH { return hash.clone() }
-    let short: str = hash[..SHORT_HASH_LENGTH].clone()
-    short
+    if utf16_len(hash) <= SHORT_HASH_LENGTH { return hash.clone() }
+    utf16_prefix(hash, SHORT_HASH_LENGTH)
 }
 
 /// The stone record of `c` for `packages`, as `Commit.toInfo` makes it.

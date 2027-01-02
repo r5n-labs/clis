@@ -153,3 +153,23 @@ test "cli: version --from-pr writes the stone TypeScript writes" {
         }
     }
 }
+
+test "cli: reads any pull request title into a type without trapping" (seed: u64, mut t: std.Tape) {
+    let titles = ["feat: x", "feat(é): x", "feat(scope)!: x", "fix(🎉): y", "chore(release): 1.0.0", "other", "", "feat(é\u{2028}): x"]
+    for _ in 0..8 {
+        let title = fuzz_mutate(titles[t.pick(titles.len())], mut t)
+        let kind = title_type(title)
+        assert kind == OTHER_COMMIT_TYPE || title.starts_with(kind)
+        let _ = title_bump(title)
+    }
+}
+
+test "cli: reads hand-seeded pull request titles without trapping" {
+    let cases = ["feat(é): x", "feat(🎉)!: y", "feat(é\u{2028}): x", "feat(é\u{2029}): x", "feat(é\r): x", "feat(é\n): x", "feat(é\u{0}): x", "feat(): x"]
+    for title in cases {
+        let _ = title_type(title)
+        let _ = title_bump(title)
+    }
+    assert title_type("feat: x") == "feat" && title_type("feat(é): x") == "feat" && title_type("fix(🎉)!: y") == "fix"
+    assert title_type("feat(é\u{2028}): x") == OTHER_COMMIT_TYPE && title_type("feat(é\n): x") == OTHER_COMMIT_TYPE
+}

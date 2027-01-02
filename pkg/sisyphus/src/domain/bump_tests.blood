@@ -222,3 +222,74 @@ test "versions: a tagged release puts every package on the channel" {
     let pkgs = [pkg_at("@app/api", "1.0.0", []), pkg_at("@app/cli", "1.0.1", []), pkg_at("@app/core", "1.0.0", [])]
     assert applied(s, pkgs, DEPENDENCY_KINDS) == [("@app/api", "minor 1.1.0-beta.0"), ("@app/core", "patch 1.0.1-beta.0"), ("@app/cli", "dependency 1.0.2-beta.0")]
 }
+
+test "versions: reads any version and bump into a version or a fault" (seed: u64, mut t: std.Tape) {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let nums = ["0", "1", "01", "9007199254740991", "9007199254740992", "9999999999999999", "18446744073709551615", "18446744073709551616", "123456789012345678901234567890"]
+        let idents = ["alpha", "0", "1", "01", "9007199254740991", "9007199254740992", "18446744073709551615", "1234567890123456789012345", "é", "x-y"]
+        let bumps: [Bump; 5] = [.Major, .Minor, .Patch, .Dependency, .Snapshot]
+        for _ in 0..8 {
+            let version = "${nums[t.pick(nums.len())]}.${nums[t.pick(nums.len())]}.${nums[t.pick(nums.len())]}"
+            if t.bool() {
+                version.push("-")
+                for i in 0..1 + t.pick(3) {
+                    if i > 0 { version.push(".") }
+                    version.push(idents[t.pick(idents.len())])
+                }
+            }
+            if t.bool() {
+                version.push("+")
+                for i in 0..1 + t.pick(2) {
+                    if i > 0 { version.push(".") }
+                    version.push(idents[t.pick(idents.len())])
+                }
+            }
+            let parsed = parse_semver(version)
+            if parsed is .Some(v) {
+                let shown = format_semver(v)
+                assert parse_semver(shown).is_some()
+            }
+            let bump = bumps[t.pick(bumps.len())]
+            let tag: Option<str> = match t.pick(4) { 0 => .Some("beta"), 1 => .Some("é"), 2 => .Some(""), _ => .None }
+            let _ = try bump_version(version, bump, tag, t.bool())
+        }
+        assert parse_semver("1.2.3") is .Some(_)
+    }
+}
+
+test "versions: reads hand-seeded versions and bumps at the limits of numbers without trapping" {
+    provide { FixedWall(TEST_WALL_NS) } {
+        let cases = [
+            "",
+            "\u{feff}1.2.3",
+            "1.2.3\r\n",
+            "1.2.3\u{0}",
+            "1.2.3-é",
+            "1.2.3+é",
+            "1.2.3-0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0",
+            "1.2.3+a.b.c.d.e.f.g.h.i.j.k.l.m.n.o.p.q.r",
+            "18446744073709551615.0.0",
+            "18446744073709551616.0.0",
+            "9007199254740991.9007199254740991.9007199254740991",
+            "1.0.0-alpha.9007199254740991",
+            "1.0.0-alpha.9007199254740992",
+            "1.2.3-01",
+            "1.2.3-",
+            "1.2.3+",
+            "1.2.3--",
+            "1.2.3-0a",
+            "1.2.3+00",
+        ]
+        let bumps: [Bump; 5] = [.Major, .Minor, .Patch, .Dependency, .Snapshot]
+        for v in cases {
+            let _ = parse_semver(v)
+            for b in bumps {
+                let _ = try bump_version(v, b, .None, false)
+                let _ = try bump_version(v, b, .Some("beta"), false)
+            }
+        }
+        let pkgs = [pkg_at("@app/max", "9007199254740991.9007199254740991.9007199254740991", []), pkg_at("@app/pre", "1.0.0-beta.9007199254740991", [])]
+        let s = Stone { id: "s", message: "ship", patch: ["@app/max"], dependency: ["@app/pre"] }
+        assert applied(s, pkgs, DEPENDENCY_KINDS).len() == 2
+    }
+}

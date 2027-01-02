@@ -140,3 +140,50 @@ test "lock: a push record that cannot be removed fails naming it, and a missing 
         }
     }
 }
+
+test "lock: reads any push record into a record or none" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        assert parse_push_record(fuzz_text(seed, mut t, 120)).is_none()
+        let record = parse_push_record(fuzz_mutate("{\"hostname\":\"h\",\"pid\":1,\"processStartedAt\":\"ps:x\"}", mut t))
+        let pid = if record is .Some(r) { r.pid } else { 1 }
+        assert pid > 0 && pid <= MAX_SAFE_INTEGER
+    }
+}
+
+test "lock: reads hand-seeded push records without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+    for bytes in cuts {
+        let _ = parse_push_record(std.text.from_utf8_lossy(bytes))
+    }
+    let cases = [
+        "",
+        "{}",
+        "\u{feff}{}\r\n",
+        "{\"hostname\":\"h\",\"pid\":1,\"processStartedAt\":\"ps:x\"}",
+        "{\"hostname\":\"h\",\"pid\":18446744073709551616,\"processStartedAt\":\"ps:x\"}",
+        "{\"hostname\":\"h\",\"pid\":9007199254740991,\"processStartedAt\":\"ps:x\"}",
+        "{\"hostname\":\"h\",\"pid\":1,\"processStartedAt\":\"ps:x\",\"pid\":2}",
+    ]
+    for text in cases {
+        let _ = parse_push_record(text)
+    }
+    assert parse_push_record("").is_none()
+}
+
+test "lock: writes a push record that reads back the same" {
+    provide { std.sys.Host } {
+        provide { Child.Fixed(git_test_env()) } {
+            let t = std.r#test.TempDir.with_prefix("sis-runlock-roundtrip")?
+            defer std.r#test.TempDir.close_quiet(move t)
+            let root = fixture_repo(t.path())?
+            let own = own_process()?
+            let record_path = push_record_path(root)?
+            std.sys.Fs.make_dir_all(std.path.parent(record_path) ?? root)?
+            record_release_push(root, own.pid, own)?
+            let parsed = parse_push_record(file_text(push_record_path(root)?))
+            let .Some(record) = parsed else { fail clikit.fault("Missing", "Expected a push record", "") }
+            assert record.hostname == own.hostname && record.pid == own.pid && record.started_at == (own.started_at ?? "")
+            clear_release_push(root)?
+        }
+    }
+}

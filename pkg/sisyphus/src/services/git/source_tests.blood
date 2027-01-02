@@ -186,3 +186,30 @@ test "source: canonical JSON sorts keys by UTF-16 code units and escapes as JSON
     assert canonical_json(doc) == "{\"9\":0,\"10\":0,\"01\":0,\"4294967295\":0,\"a\":[true,null,\"x\"],\"b\":2,\"\u{1F600}\":0,\"\u{FF21}\":0}"
     assert js_json_string("q\"b\\\u{1}\u{8}\u{c}\n\r\t/é\u{7f}") == "\"q\\\"b\\\\\\u0001\\b\\f\\n\\r\\t/é\u{7f}\""
 }
+
+test "source: reads any git index entry and bytes into a value or a fault" (seed: u64, mut t: std.Tape) {
+    let record = "100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0\tpackages/é/package.json"
+    for _ in 0..8 {
+        assert (try parse_index_entry(fuzz_text(seed, mut t, 100))).is_err()
+        let entry = try parse_index_entry(fuzz_mutate(record, mut t))
+        let path = if entry is .Ok(e) { e.path.clone() } else { "a" }
+        let _ = try null_records(t.bytes(100))
+        let records = null_records(std.bytes.of_str(fuzz_text(seed, mut t, 100)))?
+        assert !path.is_empty() && !records.contains("")
+    }
+}
+
+test "source: reads hand-seeded git index entries and bytes without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+    for bytes in cuts {
+        let _ = try null_records(bytes)
+        assert (try parse_index_entry(std.text.from_utf8_lossy(bytes))).is_err()
+    }
+    let deep = std.text.repeat("[", 5000)
+    deep.push(std.text.repeat("]", 5000))
+    let cases = ["", "100644 abc 0\t", "\u{feff}100644 abc 0\ta\r\n", "100644 abc 0\ta\u{0}b", deep]
+    for text in cases {
+        assert (try parse_index_entry(text)).is_err() && (try null_records(std.bytes.of_str(text))).is_ok()
+    }
+    assert null_records(std.bytes.of_str("é\u{0}\u{0}🎉\u{0}"))? == ["é", "🎉"]
+}

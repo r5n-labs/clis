@@ -78,3 +78,47 @@ test "workspace: refuses YAML that the pnpm reader does not understand, naming t
         assert f.message.contains(expected)
     }
 }
+
+test "workspace: reads any pnpm-workspace.yaml bytes into a workspace or a fault" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let read = try parse_pnpm_workspace(fuzz_text(seed, mut t, 160), PNPM_WORKSPACE)
+        let named = if read is .Err(f) { f.message.clone() } else { PNPM_WORKSPACE.clone() }
+        assert named.contains(PNPM_WORKSPACE)
+    }
+}
+
+test "workspace: reads mutated pnpm-workspace.yaml documents into a workspace or a fault" (seed: u64, mut t: std.Tape) {
+    let fixture = "# pnpm workspace\r\npackages:\r\n  - packages/*\r\n  - '!packages/old'\r\n  - \"tools\"\r\ncatalog:\r\n  react: 19.0.0\r\n  \"@scope/pkg\": \"2.0.0\"\r\ncatalogs:\r\n  web:\r\n    react: ^19.0.0\r\nother:\r\n  - x\r\n"
+    for _ in 0..8 {
+        let _ = try parse_pnpm_workspace(fuzz_mutate(fixture, mut t), PNPM_WORKSPACE)
+    }
+    let parsed = try parse_pnpm_workspace("packages:\n", PNPM_WORKSPACE)
+    assert parsed is .Ok(_)
+}
+
+test "workspace: reads hand seeds of pnpm-workspace.yaml without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+    for bytes in cuts {
+        let _ = try parse_pnpm_workspace(std.text.from_utf8_lossy(bytes), PNPM_WORKSPACE)
+    }
+    let cases: Vec<str> = [
+        "",
+        "\u{feff}packages:\n  - a\n",
+        "packages:\r\n  - a\r\n",
+        "packages:\u{0}\n",
+        "packages:\n  - é\n  - \"🎉\"\n  - 'it''s'\n",
+        "packages: [é, '🎉', \"a\\\"b\\\\c\"]\n",
+        "catalog:\n  é: 1.0.0\n  a: 'é'\n",
+        "catalogs:\n  é:\n    a: 1\n",
+        "packages: [\n  a\n]\n",
+        "packages: [packages/*, tools\n",
+        "packages:\n  - \"\\é\"\n",
+    ]
+    for text in cases {
+        let _ = try parse_pnpm_workspace(text, PNPM_WORKSPACE)
+    }
+    assert parse_pnpm_workspace(cases[4], PNPM_WORKSPACE)?.packages == ["é", "🎉", "it's"]
+    assert parse_pnpm_workspace(cases[5], PNPM_WORKSPACE)?.packages.len() == 3
+    assert parse_pnpm_workspace(cases[6], PNPM_WORKSPACE)?.catalog == [("é", "1.0.0"), ("a", "é")]
+    assert (try parse_pnpm_workspace(cases[9], PNPM_WORKSPACE)).is_err()
+}

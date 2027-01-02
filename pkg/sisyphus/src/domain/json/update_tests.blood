@@ -132,3 +132,30 @@ test "writer: updateJson gives the TypeScript text for every pair of many layout
         }
     }
 }
+
+test "writer: reads mutated JSON documents and values into text or a fault" (seed: u64, mut t: std.Tape) {
+    let fixture = "{\r\n  \"name\": \"é🎉\",\r\n  \"version\": \"1.0.0\",\r\n  \"nested\": {\"a\": [1, 2, {\"x\": null}], \"b\": true},\r\n  \"version\": \"1.0.0\"\r\n}\r\n"
+    for _ in 0..8 {
+        let text = fuzz_mutate(fixture, mut t)
+        let value = clikit.doc_of(fuzz_mutate("{\"a\":[1,2],\"b\":\"é\"}", mut t))
+        let written = (try update_json(text, value)).ok() ?? "{}"
+        assert parse_json(written).is_some()
+        let _ = js_text(clikit.doc_of(text))
+    }
+}
+
+test "writer: reads hand-seeded JSON documents without trapping" {
+    let deep = std.text.repeat("[", 200)
+    deep.push(std.text.repeat("]", 200))
+    let cases = ["", "\u{feff}{}", "{\"a\":1,\"a\":2}", deep, "{\"n\":18446744073709551616}", "{\"n\":-9223372036854775809}", "{\"s\":\"\\u0000é\"}", "{\"a\":\r\n1}", "{\"a\": 1e999999}", "{\"a\": -0}"]
+    for text in cases {
+        let _ = try update_json(text, clikit.doc_of("{\"z\":1}"))
+        let _ = js_text(clikit.doc_of(text))
+    }
+    let numbers = ["0", "-0", "1", "1.5", "1e5", "1e-5", "1e21", "1e-7", "123456789012345678901234567890", "1e308", "1e309", "-1e309", "0.0000001", "0.000000000000000000001", "9007199254740991", "9007199254740992", "1.7976931348623157e308", "5e-324"]
+    for number in numbers {
+        let _ = js_number(number)
+        let _ = parse_json(number)
+    }
+    assert js_number("1") == "1"
+}

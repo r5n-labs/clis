@@ -79,6 +79,32 @@ test "npm: resolves default and named pnpm-workspace.yaml catalogs in a publishe
     assert rendered.contains("\"vue\": \"3\"")
 }
 
+test "npm: renders mutated publish manifests and catalogs into a manifest or a fault" (seed: u64, mut t: std.Tape) {
+    let fixture = "{\n  \"name\": \"@fixture/public\",\n  \"version\": \"1.0.0\",\n  \"dependencies\": {\"a\": \"catalog:\", \"b\": \"workspace:*\", \"c\": \"^1.0.0\"},\n  \"devDependencies\": {\"x\": \"1\"},\n  \"publishConfig\": {\"access\": \"public\", \"registry\": \"https://registry.npmjs.org/\"}\n}\n"
+    for _ in 0..8 {
+        let _ = render_outcome(fuzz_mutate(fixture, mut t))
+        let root = fuzz_mutate(MANIFEST_ROOT, mut t)
+        let pnpm_text = fuzz_mutate("packages:\n  - a\ncatalog:\n  x: 1.0.0\ncatalogs:\n  c:\n    y: 2.0.0\n", mut t)
+        let pnpm: Option<PnpmWorkspace> = match (try parse_pnpm_workspace(pnpm_text, PNPM_WORKSPACE)) {
+            .Ok(w) => .Some(w),
+            .Err(_) => .None,
+        }
+        let _ = extract_catalogs(clikit.doc_of(root), pnpm)
+    }
+    assert render_outcome(TAB_MANIFEST).starts_with("{")
+}
+
+test "npm: reads hand-seeded publish manifests and catalogs without trapping" {
+    let deep = std.text.repeat("[", 5000)
+    deep.push(std.text.repeat("]", 5000))
+    let cases = ["", "\u{feff}{}", "{}\r\n", "{\"name\":\"é\",\"name\":\"x\"}", "{\"name\":\"x\",\"dependencies\":{\"a\":18446744073709551616}}", "{\"name\":\"x\",\"deep\":$deep}", "[]"]
+    for text in cases {
+        let _ = render_outcome(text)
+        let catalogs = extract_catalogs(clikit.doc_of(text), .None)
+        assert catalogs.len() == 1 && catalogs[0].name == DEFAULT_CATALOG && catalogs[0].entries.is_empty()
+    }
+}
+
 test "npm: catalogs.default of pnpm-workspace.yaml is the default catalog, below that of package.json" {
     let pnpm = PnpmWorkspace { catalogs: [("default", [("react", "18.0.0"), ("zod", "3.0.0")])] }
     let catalogs = extract_catalogs(clikit.doc_of("{\"catalog\": {\"react\": \"19.0.0\", \"vue\": \"3.0.0\"}}"), .Some(pnpm))

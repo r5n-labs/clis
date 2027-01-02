@@ -112,10 +112,20 @@ priv fn workspace_patterns(root: str) -> Vec<str> needs { std.sys.Fs } fails { c
         if list is .List { items } && items.len() != patterns.len() {
             fail clikit.fault("InvalidWorkspaces", "workspaces in $PACKAGE_JSON has an entry that is not a string", "List every pattern as a string, such as \"packages/*\" or \"!packages/old\"")
         }
+        check_groups(patterns, PACKAGE_JSON)?
         return patterns
     }
     let .Some(pnpm) = read_pnpm_workspace(root)? else { return [] }
+    check_groups(pnpm.packages, PNPM_WORKSPACE)?
     pnpm.packages
+}
+
+priv fn check_groups(patterns: [str], file: str) fails { clikit.Fault } {
+    for pattern in patterns {
+        if has_too_many_groups(pattern) {
+            fail clikit.fault("InvalidWorkspaces", "A workspace pattern in $file has more than $MAX_GLOB_GROUPS groups", "List the packages in several patterns")
+        }
+    }
 }
 
 /// `pattern` without `./` prefixes, `.` segments and empty segments, as Bun reads a path: `./a/`

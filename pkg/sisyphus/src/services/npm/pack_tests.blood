@@ -265,3 +265,50 @@ test "npm: refuses packed artifacts with invalid, truncated or missing entries" 
         assert !same_json_document("{\"a\": [1, 2]}", "{\"a\": [2, 1]}")?
     }
 }
+
+test "npm: reads any pack output, index records and tar archive into a value or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/work")?
+        let pack_fixture = "[{\"filename\":\"a.tgz\",\"name\":\"@fixture/public\",\"version\":\"1.0.1\",\"files\":[{\"path\":\"package.json\"}]}]"
+        let index_fixture = "100644 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa 0\tpackages/é/package.json\u{0}160000 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb 0\tsub\u{0}"
+        for _ in 0..8 {
+            let _ = parse_npm_pack_output(fuzz_text(seed, mut t, 120))
+            let _ = parse_npm_pack_output(fuzz_mutate(pack_fixture, mut t))
+            let _ = try parse_index_records(fuzz_text(seed, mut t, 120))
+            let _ = try parse_index_records(fuzz_mutate(index_fixture, mut t))
+            let archive = t.bytes(1024)
+            std.sys.Fs.write("/work/a.tgz", std.compress.gzip.compress(archive))?
+            let _ = try read_packed_manifest("/work/a.tgz")
+        }
+    }
+}
+
+test "npm: reads hand-seeded npm pack output, index records and tar archives without trapping" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/work")?
+        let deep = std.text.repeat("[", 5000)
+        deep.push(std.text.repeat("]", 5000))
+        let texts = ["", "\u{feff}[]", "[]\r\n", "<html><body>502</body></html>", deep, "[{\"number\":18446744073709551616}]", "{\"a\":1,\"a\":2}"]
+        for text in texts {
+            let _ = parse_npm_pack_output(text)
+            let _ = try parse_index_records(text)
+        }
+        let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+        for bytes in cuts {
+            std.sys.Fs.write("/work/a.tgz", bytes)?
+            let _ = try read_packed_manifest("/work/a.tgz")
+        }
+        let archives = [
+            tar_header("package/package.json", "777777777777"),
+            tar_header("package/package.json", "00000001000"),
+            tar_header("package/package.json", "zz"),
+            tar_header("package/package.json", ""),
+            tar_header("package/package.json", "+77777777777"),
+            tar_header("package/é.json", "00000000002"),
+        ]
+        for archive in archives {
+            std.sys.Fs.write("/work/a.tgz", std.compress.gzip.compress(archive))?
+            let _ = try read_packed_manifest("/work/a.tgz")
+        }
+    }
+}
