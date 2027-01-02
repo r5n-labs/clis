@@ -145,3 +145,23 @@ test "gettext: a catalogue without a header text or a first id says so instead o
     let lines = files_text([("a.po", "msgid \"\"\n"), ("b.po", "# note\nmsgstr[0] \"b\"\n")]) { path, text => try parse_catalogue_file(path, text.clone()) }
     assert lines == "[\"SyntaxNotUnderstood\",\"Unsupported or invalid gettext syntax: a.po:1\",\"The header entry has no msgstr\"]\n[\"SyntaxNotUnderstood\",\"Unsupported or invalid gettext syntax: b.po:1\",\"A msgstr[0] stands before the first msgid\"]"
 }
+
+test "gettext: catalogues read any bytes" (seed: u64, mut t: std.Tape) {
+    for _ in 0..2 {
+        let source = std.text.from_utf8_lossy(t.bytes(200))
+        match try parse_catalogue_file("f.po", source.clone()) {
+            .Ok(parsed) => {
+                assert parsed.path == "f.po" && parsed.source == source
+                let lines = source.count("\n") + 1
+                let ids: Set<str> = Set.new()
+                for target in parsed.targets {
+                    assert ids.insert(target.id.clone())
+                    assert target.path == "f.po" && target.group == "translations"
+                    assert target.line >= 1 && target.end_line >= target.line && target.end_line <= lines
+                    assert !target.source.is_empty()
+                }
+            },
+            .Err(f) => assert f.tag == SYNTAX_ERROR_TAG,
+        }
+    }
+}

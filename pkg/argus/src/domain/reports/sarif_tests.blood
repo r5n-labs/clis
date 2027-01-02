@@ -148,3 +148,12 @@ test "report: a SARIF location is a relative URI whatever characters the file na
     assert sarif_uri("a:b.ts") == "a%3Ab.ts"
     assert sarif_uri("src/a\\b#c?.ts") == "src/a%5Cb%23c%3F.ts"
 }
+
+test "report: a SARIF URI keeps any path in its segment" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let path = if seed % 2 == 0 { t.utf8(40) } else { std.text.from_utf8_lossy(t.bytes(40)) }
+        let uri = sarif_uri(path)
+        assert !uri.contains(":") && !uri.contains("\\") && !uri.contains("#") && !uri.contains("?")
+        for b in std.bytes.of_str(uri) { assert b >= 32 && b < 127 }
+    }
+}

@@ -100,3 +100,65 @@ test "syntax: a source nested a hundred thousand levels deep is read, or refused
         }
     }
 }
+
+test "syntax: parse_syntax reads any bytes and gives whole trees or a fault" (seed: u64, mut t: std.Tape) {
+    provide { NativeTrees.Live, TreeSitter } {
+        let languages: [SyntaxLanguage; 5] = [.TypeScript, .Tsx, .GDScript, .GodotResource, .Blood]
+        for _ in 0..2 {
+            let source = std.text.from_utf8_lossy(t.bytes(160))
+            for language in languages {
+                match try parse_syntax(language, "f", source.clone()) {
+                    .Ok(tree) => {
+                        let root = tree_root(tree)
+                        assert node_parent(tree, root).is_none()
+                        assert node_start(tree, root) <= node_end(tree, root) && node_end(tree, root) <= source.len()
+                        for i in 0..tree_len(tree) {
+                            let n = SyntaxNode { index: i.to_u32() }
+                            let start = node_start(tree, n)
+                            let end = node_end(tree, n)
+                            assert start <= end && end <= source.len()
+                            assert source.is_char_boundary(start) && source.is_char_boundary(end)
+                            assert node_utf16_start(tree, n) <= node_utf16_end(tree, n)
+                            assert node_text(tree, n).len() == end - start
+                        }
+                    },
+                    .Err(f) => assert f.tag == SYNTAX_ERROR_TAG || f.tag == EXIT_TAG,
+                }
+            }
+        }
+    }
+}
+
+test "syntax: parse_syntax reads cut characters, BOM, CRLF and deep sources" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let languages: [SyntaxLanguage; 5] = [.TypeScript, .Tsx, .GDScript, .GodotResource, .Blood]
+        let sources: Vec<str> = [
+            std.text.from_utf8_lossy([0xC3]),
+            std.text.from_utf8_lossy([0xE2, 0x82]),
+            std.text.from_utf8_lossy([0xF0, 0x9F, 0x98]),
+            std.text.from_utf8_lossy([0x61, 0xF0, 0x9F, 0x98, 0x0A]),
+            "\u{FEFF}const a = 1;\n",
+            "const a = 1;\r\nconst b = 2;\r\n",
+            "const a = \"${repeated("🦊", 5000)}\";",
+            "const a = ${repeated("(", 5000)}1${repeated(")", 5000)};",
+            "export function f() {\n  return 1;",
+        ]
+        for language in languages {
+            for source in sources {
+                match try parse_syntax(language, "f", source.clone()) {
+                    .Ok(tree) => {
+                        let root = tree_root(tree)
+                        assert node_parent(tree, root).is_none()
+                        assert node_start(tree, root) <= node_end(tree, root) && node_end(tree, root) <= source.len()
+                        for i in 0..tree_len(tree) {
+                            let n = SyntaxNode { index: i.to_u32() }
+                            assert node_start(tree, n) <= node_end(tree, n) && node_end(tree, n) <= source.len()
+                            assert source.is_char_boundary(node_start(tree, n)) && source.is_char_boundary(node_end(tree, n))
+                        }
+                    },
+                    .Err(f) => assert f.tag == SYNTAX_ERROR_TAG || f.tag == EXIT_TAG,
+                }
+            }
+        }
+    }
+}

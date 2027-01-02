@@ -27,11 +27,10 @@ priv fn js_to_number(text: str) -> Option<f64> {
     let t = js_trimmed(text)
     if t.is_empty() { return .None }
     if t.len() > 2 && t.byte(0) == '0' {
-        let digits = t[2..].clone()
         match t.byte(1) {
-            'x' | 'X' => return radix_number(digits, 16),
-            'o' | 'O' => return radix_number(digits, 8),
-            'b' | 'B' => return radix_number(digits, 2),
+            'x' | 'X' => return radix_number(t[2..].clone(), 16),
+            'o' | 'O' => return radix_number(t[2..].clone(), 8),
+            'b' | 'B' => return radix_number(t[2..].clone(), 2),
             _ => {},
         }
     }

@@ -21,3 +21,24 @@ test "syntax: a text is cut at a number of UTF-16 code units without splitting a
         assert utf16_prefix(text, c.0) == c.1 && utf16_suffix(text, c.0) == c.2
     }
 }
+
+test "syntax: excerpts cut any text at a UTF-16 limit without splitting characters" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let text = if seed % 2 == 0 { t.utf8(60) } else { std.text.from_utf8_lossy(t.bytes(60)) }
+        let limit = t.pick(30)
+        let prefix = utf16_prefix(text, limit)
+        let suffix = utf16_suffix(text, limit)
+        assert utf16_len(prefix) <= limit && utf16_len(suffix) <= limit
+        assert text.starts_with(prefix) && text.ends_with(suffix)
+        assert text.is_char_boundary(prefix.len())
+        assert text.is_char_boundary(text.len() - suffix.len())
+        if prefix.len() < text.len() {
+            assert utf16_len(prefix) + units_of_byte(text.byte(prefix.len())) > limit
+        }
+        if suffix.len() < text.len() {
+            let start = text.len() - suffix.len()
+            let previous = text.floor_char_boundary(start - 1)
+            assert utf16_len(suffix) + utf16_len(text[previous..start]) > limit
+        }
+    }
+}

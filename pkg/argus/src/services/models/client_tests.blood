@@ -188,3 +188,30 @@ priv fn answer_line(client: ModelClient, body: str, asked: Vec<(str, str)>) -> s
         },
     }
 }
+
+test "models: model bodies read any text" (seed: u64, mut t: std.Tape) {
+    let asked: Vec<(str, str)> = [("a", "A"), ("b", "B")]
+    let ask: Vec<Vec<(str, str)>> = [asked]
+    let plain = endpoint_model_client(resolve_model("jev-1.13.0")?, "key", TYPESAFE_URL)?
+    let cloudflare = cloudflare_model_client(resolve_model("clef")?, SAMPLE_ACCOUNT, "token")?
+    let clients: Vec<ModelClient> = [plain, cloudflare]
+    for _ in 0..8 {
+        let body = if seed % 2 == 0 { t.utf8(160) } else { std.text.from_utf8_lossy(t.bytes(160)) }
+        for client in clients {
+            match try read_model_answer(client, body, ask) {
+                .Ok(response) => assert response.answers.len() == 1 && response.input_tokens >= 0.0 && response.output_tokens >= 0.0,
+                .Err(f) => assert !f.message.is_empty(),
+            }
+        }
+    }
+}
+
+test "models: an HTML error page is not an answer and is worth another attempt" {
+    let asked: Vec<(str, str)> = [("a", "A"), ("b", "B")]
+    let plain = endpoint_model_client(resolve_model("jev-1.13.0")?, "key", TYPESAFE_URL)?
+    let cloudflare = cloudflare_model_client(resolve_model("clef")?, SAMPLE_ACCOUNT, "token")?
+    for client in [plain, cloudflare] {
+        let read = try read_model_answer(client, "<html><body>502 Bad Gateway</body></html>", [asked.clone()])
+        assert read is .Err(f) && f.retryable && f.message.ends_with("returned an invalid response") && f.causes == ["The answer is not JSON"]
+    }
+}

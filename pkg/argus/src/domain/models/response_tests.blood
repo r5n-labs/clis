@@ -1,0 +1,48 @@
+namespace argus
+
+test "models: model responses read any document" (seed: u64, mut t: std.Tape) {
+    let asked: Vec<(str, str)> = [("a", "A"), ("b", "B")]
+    let ask: Vec<Vec<(str, str)>> = [asked]
+    for _ in 0..8 {
+        let text = std.text.from_utf8_lossy(t.bytes(120))
+        match try parse_js(text) {
+            .Ok(v) => {
+                match try parse_model_response(.Some(v.clone()), ask) {
+                    .Ok(response) => assert response.answers.len() == 1 && response.input_tokens >= 0.0 && response.output_tokens >= 0.0,
+                    .Err(f) => assert !f.message.is_empty(),
+                }
+                match try parse_answer(.Some(v), .None) {
+                    .Ok(answer) => {
+                        let written = compact_json(answer_json(answer))
+                        let back = parse_answer(.Some(parse_js(written.clone())?), .None)?
+                        assert compact_json(answer_json(back)) == written
+                    },
+                    .Err(f) => assert !f.message.is_empty(),
+                }
+            },
+            .Err(e) => assert !e.format().is_empty(),
+        }
+    }
+}
+
+test "models: a repeated, missing or unknown question id is refused as the response schema says" {
+    let asked: Vec<(str, str)> = [("a", "A"), ("b", "B")]
+    let good = "{\"type\":\"choice\",\"choice\":\"a\",\"confidence\":0.5,\"probabilities\":{\"a\":0.5,\"b\":0.5}}"
+    let bad = "{\"type\":\"choice\",\"choice\":\"a\",\"confidence\":0.5,\"probabilities\":{\"a\":1.0,\"b\":1.0}}"
+    let cases: Vec<(str, bool)> = [
+        ("{\"model\":\"m\",\"answers\":{\"q0\":$bad,\"q0\":$good},\"usage\":{\"input_tokens\":1,\"output_tokens\":2}}", true),
+        ("{\"model\":\"m\",\"answers\":{\"q0\":$good,\"q0\":$bad},\"usage\":{\"input_tokens\":1,\"output_tokens\":2}}", false),
+        ("{\"model\":\"m\",\"answers\":{\"q00\":$good},\"usage\":{\"input_tokens\":1,\"output_tokens\":2}}", false),
+        ("{\"model\":\"m\",\"answers\":{\"q1\":$good},\"usage\":{\"input_tokens\":1,\"output_tokens\":2}}", false),
+        ("{\"model\":\"m\",\"answers\":{},\"usage\":{\"input_tokens\":1,\"output_tokens\":2}}", false),
+    ]
+    for (text, accepted) in cases {
+        let v = parse_js(text)?
+        let response = try parse_model_response(.Some(v), [asked.clone()])
+        if accepted {
+            assert response is .Ok(r) && r.answers.len() == 1
+        } else {
+            assert response is .Err(e) && !e.message.is_empty()
+        }
+    }
+}

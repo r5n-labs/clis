@@ -137,3 +137,33 @@ test "typescript: half of an escaped surrogate pair is U+FFFD unless the other h
     assert ts_unescaped("a\\uD83Eb") == "a\u{FFFD}b" && ts_unescaped("\\uDD8A") == "\u{FFFD}"
     assert ts_unescaped("\\uD83E\\uD83E\\uDD8A") == "\u{FFFD}🦊" && ts_unescaped("\\uD83E") == "\u{FFFD}"
 }
+
+test "typescript: extraction reads any source and labels any use on one line" (seed: u64, mut t: std.Tape) {
+    provide { NativeTrees.Live, TreeSitter } {
+        let paths: [str; 4] = ["f.ts", "f.tsx", "f.js", "f.jsx"]
+        for _ in 0..2 {
+            let source = std.text.from_utf8_lossy(t.bytes(200))
+            for path in paths {
+                match try parse_typescript(path, source.clone()) {
+                    .Ok((file, module)) => {
+                        assert file.path == path && file.source == source
+                        assert file.targets.len() >= 1 && file.targets[file.targets.len() - 1].id == "files:$path"
+                        let ids: Set<str> = Set.new()
+                        let lines = source.count("\n") + 1
+                        for target in file.targets {
+                            assert ids.insert(target.id.clone())
+                            assert target.path == path && target.line >= 1 && target.end_line >= target.line && target.end_line <= lines
+                            assert source.contains(target.source)
+                        }
+                        for use in module.uses {
+                            if use.unresolved is .Some(label) {
+                                assert !label.contains("\n") && !label.contains("\r") && utf16_len(label) <= TS_LABEL_UNITS
+                            }
+                        }
+                    },
+                    .Err(f) => assert f.tag == SYNTAX_ERROR_TAG || f.tag == EXIT_TAG,
+                }
+            }
+        }
+    }
+}

@@ -81,3 +81,40 @@ test "report: random plans have the queues, the candidates and the snapshots of 
         close_recording(r)?
     }
 }
+
+test "snapshot: saved reviews read any bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/p/.argus/reviews")?
+        let s = ReviewSnapshots { root: "/p", directory: "/p/.argus/reviews" }
+        let id = repeated("a", 64)
+        for _ in 0..8 {
+            let bytes = t.bytes(120)
+            std.sys.Fs.write("/p/.argus/reviews/$id.json", bytes)?
+            std.sys.Fs.write("/p/.argus/reviews/$id.index.json", bytes)?
+            let _ = try read_snapshot(s, .Some(id.clone()))
+            let _ = try read_snapshot_index(s, .Some(id.clone()))
+        }
+    }
+}
+
+test "snapshot: a saved review cut off at any byte is refused, never traps" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Host, FileMode.Live } {
+        let tdir = std.r#test.TempDir.with_prefix("argus-cut")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let dir = std.sys.Fs.resolve(tdir.path())?
+        let report = varied_report()
+        let s = snapshots_in(std.path.join(dir, "cut"))
+        save_snapshot(s, mut report, sample_files())?
+        let id = report.snapshot_id ?? ""
+        let text = std.sys.Fs.read_text(snapshot_path(s, id)?)?
+        for _ in 0..4 {
+            let cut = text.floor_char_boundary(t.pick(text.len() + 1))
+            put(snapshot_path(s, id)?, text[..cut].clone())?
+            let read = try read_snapshot(s, .Some(id.clone()))
+            match read {
+                .Ok(_) => assert cut + 1 >= text.len(),
+                .Err(f) => assert !f.message.is_empty(),
+            }
+        }
+    }
+}

@@ -39,3 +39,24 @@ priv fn unknown_calls(width: u64) -> str {
     out.push("}\n")
     out
 }
+
+test "ts-references: selections read random limits and unicode sources" (seed: u64, mut t: std.Tape) {
+    provide { NativeTrees.Live, TreeSitter } {
+        for _ in 0..2 {
+            let files: Vec<(str, str)> = [
+                ("a.ts", "import { b } from \"./b\";\nexport function a() { return b() + \"${t.utf8(30)}\"; }\n"),
+                ("b.ts", "export function b() { return \"${t.utf8(30)}\"; }\n"),
+            ]
+            let parsed = ts_parsed(files)?
+            let p = typescript_project(parsed.modules, Vec.from_fn(parsed.modules.len(), { i => i }), parsed.files)
+            let limit = t.pick(300)
+            let depth = t.pick(3)
+            for file in parsed.files.files {
+                for target in file.targets {
+                    let selection = typescript_selection(mut p, parsed.modules, target, ReferenceOptions { depth: .Some(depth), source_bytes: .Some(limit) })
+                    assert selection is .Some
+                }
+            }
+        }
+    }
+}

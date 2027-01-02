@@ -61,3 +61,16 @@ test "config: files are loaded and refused as in TypeScript, with the root check
         assert refused(try load_config(.Some(latin.clone()))).causes == ["The file is not UTF-8"]
     }
 }
+
+test "config: the configuration file reads any bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs, clikit.Sys.Fixed("/", 0, Map.new()) } {
+        std.sys.Fs.make_dir_all("/p/.argus")?
+        for _ in 0..8 {
+            std.sys.Fs.write("/p/.argus/config.json", t.bytes(120))?
+            match try load_config(.Some("/p/.argus/config.json")) {
+                .Ok(loaded) => assert loaded.path == "/p/.argus/config.json" && !loaded.root.is_empty(),
+                .Err(f) => assert !f.message.is_empty(),
+            }
+        }
+    }
+}

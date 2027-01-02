@@ -74,3 +74,12 @@ test "models: a question is found by its name only when the name is spelled as a
     assert payload_question_index("q12") == .Some(12)
     for name in ["", "q", "q01", "q+1", "q-1", "0", "Q0", "q1 ", "q99999999999999999999999"] { assert payload_question_index(name).is_none() }
 }
+
+test "models: question keys name only their own index" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let key = t.ascii(20)
+        if payload_question_index(key.clone()) is .Some(index) { assert payload_question_key(index) == key }
+        let index = t.pick(1000000)
+        assert payload_question_index(payload_question_key(index)) == .Some(index)
+    }
+}

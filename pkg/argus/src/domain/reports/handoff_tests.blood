@@ -137,3 +137,24 @@ test "handoff: indented JSON is measured as it is written" {
         }
     }
 }
+
+test "handoff: a fence contains any backticks in a part" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let source = "${"`".repeat(t.pick(20))}${t.utf8(30)}"
+        let plan = varied_plan()
+        plan.contexts[0] = identified(ReviewContext { source: source.clone(), ..plan.contexts[0].1.clone() })
+        let report = report_data(plan, 7, REPORT_TIME)
+        report.snapshot_id = .Some(HASH_C)
+        let c = review_catalogue(report, false)
+        let batches = handoff_batches(c, .None)?
+        if batches.batches.len() > 0 {
+            let part = handoff_part_text(c, batches.batches, 0)?
+            let bundle = ""
+            push_pretty(mut bundle, handoff_bundle(c, batches.batches[0].results)?, 0)
+            let fence = "`".repeat(std.num.max(SHORTEST_FENCE, longest_backticks(bundle) + 1))
+            assert bundle.len() > 1000
+            assert part.contains("\n\n${fence}json\n${bundle}\n${fence}")
+            assert longest_backticks(bundle) < fence.len()
+        }
+    }
+}

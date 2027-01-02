@@ -82,3 +82,14 @@ test "git: git runs without optional locks and prompts, and its failures say wha
         }
     }
 }
+
+test "git: index entries and NUL fields read any listing" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let text = std.text.from_utf8_lossy(t.bytes(120))
+        let fields = nul_fields(text.clone())
+        for field in fields { assert !field.is_empty() && !field.contains("\u{0}") }
+        assert fields.len() <= text.count("\u{0}") + 1
+        let (modes, skipped) = index_entries(text)
+        for path in skipped.items_view() { assert modes.contains(path.clone()) }
+    }
+}

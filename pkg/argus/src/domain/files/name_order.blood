@@ -57,7 +57,9 @@ priv fn name_key(name: str) -> NameKey {
         at += width
         if c >= FIRST_COMBINING && c <= LAST_COMBINING && units.len() > 0 {
             let last = units.len() - 1
-            units[last].accent = units[last].accent * COMBINING_ACCENT + COMBINING_ACCENT + (c - FIRST_COMBINING)
+            let step = COMBINING_ACCENT + (c - FIRST_COMBINING)
+            let accent = units[last].accent
+            units[last].accent = if accent > (std.u32.MAX - step) / COMBINING_ACCENT { std.u32.MAX } else { accent * COMBINING_ACCENT + step }
             continue
         }
         if c < 128 {

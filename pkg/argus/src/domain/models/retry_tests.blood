@@ -41,3 +41,27 @@ test "models: a Retry-After date in an HTTP form without a zone is UTC" {
         assert retry_after_ms(date, SAMPLE_NOW) > 29000.0
     }
 }
+
+test "models: a Retry-After header with a multi-byte character after 0 is no number" {
+    assert js_to_number("0é") == .None
+    assert js_to_number("0🦊") == .None
+    assert js_to_number("0x10") == .Some(16.0)
+    assert retry_after_ms("0é", SAMPLE_NOW) == 0.0
+}
+
+test "models: Retry-After headers and dates read any text" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let bytes = t.bytes(160)
+        let text = std.text.from_utf8_lossy(bytes)
+        match http_head(bytes) {
+            .Some(head) => assert head.status >= 200 && head.body_at <= bytes.len(),
+            .None => {},
+        }
+        let wait = retry_after_ms(text.clone(), SAMPLE_NOW)
+        assert wait >= 0.0 && wait.is_finite()
+        if js_to_number(text.clone()) is .Some(number) { assert number.is_finite() }
+        if http_date_ms(text.clone()) is .Some(stamp) { assert stamp.is_finite() }
+        let failure = http_request_failure(429, .Some(text), SAMPLE_NOW, "Clef endpoint")
+        assert !failure.message.is_empty() && failure.retry_after_ms >= 0.0
+    }
+}

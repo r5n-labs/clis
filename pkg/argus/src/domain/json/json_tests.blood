@@ -43,3 +43,65 @@ test "state: keys compare by UTF-16 code units" {
     assert utf16_cmp("Z", "a") is .Less
     assert utf16_cmp("10", "2") is .Less
 }
+
+test "state: parse_js reads any text and writes it back the same" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let text = if seed % 2 == 0 { t.utf8(120) } else { std.text.from_utf8_lossy(t.bytes(120)) }
+        match try parse_js(text) {
+            .Ok(v) => {
+                let compact = compact_json(v)
+                let pretty = pretty_json(v)
+                let from_compact = parse_js(compact.clone())?
+                let from_pretty = parse_js(pretty)?
+                assert compact_json(from_compact) == compact
+                assert compact_json(from_pretty) == compact
+            },
+            .Err(e) => assert !e.format().is_empty(),
+        }
+    }
+}
+
+test "state: parse_js reads hand seeds without trapping" {
+    let cases: Vec<str> = [
+        "", "\u{FEFF}{}", "\u{0}", "{\r\n\"a\": 1\r\n}", "{\"a\":1,\"a\":2}",
+        "{\"n\":18446744073709551616,\"m\":-9223372036854775809}", "{\"a\":\"\\ud800\"}",
+        "1e400", "-1e400", "1e-400", "${repeated("[", 200)}${repeated("]", 200)}",
+        "${repeated("[", 5000)}${repeated("]", 5000)}",
+    ]
+    for text in cases {
+        match try parse_js(text) {
+            .Ok(v) => {
+                let compact = compact_json(v)
+                let back = parse_js(compact.clone())?
+                assert compact_json(back) == compact
+            },
+            .Err(e) => assert !e.format().is_empty(),
+        }
+    }
+    assert compact_json(parse_js("{\"a\":1,\"a\":2}")?) == "{\"a\":2}"
+    assert (try parse_js("")).is_err()
+}
+
+test "state: number spellings read any text" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let spelled = js_number_text(t.ascii(40))
+        let parsed = try parse_js("{\"n\":${json_number(spelled)}}")
+        assert parsed is .Ok
+    }
+    for text in ["", "-", "0", "-0", "00", "1e", "1e+", "1e-", "1.2.3", "999999999999999999999", "1e999999999999999999", "-1e999999999999999999", "0.0000000000000000000001", "NaN", "Infinity"] {
+        let spelled = js_number_text(text)
+        let parsed = try parse_js("{\"n\":${json_number(spelled)}}")
+        assert parsed is .Ok
+    }
+}
+
+test "state: keys compare by UTF-16 code units in any order" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let a = t.utf8(20)
+        let b = t.utf8(20)
+        let ab = utf16_cmp(a, b)
+        let ba = utf16_cmp(b, a)
+        assert (ab is .Less && ba is .Greater) || (ab is .Greater && ba is .Less) || (ab is .Equal && ba is .Equal)
+        assert (ab is .Equal) == (a == b)
+    }
+}

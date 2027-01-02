@@ -1,0 +1,34 @@
+namespace argus
+
+test "state: review state reads damaged files and reports what it finds" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Host } {
+        let tdir = std.r#test.TempDir.with_prefix("argus-review-state")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let root = std.sys.Fs.resolve(tdir.path())?
+        let state_dir = std.path.join(root, ".argus")
+        std.sys.Fs.make_dir_all(std.path.join(state_dir, "cache"))?
+        std.sys.Fs.make_dir_all(std.path.join(state_dir, "reviews"))?
+        std.sys.Fs.make_dir_all(std.path.join(state_dir, "reports"))?
+        let lock = std.path.join(state_dir, "cache/run.lock")
+        let latest = std.path.join(state_dir, "reviews/latest.json")
+        let report = std.path.join(state_dir, "reports/2026-01-02T03-04-05.678Z.json")
+        assert read_review_state(state_dir).lock == .Free
+        put(lock, "not json")?
+        assert read_review_state(state_dir).lock == .Live
+        put(lock, "")?
+        assert read_review_state(state_dir).lock == .Live
+        put(latest, "{\"snapshotId\":\"${repeated("a", 64)}\"}")?
+        let found = read_review_state(state_dir)
+        assert found.has_snapshot && !found.has_open_candidates && found.filled_template.is_none()
+        put(report, "{\"summary\":{\"pending\":3,\"blocked\":2}}")?
+        let counted = read_review_state(state_dir)
+        assert counted.pending == 3 && counted.blocked == 2
+        for _ in 0..2 {
+            std.sys.Fs.write(latest, t.bytes(120))?
+            std.sys.Fs.write(lock, t.bytes(60))?
+            std.sys.Fs.write(report, t.bytes(120))?
+            let state = read_review_state(state_dir)
+            assert state.pending <= 9007199254740991 && state.blocked <= 9007199254740991
+        }
+    }
+}
