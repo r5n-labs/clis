@@ -1,0 +1,44 @@
+{
+  "commits": [
+    {
+      "body": "`sis version --from-commits` compared each file of each commit with the\ndirectory of every package, and looked packages up by walking the list.\nTwice the commits and twice the packages took 3.2 times the memory.\n\nThe directories are indexed once, and a file asks only for the folders\nabove it. Packages, stones and the files of the workspace are looked up in\nmaps and sets as well. Most of the memory was git's: its cache of trees\ngrows with a wide workspace, so the command now caps it, which costs no\ntime in the histories of vite and changesets either.\n\nWith 4,000 commits and 600 packages: 233 ms instead of 276, and 25 MB\ninstead of 94. The answers are the same in 240 random workspaces with\ncycles, nested packages and prereleases, in 1,200 runs of both programs\nthat include real releases.",
+      "hash": "113600f",
+      "message": "read many commits with a third of the memory (#356)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "perf(sisyphus): read many commits with a third of the memory (#356)",
+      "type": "perf"
+    },
+    {
+      "body": "`--opt s` in the place of `--opt z` plans an argus review in a fifth less\nprocessor time and answers `ari next` on a large memory in 0.10 s instead of\n0.13 s. Start-up stays at 2.5 ms. The programs grow by about a third, so\nsisyphus gets a budget of 4 MB; `--opt 3` gains little more.",
+      "hash": "c042133",
+      "message": "build the released programs for speed instead of the smallest size (#347)",
+      "packages": [
+        "@r5n/atlas",
+        "@r5n/sisyphus"
+      ],
+      "subject": "perf: build the released programs for speed instead of the smallest size (#347)",
+      "type": "perf"
+    },
+    {
+      "body": "A plan of this repository (1,603 files, 91,710 questions) needed 1.67 GB. It\nnow needs 0.81 GB and about a quarter less processor time, and its documents\nare the same byte for byte.\n\n- Questions about a target that rest on the same evidence share one context,\n  which is built and hashed once. A dry run keeps only the sizes, the notes and\n  the unresolved expressions of a context, and writes its document in chunks.\n- The sizes of questions and contexts are measured once and kept, and hashing\n  no longer builds the JSON value of a context.\n- One git process makes the diffs of all changes. Paths that are not plain\n  ASCII, or that differ only in case, which macOS keeps as one file, still get\n  a process each.\n- Blood files are read without a copy of their syntax tree for each unit.\n\n`clikit.Outcome` says with `written` that a command has written its document\nitself.",
+      "hash": "5fe886f",
+      "message": "plan a review with half the memory and less time (#346)",
+      "packages": [
+        "@r5n/argus"
+      ],
+      "scope": "argus",
+      "subject": "perf(argus): plan a review with half the memory and less time (#346)",
+      "type": "perf"
+    }
+  ],
+  "id": "0003-f53f3cc0",
+  "message": "Performance",
+  "patch": [
+    "@r5n/sisyphus",
+    "@r5n/atlas",
+    "@r5n/argus"
+  ]
+}

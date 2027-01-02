@@ -1,0 +1,37 @@
+{
+  "commits": [
+    {
+      "body": "From 1.0.0 on, commands, options, error tags and exit codes are a promise, and\nnothing noticed when a pull request removed or renamed one.\n\n`pkg/<cli>/contract.json` lists them for each CLI. `scripts/contract.sh`\nwrites it from the help documents of the built program and from the tags in the\nsources, without descriptions, so better wording is no change. CI fails when\nthe file is not current, and compares it with the commit where the pull request\nleft develop. A removal, a new required value or a changed type is breaking:\ninformation in the job summary below 1.0.0, and a failure from 1.0.0 on unless\na commit is marked as breaking. A removed command that became a retired path\nstill answers, so it is no break.",
+      "hash": "e94153a",
+      "message": "notice every change of the command-line contract (#352)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne",
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus"
+      ],
+      "subject": "ci: notice every change of the command-line contract (#352)",
+      "type": "ci"
+    },
+    {
+      "body": "The release turned provenance off when it ran on a self-hosted runner, which\ncould not sign. GitHub's runners can, so npm now attaches a signed statement to\nevery package that links it to this repository, the release commit and the\nworkflow run.\n\nTests pin that the release turns it on, that sis passes the variable on to\nnpm, and that every published manifest names the repository that npm compares.",
+      "hash": "ef7f1ba",
+      "message": "publish with npm provenance (#341)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "subject": "ci: publish with npm provenance (#341)",
+      "type": "ci"
+    }
+  ],
+  "id": "0005-b59addd7",
+  "message": "CI",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ]
+}

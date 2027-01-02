@@ -1,0 +1,56 @@
+{
+  "commits": [
+    {
+      "body": "Five inputs trapped ariadne instead of returning a value or a fault:\nnon-ASCII characters before a placeholder in configured agent commands\n(`with_places_filled`), non-ASCII characters in `git version` output\n(`first_version_in`), truncated or overflowing `git cat-file --batch`\nstreams (`read_blobs_with`), malformed `git diff --raw` lines\n(`copy_changes`), and malformed `git status --porcelain` entries\n(`changed_paths_of`, `restore_entry`).\n\nFix each without changing valid behaviour or weakening any gate, and\nadd regression tests and seeded property tests covering ariadne's\nreaders of hooks, .ari files, git and argus output, and agent settings.",
+      "hash": "9aed649",
+      "message": "survive non-ASCII commands and malformed git output (#362)",
+      "packages": [
+        "@r5n/ariadne"
+      ],
+      "scope": "ariadne",
+      "subject": "fix(ariadne): survive non-ASCII commands and malformed git output (#362)",
+      "type": "fix"
+    },
+    {
+      "body": "Three inputs trapped argus instead of returning a value or a fault:\na multi-byte character right after a leading `0` in `js_to_number`\n(such as `argus run --limit 0é`), a file name with five or more\ncombining marks overflowing `u32` in `name_key`, and a non-ASCII\ncommit reference sliced at 12 bytes in `baseline_label`.\n\nFix each without changing the plan of any valid project, and add\nregression tests and seeded property tests covering argus's readers of\nsources, configuration, state, model responses, Git output and reports.",
+      "hash": "3a98204",
+      "message": "survive non-ASCII numbers, combining marks and commit labels (#361)",
+      "packages": [
+        "@r5n/argus"
+      ],
+      "scope": "argus",
+      "subject": "fix(argus): survive non-ASCII numbers, combining marks and commit labels (#361)",
+      "type": "fix"
+    },
+    {
+      "body": "Sisyphus cut texts at byte positions in some places, and a character of\nseveral bytes there ended it without an answer. An emoji in\n`commit.message` stopped `sis version --from-commits`, and an accented\nscope in the title of a pull request, such as `feat(é): x`, stopped\n`sis version --from-pr`. So did a heading in a stone that holds only a\nno-break space. These read whole characters now.\n\nThree more inputs ended it: a GitLab address without a project, a release\nledger from after 2262, and a visibility timeout of millions of years.\nEach gets a typed error. A glob with tens of thousands of groups\noverflowed the stack; 1000 groups are the limit for one pattern, and a\ngroup may list any number of names as before.\n\nProperty tests cover every reader of files, of Git's answers, and of\nanswers from npm, GitHub and GitLab.",
+      "hash": "d1fdc8f",
+      "message": "accept any character in templates, titles and headings (#360)",
+      "packages": [
+        "@r5n/sisyphus"
+      ],
+      "scope": "sisyphus",
+      "subject": "fix(sisyphus): accept any character in templates, titles and headings (#360)",
+      "type": "fix"
+    },
+    {
+      "body": "The supervisor runs for weeks without anybody watching, and a number that\nit could not add to ended it. In `alerts/queue.json` a time far outside\nthe calendar was enough, or a large count of attempts, which kept it in a\nloop. So was an installation token of a GitHub App that had expired in\n1677.\n\nA queue with a time that no clock can tell counts as damaged now, as one\nthat is no JSON does: the supervisor says so, goes on watching its\nrunners, and names the file to move aside. Counts stop at the largest\nnumber.\n\nA newline in an argument of a systemd unit is written as `\\n`, and reading\na unit understands the escapes, so that Hydra recognises the definition\nthat it wrote.\n\nProperty tests cover every reader of files, of answers from GitHub and\nDiscord, and of what ps, launchctl, systemctl and DNS print.",
+      "hash": "19e5f47",
+      "message": "keep the supervisor alive when its files hold impossible numbers (#358)",
+      "packages": [
+        "@r5n/hydra"
+      ],
+      "scope": "hydra",
+      "subject": "fix(hydra): keep the supervisor alive when its files hold impossible numbers (#358)",
+      "type": "fix"
+    }
+  ],
+  "id": "0006-7afb142b",
+  "message": "Bug fixes",
+  "patch": [
+    "@r5n/ariadne",
+    "@r5n/argus",
+    "@r5n/sisyphus",
+    "@r5n/hydra"
+  ]
+}
