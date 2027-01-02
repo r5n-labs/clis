@@ -1,5 +1,331 @@
 # Changelog
 
+## 2027-01-01 - @r5n/argus@0.12.0, @r5n/ariadne@0.24.0, @r5n/atlas@0.13.0, @r5n/hydra@3.3.0, @r5n/sisyphus@0.22.0
+
+**Packages**
+- ✨ `@r5n/argus` 0.11.0 → 0.12.0
+- ✨ `@r5n/ariadne` 0.23.1 → 0.24.0
+- ✨ `@r5n/atlas` 0.12.1 → 0.13.0
+- ✨ `@r5n/hydra` 3.2.0 → 3.3.0
+- ✨ `@r5n/sisyphus` 0.21.0 → 0.22.0
+
+### 🪨 Features
+**Packages:** `@r5n/argus` · `@r5n/ariadne` · `@r5n/atlas` · `@r5n/hydra` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (8)</summary>
+
+- [`22644ce`](https://github.com/r5n-labs/clis/commit/22644ce) feat(argus): follow path aliases and the packages of the repository (#357)
+  <details>
+  <summary>Details</summary>
+
+  An import such as `@/queue` or `@acme/queue` was a name without code, so
+  in a repository of many packages the model judged methods without what
+  they call.
+  
+  Argus now looks such an import up in the `imports` of the nearest
+  package.json, in `paths` and `baseUrl` of the nearest tsconfig.json with
+  its relative `extends`, and in the packages of the repository by their
+  names and `exports`. It reads these files as data, never looks into
+  node_modules and never leaves the project. A file that cannot be read
+  fails nothing and changes no context but that of an import which leads
+  nowhere because of it.
+  
+  A target whose import now leads to code gets a new context, so its
+  questions are asked again once: 3,307 of 7,947 targets in trpc, 9,802 of
+  17,347 in TanStack Query, 2,561 of 5,942 in vite. Projects without such
+  imports keep their plans and hashes. Planning these three takes up to a
+  quarter longer, because the contexts hold more code.
+  </details>
+- [`5272b17`](https://github.com/r5n-labs/clis/commit/5272b17) feat(argus): review JavaScript (#355)
+  <details>
+  <summary>Details</summary>
+
+  Argus read TypeScript and TSX but passed over .js, .mjs, .cjs and .jsx,
+  so a mixed project was reviewed in part.
+  
+  The TSX grammar reads all four; what it refuses is listed under
+  `skipped`. Targets, tests, comments and context are those of TypeScript.
+  JavaScript adds CommonJS (`module.exports`, `exports.name`, a literal
+  `require("./relative")`), methods on prototypes, and functions that are
+  assigned to an object, which are targets named after the object and the
+  property. A dynamic `require` stays unresolved and says so.
+  
+  Existing projects keep their plans: only new configurations, and those
+  without an `include`, take the four patterns. The plans of four
+  TypeScript projects, with more than 100,000 checks and their hashes, are
+  the same as before. `run --dry-run` tells a person when `include` leaves
+  JavaScript out, and the documents say how to keep built files out of a
+  review.
+  </details>
+- [`68ed738`](https://github.com/r5n-labs/clis/commit/68ed738) feat: run on Alpine with a static program in the Linux packages (#350)
+  <details>
+  <summary>Details</summary>
+
+  * feat: run on Alpine with a static program in the Linux packages
+  
+  Every Linux package now holds two programs: the one linked against glibc, as
+  before, and a static one linked against musl. The launcher starts the static
+  one where musl's loader stands or glibc's is missing, and still starts no other
+  program to find out. So the CLIs run on Alpine and in images without any libc.
+  
+  The glibc program stays the default, because the static one is slower at heavy
+  work: a plan of argus takes about a quarter longer, `ari verify --all` up to 90
+  percent longer. Both start equally fast.
+  
+  The platform packages no longer declare `libc`, so npm installs them on Alpine.
+  `pack.sh` refuses a package in which the two programs are swapped or one is
+  missing, and the release checks the digest of both. BLOOD_NOTICES.md holds the
+  licence of musl.
+  
+  * fix: keep glibc's program where a package adds the loader of musl
+  
+  Debian and Ubuntu with the musl package have both loaders, and the launchers
+  then started the static program, which is slower at heavy work. Musl is the
+  libc of the system only where its loader is a file, as in Alpine; those
+  packages add a link.
+  
+  * ci: pack the static programs in the dry run too
+  </details>
+- [`403269c`](https://github.com/r5n-labs/clis/commit/403269c) feat(ariadne): say when a key needs a newer ari, and give editors a schema (#351)
+  <details>
+  <summary>Details</summary>
+
+  A file below `.ari/` with a key that this ari does not know is refused. In a
+  team with different versions nobody could tell a typo from an ari that is too
+  old. The hint now also says to update this ari, with its version, when a newer
+  one wrote the key.
+  
+  `pkg/ariadne/schema.json` describes `.ari/config.json` for editors, and
+  `ari install` names it in a new configuration. An existing one stays as it is:
+  it is committed, and no command should change it for an editor. The key changes
+  neither the hash of the gates nor the trust record. A test compares the keys of
+  the schema with those of the parser at every level.
+  </details>
+- [`c6347a7`](https://github.com/r5n-labs/clis/commit/c6347a7) feat(sisyphus): generate the workflow that cancels a replaced release (#348)
+  <details>
+  <summary>Details</summary>
+
+  With `release.replaceWaiting` a newer release carries the changes of one that
+  waits for its approval, but only this repository had the workflow that then
+  cancels the older run. `sis init --ci release` and `--ci all` now write it for
+  GitHub as `sis-replace-release.yml`.
+  
+  The generated release starts when its pull request merges, and GitHub names
+  the head of the pull request for such a run. The script therefore asks which
+  commit merged it, and takes the name of the release workflow from
+  `RELEASE_WORKFLOW`. A test compares the template with the script that this
+  repository runs.
+  </details>
+- [`9778aa5`](https://github.com/r5n-labs/clis/commit/9778aa5) feat(sisyphus): warn about settings without effect and fail a check that cannot release (#345)
+  <details>
+  <summary>Details</summary>
+
+  A misspelt key in `.sisyphus/config.json` was ignored without a word, so
+  `"relase"` published nothing and nobody knew why. Each unknown key now gives a
+  warning on stderr with its path and, when one is close, the key that was
+  probably meant. Unknown keys stay allowed, because an older sisyphus has to
+  read the config of a newer one. The keys `plugins`, `scripts`, `stones` and
+  `changelog.template`, which do nothing since 0.18, warn as well and leave the
+  schema, and `init --default --force` no longer keeps `stones`.
+  
+  `sis check` exits 1 when the pending stones cannot be released together or one
+  of them is invalid. It exited 0, so a CI job that ran it stayed green until the
+  release failed. Its document gains `warnings`.
+  </details>
+- [`28817bf`](https://github.com/r5n-labs/clis/commit/28817bf) feat(sisyphus): release a minor for a breaking change below 1.0.0 (#343)
+  <details>
+  <summary>Details</summary>
+
+  A `!` or a BREAKING CHANGE footer gave every package a major bump, so one such
+  commit took a package from 0.x to 1.0.0 without anybody deciding it. Semantic
+  Versioning promises nothing below 1.0.0, and 1.0.0 is the moment when a project
+  starts to.
+  
+  A bump that sis derives from commits or from a pull request is now a minor for
+  a package below 1.0.0, with a warning on stderr that names the command that
+  releases 1.0.0. The change stays under "Breaking changes". Bumps that a person
+  states are never lowered, and `commits.breakingBelowOne: "major"` releases
+  1.0.0 as before.
+  </details>
+- [`0c12c6a`](https://github.com/r5n-labs/clis/commit/0c12c6a) feat(atlas): give the configuration a schema and name the update (#340)
+  <details>
+  <summary>Details</summary>
+
+  Atlas refuses a key that it does not know. Editors had no schema to warn of a
+  typo, and in a team with different versions nobody could tell a typo from a
+  config that a newer Atlas wrote.
+  
+  `pkg/atlas/schema.json` describes the configuration, `atlas init` writes its
+  address as the first key, and the hint for an unknown key names the running
+  version and the command that updates it. The message, the `_tag` and the exit
+  code stay as they were.
+  </details>
+
+</details>
+
+### 🪨 Bug fixes
+**Packages:** `@r5n/atlas`
+
+<details>
+<summary>Commits (1)</summary>
+
+- [`126bd1c`](https://github.com/r5n-labs/clis/commit/126bd1c) fix: survive long chains of profiles and marks that join in a prompt (#349)
+  <details>
+  <summary>Details</summary>
+
+  Two inputs ended a program with a crash instead of an error or an answer:
+  
+  - Atlas resolved `extends` by recursion, so a chain of about 3000 profiles
+    overflowed the stack (SIGSEGV, exit 139, nothing on stdout even with
+    --json). The walk now keeps its own list.
+  - A prompt on a narrow terminal stopped with a trap when somebody typed a
+    character before one that joins it, such as two regional indicators: the
+    pointer then stands inside a grapheme, and the scrolling went past it.
+  
+  Atlas also refuses to write a dotenv file with a name that it could not read
+  back.
+  
+  Property tests now feed random and hand-made input to the readers of clikit
+  and atlas: the command line, JSON, keys, prompts, dotenv files,
+  configurations, profile graphs and paths. CI runs a few cases with fixed
+  seeds; `scripts/test.sh <package> -k <area>: --fuzz 120s` runs as many as the
+  time allows.
+  </details>
+
+</details>
+
+### 🪨 Performance
+**Packages:** `@r5n/sisyphus` · `@r5n/atlas` · `@r5n/argus`
+
+<details>
+<summary>Commits (3)</summary>
+
+- [`113600f`](https://github.com/r5n-labs/clis/commit/113600f) perf(sisyphus): read many commits with a third of the memory (#356)
+  <details>
+  <summary>Details</summary>
+
+  `sis version --from-commits` compared each file of each commit with the
+  directory of every package, and looked packages up by walking the list.
+  Twice the commits and twice the packages took 3.2 times the memory.
+  
+  The directories are indexed once, and a file asks only for the folders
+  above it. Packages, stones and the files of the workspace are looked up in
+  maps and sets as well. Most of the memory was git's: its cache of trees
+  grows with a wide workspace, so the command now caps it, which costs no
+  time in the histories of vite and changesets either.
+  
+  With 4,000 commits and 600 packages: 233 ms instead of 276, and 25 MB
+  instead of 94. The answers are the same in 240 random workspaces with
+  cycles, nested packages and prereleases, in 1,200 runs of both programs
+  that include real releases.
+  </details>
+- [`c042133`](https://github.com/r5n-labs/clis/commit/c042133) perf: build the released programs for speed instead of the smallest size (#347)
+  <details>
+  <summary>Details</summary>
+
+  `--opt s` in the place of `--opt z` plans an argus review in a fifth less
+  processor time and answers `ari next` on a large memory in 0.10 s instead of
+  0.13 s. Start-up stays at 2.5 ms. The programs grow by about a third, so
+  sisyphus gets a budget of 4 MB; `--opt 3` gains little more.
+  </details>
+- [`5fe886f`](https://github.com/r5n-labs/clis/commit/5fe886f) perf(argus): plan a review with half the memory and less time (#346)
+  <details>
+  <summary>Details</summary>
+
+  A plan of this repository (1,603 files, 91,710 questions) needed 1.67 GB. It
+  now needs 0.81 GB and about a quarter less processor time, and its documents
+  are the same byte for byte.
+  
+  - Questions about a target that rest on the same evidence share one context,
+    which is built and hashed once. A dry run keeps only the sizes, the notes and
+    the unresolved expressions of a context, and writes its document in chunks.
+  - The sizes of questions and contexts are measured once and kept, and hashing
+    no longer builds the JSON value of a context.
+  - One git process makes the diffs of all changes. Paths that are not plain
+    ASCII, or that differ only in case, which macOS keeps as one file, still get
+    a process each.
+  - Blood files are read without a copy of their syntax tree for each unit.
+  
+  `clikit.Outcome` says with `written` that a command has written its document
+  itself.
+  </details>
+
+</details>
+
+### 🪨 Tests
+**Packages:** `@r5n/argus` · `@r5n/ariadne` · `@r5n/atlas` · `@r5n/hydra` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`8800e35`](https://github.com/r5n-labs/clis/commit/8800e35) test: wait for what happens instead of for a time (#353)
+  <details>
+  <summary>Details</summary>
+
+  Some tests slept for a moment and expected something to have happened by then,
+  or gave up after a few seconds, and failed on a machine under load. They now
+  wait for the file, the process or the lock that they need: up to 30 seconds
+  or longer, and say what was missing. Files that a test waits for and then reads
+  are written under another name and renamed.
+  </details>
+- [`0d8a09d`](https://github.com/r5n-labs/clis/commit/0d8a09d) test: remove two races from the tests of ariadne and hydra (#342)
+  <details>
+  <summary>Details</summary>
+
+  * test(ariadne): wait until a killed group is gone in both cases
+  
+  The test of the run state kills a group of processes and looks again. When the
+  leader still ran, it waited only for the leader, so on a busy Linux runner the
+  other member could still be there and the next look reported a group that
+  outlived its run. The case without a leader already waited for the group.
+  
+  * test(hydra): order the runners by what is recorded, not by sleeps
+  
+  The test wants the first runner to be recorded last and delayed the runners by
+  0.6 and 0.3 seconds for that. On a busy machine the difference was lost and the
+  order changed. Each runner now waits until the next one is recorded.
+  </details>
+
+</details>
+
+### 🪨 CI
+**Packages:** `@r5n/argus` · `@r5n/ariadne` · `@r5n/atlas` · `@r5n/hydra` · `@r5n/sisyphus`
+
+<details>
+<summary>Commits (2)</summary>
+
+- [`e94153a`](https://github.com/r5n-labs/clis/commit/e94153a) ci: notice every change of the command-line contract (#352)
+  <details>
+  <summary>Details</summary>
+
+  From 1.0.0 on, commands, options, error tags and exit codes are a promise, and
+  nothing noticed when a pull request removed or renamed one.
+  
+  `pkg/<cli>/contract.json` lists them for each CLI. `scripts/contract.sh`
+  writes it from the help documents of the built program and from the tags in the
+  sources, without descriptions, so better wording is no change. CI fails when
+  the file is not current, and compares it with the commit where the pull request
+  left develop. A removal, a new required value or a changed type is breaking:
+  information in the job summary below 1.0.0, and a failure from 1.0.0 on unless
+  a commit is marked as breaking. A removed command that became a retired path
+  still answers, so it is no break.
+  </details>
+- [`ef7f1ba`](https://github.com/r5n-labs/clis/commit/ef7f1ba) ci: publish with npm provenance (#341)
+  <details>
+  <summary>Details</summary>
+
+  The release turned provenance off when it ran on a self-hosted runner, which
+  could not sign. GitHub's runners can, so npm now attaches a signed statement to
+  every package that links it to this repository, the release commit and the
+  workflow run.
+  
+  Tests pin that the release turns it on, that sis passes the variable on to
+  npm, and that every published manifest names the repository that npm compares.
+  </details>
+
+</details>
+
 ## 2027-01-01 - @r5n/sisyphus@0.21.0
 
 **Packages**
