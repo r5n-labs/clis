@@ -158,3 +158,27 @@ test "resource: a string may end in an escaped backslash" {
         }
     }
 }
+
+test "resource: resources read any bytes and their spans stay inside the source" (seed: u64, mut t: std.Tape) {
+    provide { NativeTrees.Live, TreeSitter } {
+        for _ in 0..2 {
+            let source = std.text.from_utf8_lossy(t.bytes(200))
+            let path = if seed % 2 == 0 { "f.tres" } else { "f.tscn" }
+            match try parse_resource_file(path, source.clone()) {
+                .Ok(parsed) => {
+                    assert parsed.file.path == path && parsed.file.source == source
+                    assert parsed.file.targets.len() == 1 && parsed.file.targets[0].id == "resources:$path"
+                    assert parsed.file.targets[0].line == 1 && parsed.file.targets[0].end_line == source.count("\n") + 1
+                    for section in parsed.sections {
+                        for span in [section.header, section.body] {
+                            assert span.start <= span.end && span.end <= source.len()
+                            assert source.is_char_boundary(span.start) && source.is_char_boundary(span.end)
+                            assert span_text(source, span).len() == span.end - span.start
+                        }
+                    }
+                },
+                .Err(f) => assert f.tag == SYNTAX_ERROR_TAG || f.tag == EXIT_TAG,
+            }
+        }
+    }
+}

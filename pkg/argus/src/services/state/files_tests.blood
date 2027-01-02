@@ -101,6 +101,23 @@ test "state: the root directory is its own parent" {
     assert parent_dir("/a/b.json") == "/a"
 }
 
+test "state: read_json reads any bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/p")?
+        for _ in 0..8 {
+            std.sys.Fs.write("/p/a.json", t.bytes(120))?
+            match try read_json("/p/a.json") {
+                .Ok(v) => {
+                    let written = compact_json(v)
+                    let back = parse_js(written.clone())?
+                    assert compact_json(back) == written
+                },
+                .Err(f) => assert !f.message.is_empty(),
+            }
+        }
+    }
+}
+
 test "state: a new file that cannot be written to the end fails and leaves nothing behind" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("argus-state")?

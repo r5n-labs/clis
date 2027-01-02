@@ -63,3 +63,32 @@ test "state: a damaged journal is refused and one that disappears while it is re
         assert refusal.hint == "Restore or remove the damaged entry before continuing"
     }
 }
+
+test "state: the evaluation cache reads any bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/cache/evaluations/$HASH_A")?
+        let store = EvaluationStore { directory: "/cache" }
+        for _ in 0..8 {
+            std.sys.Fs.write("/cache/evaluations/$HASH_A/$HASH_B.json", t.bytes(120))?
+            match try find_evaluation(store, HASH_A, HASH_B, sample_criteria()) {
+                .Ok(.Some(e)) => assert compact_json(evaluation_json(e)).len() > 0,
+                .Ok(.None) => assert false,
+                .Err(f) => assert !f.message.is_empty(),
+            }
+        }
+    }
+}
+
+test "state: evaluation journals read any bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/cache/pending")?
+        let store = EvaluationStore { directory: "/cache" }
+        for _ in 0..8 {
+            std.sys.Fs.write("/cache/pending/0001.json", t.bytes(120))?
+            match try recover_journals(mut store) {
+                .Ok(_) => {},
+                .Err(f) => assert f.message == "Invalid evaluation journal: /cache/pending/0001.json" && f.hint == DAMAGED_HINT,
+            }
+        }
+    }
+}

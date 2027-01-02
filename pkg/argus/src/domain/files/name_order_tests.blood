@@ -23,3 +23,27 @@ test "project: names are sorted as localeCompare sorts them" {
         close_recording(r)?
     }
 }
+
+test "project: names with many combining marks sort without overflowing" {
+    let names: Vec<str> = ["a${repeated("\u{300}", 20)}", "a\u{301}", "a", "A${repeated("\u{301}", 12)}"]
+    let order = sorted_places(names)
+    let seen: Set<u64> = Set.new()
+    for at in order {
+        assert seen.insert(at)
+        assert at < names.len()
+    }
+    assert order.len() == names.len()
+    for i in 1..order.len() { assert compare_keys(name_key(names[order[i - 1]]), name_key(names[order[i]])) != .Greater }
+}
+
+test "project: any names sort into a permutation" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let names: Vec<str> = []
+        for _ in 0..1 + t.pick(6) { names.push("${t.utf8(8)}${repeated("\u{301}", t.pick(8))}") }
+        let order = sorted_places(names)
+        let seen: Set<u64> = Set.new()
+        for at in order { assert seen.insert(at) && at < names.len() }
+        assert order.len() == names.len()
+        for i in 1..order.len() { assert compare_keys(name_key(names[order[i - 1]]), name_key(names[order[i]])) != .Greater }
+    }
+}

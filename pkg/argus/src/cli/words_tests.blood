@@ -58,3 +58,24 @@ test "cli: a command that is unknown or was removed, and arguments that lack or 
         assert_course("cli-commands", steps, false)?
     }
 }
+
+test "cli: the words of a command line read any text" (seed: u64, mut t: std.Tape) {
+    let options = with_more(shared_options(), [
+        OptionSpec { name: "limit", kind: .Number, description: "limit" },
+        OptionSpec { name: "config", kind: .Text, description: "config" },
+        OptionSpec { name: "dry-run", description: "dry run" },
+    ])
+    let pieces: [str; 12] = ["--", "-", "--json", "-j", "-h", "--limit", "--limit=", "--config", "--dry-run", "x", "--no-dry-run", ""]
+    for _ in 0..8 {
+        let words: Vec<str> = []
+        for _ in 0..t.pick(6) {
+            if t.pick(4) == 0 { words.push("x".repeat(t.pick(120))) } else { words.push(pieces[t.pick(pieces.len())].clone()) }
+        }
+        match try parse_words(words, options) {
+            .Ok(parsed) => assert parsed.operands.len() <= words.len(),
+            .Err(f) => assert f.tag == "UsageError" && !f.message.is_empty(),
+        }
+        assert asks_for_json(["--json"]) && !asks_for_json(["--", "--json"])
+        let _ = asks_for_json(words)
+    }
+}

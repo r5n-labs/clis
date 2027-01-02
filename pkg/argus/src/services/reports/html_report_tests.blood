@@ -114,3 +114,14 @@ test "viewer: a long page reaches its file whole and in pieces" {
         assert count.writes > 3 && count.longest < page.len() / 3
     }
 }
+
+test "viewer: inline JSON keeps any text as data" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let text = if seed % 2 == 0 { t.utf8(60) } else { std.text.from_utf8_lossy(t.bytes(60)) }
+        let json = js_string(text)
+        let escaped = inline_json(json.clone())
+        assert !escaped.contains("<") && !escaped.contains(">") && !escaped.contains("&") && !escaped.contains("\u{2028}") && !escaped.contains("\u{2029}")
+        let back = parse_js(escaped)?
+        assert compact_json(back) == json
+    }
+}

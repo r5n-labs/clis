@@ -121,3 +121,18 @@ test "verification: a saved verdict counts until its evidence changes, and captu
         close_recording(r)?
     }
 }
+
+test "verification: submissions and imports read any document" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let text = std.text.from_utf8_lossy(t.bytes(120))
+        match try parse_js(text) {
+            .Ok(v) => {
+                let sub = try parse_submission(.Some(v.clone()))
+                let imp = try parse_verification_import(.Some(v))
+                assert (sub is .Ok) || (sub is .Err(f) && !f.message.is_empty())
+                assert (imp is .Ok) || (imp is .Err(f) && !f.message.is_empty())
+            },
+            .Err(e) => assert !e.format().is_empty(),
+        }
+    }
+}

@@ -62,3 +62,19 @@ test "git: thousands of baseline files go through one process, and neither side 
         assert baseline_label("0123456789abcdef") == "baseline 0123456789ab"
     }
 }
+
+test "git: a baseline label cuts a non-ASCII commit at a character boundary" {
+    assert baseline_label("aé") == "baseline aé"
+    assert baseline_label("aaaaaaaaaaaé") == "baseline ${repeated("a", 11)}"
+    assert baseline_label("é${repeated("a", 20)}") == "baseline é${repeated("a", 10)}"
+}
+
+test "git: cat-file sizes read any answer" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let bytes = t.bytes(120)
+        let at = t.pick(bytes.len() + 1)
+        if blob_size(bytes, at, "id") is .Some(size) { assert size <= bytes.len() }
+    }
+    let header = "id blob ${repeated("9", 40)}\n"
+    assert blob_size(std.bytes.of_str(header), 0, "id").is_none()
+}

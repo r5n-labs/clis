@@ -63,3 +63,18 @@ test "report: a flagged answer that a question lists twice counts once" {
         assert !chosen.flagged && chosen.concern_probability == 0.4
     }
 }
+
+test "report: saved reports read any document" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let text = std.text.from_utf8_lossy(t.bytes(120))
+        match try parse_js(text) {
+            .Ok(v) => {
+                let first = try restore_report(.Some(v.clone()), .None)
+                let second = try restore_report(.Some(v.clone()), .Some(v))
+                assert (first is .Ok) || (first is .Err(f) && !f.message.is_empty())
+                assert (second is .Ok) || (second is .Err(f) && !f.message.is_empty())
+            },
+            .Err(e) => assert !e.format().is_empty(),
+        }
+    }
+}

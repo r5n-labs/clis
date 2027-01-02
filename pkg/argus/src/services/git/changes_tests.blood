@@ -151,6 +151,57 @@ test "git: shareable changes run one git process" {
     }
 }
 
+test "git: changed files and shareable changes read any paths" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let path = t.utf8(30)
+        let before: Option<FileVersion> = if t.bool() { Option.Some(FileVersion { source: t.utf8(20), executable: t.bool() }) } else { Option.None }
+        let after: Option<FileVersion> = if t.bool() { Option.Some(FileVersion { source: t.utf8(20), executable: t.bool() }) } else { Option.None }
+        let c = [FileChange { path: path.clone(), before: before.clone(), after: after.clone() }]
+        let first = shareable_changes(c)
+        let rev = [FileChange { path, before, after }]
+        assert first == shareable_changes(rev)
+
+        let paths: Vec<str> = []
+        for _ in 0..t.pick(5) { paths.push(t.utf8(20)) }
+        let tracked: Map<str, str> = Map.new()
+        for p in paths { tracked.insert(p.clone(), REGULAR_FILE.clone()) }
+        let snapshot = GitSnapshot { commit: "c", prefix: "", changed: paths.clone(), tracked, untracked: [], skip_worktree: Set.new(), honour_file_mode: true }
+        let files: Vec<ProjectFile> = []
+        let baseline: Vec<ProjectFile> = []
+        for p in paths {
+            files.push(ProjectFile { path: p.clone(), version: FileVersion { source: "new" } })
+            baseline.push(ProjectFile { path: p.clone(), version: FileVersion { source: "old" } })
+        }
+        let selection = Selection { include: globs_of(["**"]), wanted: globs_of(["**"]), exclude: [] }
+        let changed = changed_files(snapshot, selection, baseline, files, [])
+        let seen: Set<str> = Set.new()
+        for item in changed {
+            assert seen.insert(item.path.clone())
+            assert has_text(paths, item.path)
+        }
+    }
+}
+
+test "git: diffs keep huge hunk headers, renames and quoted paths as text" {
+    provide { std.sys.Host, FileMode.Live } {
+        let t = std.r#test.TempDir.with_prefix("argus-diff-text")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let diff = "diff --git \"a/żółw \\\"q\\\".ts\" \"b/żółw \\\"q\\\".ts\"\nsimilarity index 100%\nrename from \"żółw \\\"q\\\".ts\"\nrename to \"żółw \\\"q\\\".ts\"\n@@ -18446744073709551616,3 +18446744073709551616,3 @@\n-a\n+b\n"
+        let diffout = std.path.join(t.path(), "diff.txt")
+        put(diffout, diff)?
+        let vars = stand_in_git(t.path(), "cat \"$diffout\"\nexit 1")?
+        let changes: Vec<FileChange> = [FileChange { path: "żółw \"q\".ts", before: version("a\n"), after: version("b\n") }]
+        provide { Child.Fixed(vars) } {
+            let diffs = change_diffs(changes)?
+            assert diffs.len() == 1 && diffs[0] == diff
+            let sources = changed_sources("0123456789abcdef", changes)?
+            assert sources.len() == 1 && sources[0].path == "żółw \"q\".ts" && sources[0].end_line == 2
+            let doc = parse_js(sources[0].source.clone())?
+            assert member(js_members(doc), "diff") is .Some(.Str { value }) && value == diff
+        }
+    }
+}
+
 /// `std.sys.Fs` that cannot remove a directory tree.
 priv layer StuckTree: std.sys.Fs needs { std.sys.Fs } {
     fn remove_tree(_path: str) fails { std.sys.IoError } {

@@ -250,3 +250,10 @@ test "javascript: run --dry-run names JavaScript that include leaves out, and on
         }
     }
 }
+
+test "typescript: test file paths read any path" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let path = t.utf8(30)
+        assert !is_test_path(path.clone()) || path.starts_with("__tests__/") || path.contains("/__tests__/") || path.contains(".test.") || path.contains(".spec.")
+    }
+}

@@ -501,3 +501,64 @@ test "typescript: a malformed tsconfig does not fail a scan and leaves a diagnos
         assert notes.any { note => note.contains("Unresolved import: @app/x") && note.contains("tsconfig.json") }
     }
 }
+
+test "typescript: ts workspace reads any configuration source" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let source = std.text.from_utf8_lossy(t.bytes(120))
+        let files: Vec<TsConfigFile> = [
+            TsConfigFile { path: "tsconfig.json", source: source.clone() },
+            TsConfigFile { path: "package.json", source: source },
+        ]
+        let w = ts_workspace(files)
+        assert w.configs.len() <= 1 && w.packages.len() <= 1
+    }
+}
+
+test "typescript: ts workspace reads deep chains and hand seeds" {
+    let docs: Vec<str> = [
+        "{}", "[]", "null", "{", "{\"extends\":\"./a.json\"}",
+        "{\"extends\":[\"./a\",\"./b.json\",1,null]}",
+        "{\"compilerOptions\":{\"baseUrl\":\"..\",\"paths\":{\"@a/*\":[\"src/*\",\"lib/*\"],\"*\":[\"./*\"]}}}",
+        "{\"compilerOptions\":{\"baseUrl\":5,\"paths\":[]}}", "{\"compilerOptions\":[]}",
+        "{\"name\":\"@a/b\",\"exports\":{\".\":{\"types\":\"./t.d.ts\",\"import\":\"./i.js\"},\"./x/*\":\"./src/*.ts\"},\"imports\":{\"#a/*\":\"./a/*\"},\"dependencies\":{\"x\":\"1\"}}",
+        "{\"name\":\"\",\"exports\":{\".\":{\"./x\":null}}}", "{\"name\":7,\"exports\":[]}",
+        "{ // c\n \"compilerOptions\": {\"baseUrl\": \".\", \"paths\": {\"@a/*\": [\"src/*\",],},},}",
+        "{\"compilerOptions\":{\"paths\":{\"@a/*\":[\"src/*\"]}},\"extends\":\"./base.json\"}",
+        "\u{FEFF}{\"name\":\"bom\"}", "{\"name\":\"a\",\"name\":\"b\"}", "{\"maxQuestions\":18446744073709551616}",
+        std.text.from_utf8_lossy([0x7B, 0xC3]),
+    ]
+    for doc in docs {
+        let w = ts_workspace([TsConfigFile { path: "tsconfig.json", source: doc.clone() }, TsConfigFile { path: "package.json", source: doc.clone() }].to_vec())
+        assert w.configs.len() <= 1 && w.packages.len() <= 1
+    }
+    let n: u64 = 2000
+    let files: Vec<TsConfigFile> = []
+    for i in 0..n {
+        let source: str = if i + 1 < n { "{\"extends\":\"./c${i + 1}.json\"}" } else { "{\"compilerOptions\":{\"baseUrl\":\".\"}}" }
+        files.push(TsConfigFile { path: "c$i.json", source })
+    }
+    let w = ts_workspace(files)
+    assert w.configs.len() == n
+}
+
+test "typescript: current config files read any bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Host, FileMode.Live } {
+        let tdir = std.r#test.TempDir.with_prefix("argus-configs")?
+        defer std.r#test.TempDir.close_quiet(move tdir)
+        let root = std.sys.Fs.resolve(tdir.path())?
+        let selection = Selection { include: [], wanted: [], exclude: [] }
+        for _ in 0..2 {
+            put(std.path.join(root, "tsconfig.json"), std.text.from_utf8_lossy(t.bytes(120)))?
+            put(std.path.join(root, "package.json"), std.text.from_utf8_lossy(t.bytes(120)))?
+            let files = read_current_config_files(root, selection)?
+            assert files.len() >= 2
+            for f in files {
+                assert !f.path.is_empty()
+                match f.error {
+                    .Some(reason) => assert !reason.is_empty() && f.source.is_empty(),
+                    .None => {},
+                }
+            }
+        }
+    }
+}

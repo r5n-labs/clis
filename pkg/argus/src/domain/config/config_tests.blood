@@ -160,3 +160,60 @@ test "config: one parse reads each bundled question once, however many questions
     assert parses[0] > 0 && parses[0] <= BUNDLED_TEXT_COUNT
     assert parses[1] == parses[0]
 }
+
+test "config: parse_config reads any document and writes it back the same" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let text = std.text.from_utf8_lossy(t.bytes(120))
+        match try parse_js(text) {
+            .Ok(v) => match try parse_config(v) {
+                .Ok(c) => {
+                    let written = compact_json(config_json(c))
+                    let back = parse_config(parse_js(written.clone())?)?
+                    assert compact_json(config_json(back)) == written
+                },
+                .Err(f) => assert !f.message.is_empty(),
+            },
+            .Err(e) => assert !e.format().is_empty(),
+        }
+    }
+}
+
+test "config: parse_config reads hand seeds without trapping" {
+    let cases: Vec<str> = [
+        "{}", "[]", "null", "{\"version\":1,\"root\":\".\",\"questions\":{}}",
+        "{\"version\":1,\"root\":\".\",\"maxQuestions\":18446744073709551616,\"questions\":{}}",
+        "{\"version\":1,\"root\":\".\",\"maxQuestions\":-9223372036854775809,\"questions\":{}}",
+        "{\"version\":1,\"root\":\".\",\"maxRequestBytes\":-1,\"questions\":{}}",
+        "{\"version\":1,\"root\":\".\",\"keepRunReports\":1e400,\"questions\":{}}",
+        "{\"version\":1,\"root\":\".\",\"questions\":{\"methods\":[{\"id\":\"q\",\"type\":\"choice\",\"instructions\":\"i\",\"criteria\":{\"a\":\"A\",\"b\":\"B\"},\"minConfidence\":1e400}]}}",
+        "{\"version\":1,\"root\":\".\",\"include\":[\"\\u0000\"],\"exclude\":[\"${repeated("{", 200)}${repeated("}", 200)}\"],\"questions\":{}}",
+        "{\"version\":1,\"root\":\".\",\"questions\":{},\"questions\":{}}",
+        "\u{FEFF}{\"version\":1,\"root\":\".\",\"questions\":{}}",
+    ]
+    for text in cases {
+        match try parse_js(text) {
+            .Ok(v) => match try parse_config(v) {
+                .Ok(c) => {
+                    let written = compact_json(config_json(c))
+                    let back = parse_config(parse_js(written.clone())?)?
+                    assert compact_json(config_json(back)) == written
+                },
+                .Err(f) => assert !f.message.is_empty(),
+            },
+            .Err(e) => assert !e.format().is_empty(),
+        }
+    }
+    assert (try parse_config(parse_js(cases[3])?)).is_ok()
+    assert (try parse_config(parse_js(cases[0])?)).is_err()
+}
+
+test "config: preset names read any text" (seed: u64, mut t: std.Tape) {
+    let b = Bundled {}
+    for _ in 0..8 {
+        let names: Vec<str> = [t.utf8(20), "naming"]
+        match try preset_questions(mut b, names) {
+            .Ok(entries) => assert entries.len() == 2,
+            .Err(e) => assert !e.message.is_empty(),
+        }
+    }
+}

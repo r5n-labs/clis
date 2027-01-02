@@ -53,3 +53,26 @@ test "state: answers are accepted and refused as the TypeScript response schema 
         close_recording(r)?
     }
 }
+
+test "state: answers and evaluations read any document and write back the same" (seed: u64, mut t: std.Tape) {
+    let base = sample_evaluation(HASH_A, HASH_B)
+    for _ in 0..8 {
+        let text = std.text.from_utf8_lossy(t.bytes(120))
+        let parsed = try parse_js(text)
+        if parsed is .Ok(v) {
+            let _ = try parse_answer(.Some(v.clone()), .None)
+            let _ = try parse_evaluation(v, .None)
+        }
+        let e = Evaluation {
+            target_id: "T${t.utf8(16)}",
+            question_id: "Q${t.utf8(16)}",
+            model: "M${t.utf8(16)}",
+            evaluated_at: "E${t.utf8(16)}",
+            request_id: "R${t.utf8(16)}",
+            ..base.clone()
+        }
+        let written = compact_json(evaluation_json(e))
+        let back = parse_evaluation(parse_js(written.clone())?, .None)?
+        assert compact_json(evaluation_json(back)) == written
+    }
+}

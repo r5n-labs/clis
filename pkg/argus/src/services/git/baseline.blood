@@ -40,7 +40,8 @@ priv fn baseline_entries(root: str, snapshot: GitSnapshot) -> Vec<BaselineEntry>
 
 /// What messages call the base commit.
 priv fn baseline_label(commit: str) -> str {
-    "baseline ${commit[..std.num.min(commit.len(), SHORT_COMMIT_LENGTH)]}"
+    let end = std.num.min(commit.len(), SHORT_COMMIT_LENGTH)
+    "baseline ${commit[..commit.floor_char_boundary(end)]}"
 }
 
 /// The texts of `entries`, in their order, read by one git process.

@@ -89,3 +89,38 @@ test "project: the context files of a question are wanted, and only included fil
     assert !is_accepted(s, "project.godot", false) && is_accepted(s, "project.godot", true)
     assert !is_accepted(s, "src/dist/a.ts", true) && !is_reviewed(s, "src/dist/a.ts")
 }
+
+test "project: globs read any pattern and path" (seed: u64, mut t: std.Tape) {
+    let pieces: [str; 24] = ["a", "/", "*", "**", "?", "[", "]", "[!a]", "[a-c]", "{", "}", ",", "(", ")", "!", "@", "+", "\\", "ż", "🦊", ".", " ", "-", "\u{0}"]
+    for _ in 0..8 {
+        let pattern = ""
+        for _ in 0..t.pick(10) { pattern.push(pieces[t.pick(pieces.len())]) }
+        let path = if seed % 2 == 0 { t.utf8(40) } else { std.text.from_utf8_lossy(t.bytes(40)) }
+        let g = glob_of(pattern)
+        let _ = glob_matches(g, path)
+        let _ = is_excluded([g], path)
+        assert glob_matches(glob_of("**"), path)
+        assert glob_matches(glob_of("*"), path) == !path.contains("/")
+    }
+}
+
+test "project: globs read deep and hand-made patterns" {
+    let patterns: Vec<str> = [
+        "${repeated("{a,", 300)}b${repeated("}", 300)}",
+        "${repeated("**/", 500)}x",
+        "${repeated("{", 500)}a${repeated("}", 500)}",
+        "[${repeated("a", 500)}]",
+        "a\u{0}*",
+        "\u{FEFF}*",
+        "*\r\n",
+    ]
+    let paths: Vec<str> = ["\u{0}", "a\u{0}b", "\u{FEFF}a", "a\r\nb", repeated("a/", 300), "🦊"]
+    for pattern in patterns {
+        let g = glob_of(pattern)
+        for path in paths {
+            assert !glob_matches(g, path) || is_excluded([g.clone()], path)
+        }
+    }
+    assert glob_matches(glob_of("a\u{0}*"), "a\u{0}b") && !glob_matches(glob_of("a\u{0}*"), "\u{0}")
+    assert glob_matches(glob_of("\u{FEFF}*"), "\u{FEFF}a")
+}

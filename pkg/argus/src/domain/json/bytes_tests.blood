@@ -10,3 +10,10 @@ test "state: the bytes of a JSON string are counted as JSON.stringify writes the
         assert json_bytes(text) == js_string(text).len()
     }
 }
+
+test "state: JSON string bytes are counted for any text" (seed: u64, mut t: std.Tape) {
+    for _ in 0..16 {
+        let text = if seed % 2 == 0 { t.utf8(80) } else { std.text.from_utf8_lossy(t.bytes(80)) }
+        assert json_bytes(text) == js_string(text).len()
+    }
+}

@@ -155,3 +155,18 @@ test "state: a lock that cannot be created or replaced fails with its path" {
         assert !std.sys.Fs.exists(reclaim_path(path))?
     }
 }
+
+test "state: lock owner text reads any bytes" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.Host } {
+        for _ in 0..16 {
+            let text = std.text.from_utf8_lossy(t.bytes(80))
+            let stale = stale_owner(text.clone())
+            if stale { assert text.contains("{") }
+        }
+        let host = std.sys.Env.hostname() ?? ""
+        assert !stale_owner("not json")
+        assert !stale_owner("{\"host\":\"${js_string(host)}x\",\"pid\":1}")
+        assert !stale_owner("{\"host\":\"${js_string(host)}\",\"pid\":0}")
+        assert !stale_owner("{\"host\":\"${js_string(host)}\",\"pid\":9007199254740992}")
+    }
+}

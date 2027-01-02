@@ -64,3 +64,25 @@ test "syntax: a thousand declarations are asked about after one search" {
         assert t.searches == 1
     }
 }
+
+test "syntax: grouped nodes stay within the node they are asked about" (seed: u64, mut t: std.Tape) {
+    provide { NativeTrees.Live, TreeSitter } {
+        for _ in 0..2 {
+            let source = std.text.from_utf8_lossy(t.bytes(160))
+            match try parse_syntax(.TypeScript, "f", source) {
+                .Ok(tree) => {
+                    let parsed = tree
+                    let found = find_groups(mut parsed, [("nodes", ["identifier", "call_expression", "member_expression"]), ("none", [])])
+                    assert tree_len(parsed) > 0
+                    for i in 0..tree_len(parsed) {
+                        let n = SyntaxNode { index: i.to_u32() }
+                        for m in grouped_within(found, parsed, "nodes", n) {
+                            assert node_start(parsed, n) <= node_start(parsed, m) && node_end(parsed, m) <= node_end(parsed, n)
+                        }
+                    }
+                },
+                .Err(f) => assert f.tag == SYNTAX_ERROR_TAG || f.tag == EXIT_TAG,
+            }
+        }
+    }
+}

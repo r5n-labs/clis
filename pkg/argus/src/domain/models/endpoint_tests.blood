@@ -35,3 +35,20 @@ test "models: a URL is accepted, normalised or refused as in TypeScript, and nev
         close_recording(r)?
     }
 }
+
+test "models: model URLs read any text" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let text = if seed % 2 == 0 { t.utf8(80) } else { std.text.from_utf8_lossy(t.bytes(80)) }
+        let made = try model_endpoint("TYPESAFE_API_URL", text.clone(), .Some(TYPESAFE_URL))
+        match made {
+            .Ok(.Some(url)) => {
+                assert url.starts_with("https://") || url.starts_with("http://")
+                assert !has_space_or_control(url)
+                let parsed = try std.url.parse(url)
+                assert parsed is .Ok
+            },
+            .Ok(.None) => assert js_trimmed(text).is_empty(),
+            .Err(f) => assert f.tag == "InvalidApiUrl" && !f.message.is_empty() && !f.hint.is_empty(),
+        }
+    }
+}

@@ -283,3 +283,43 @@ test "gdscript: a lambda's parameters and locals belong to its body and its call
         for name in ["go", "a", "b", "deep", "c"] { assert has_text(bindings, name) }
     }
 }
+
+test "gdscript: extraction reads any source" (seed: u64, mut t: std.Tape) {
+    provide { NativeTrees.Live, TreeSitter } {
+        for _ in 0..2 {
+            let source = std.text.from_utf8_lossy(t.bytes(200))
+            match try parse_script_file("f.gd", source.clone()) {
+                .Ok(parsed) => {
+                    assert parsed.file.path == "f.gd" && parsed.file.source == source
+                    assert parsed.file.targets.len() >= 1 && parsed.file.targets[parsed.file.targets.len() - 1].id == "files:f.gd"
+                    let lines = source.count("\n") + 1
+                    let ids: Set<str> = Set.new()
+                    for target in parsed.file.targets {
+                        assert ids.insert(target.id.clone())
+                        assert target.path == "f.gd" && target.line >= 1 && target.end_line >= target.line && target.end_line <= lines
+                        assert source.contains(target.source)
+                    }
+                },
+                .Err(f) => assert f.tag == SYNTAX_ERROR_TAG || f.tag == EXIT_TAG,
+            }
+        }
+    }
+}
+
+test "gdscript: string literals read edge escapes" {
+    provide { NativeTrees.Live, TreeSitter } {
+        let sources: Vec<str> = [
+            "var x = \"abc\\\"\n",
+            "var x = \"\"\"abc\\\"\"\"\n",
+            "var x = \"abc\\\n\"\n",
+            "var x = r\"abc\\\"\n",
+            "var x = &\"\"\n",
+        ]
+        for source in sources {
+            match try parse_script_file("f.gd", source.clone()) {
+                .Ok(parsed) => assert parsed.file.source == source,
+                .Err(f) => assert f.tag == SYNTAX_ERROR_TAG || f.tag == EXIT_TAG,
+            }
+        }
+    }
+}

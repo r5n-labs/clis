@@ -296,3 +296,13 @@ test "blood: the whole file shows what it uses of others, and its callers are fu
         assert line_difference(calls, ["weigh share", "a title of a lost file is lost", "title", "round", ""]) == ""
     }
 }
+
+test "blood: selections read random depths and byte allowances" (seed: u64, mut t: std.Tape) {
+    provide { NativeTrees.Live, TreeSitter } {
+        for _ in 0..2 {
+            let p = blood_project([("zoo.blood", ZOO), ("keeper.blood", KEEPER)])?
+            let selection = selected_blood(mut p, "methods:keeper.blood:zoo.round", ReferenceOptions { depth: .Some(t.pick(4)), source_bytes: .Some(t.pick(600)) })?
+            assert !selection.source.is_empty() && selection.unresolved is .Some
+        }
+    }
+}

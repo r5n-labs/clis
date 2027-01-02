@@ -54,3 +54,15 @@ test "models: a range of addresses in NO_PROXY may name a port" {
         assert request_proxy(std.url.parse("http://127.0.0.1:80/v1")?, vars).is_none() == goes_direct
     }
 }
+
+test "models: NO_PROXY entries read any text" (seed: u64, mut t: std.Tape) {
+    let insecure = std.url.parse("http://127.0.0.1:8080/v1")?
+    let secure = std.url.parse("https://api.example.localhost:1/v1")?
+    let proxy = "http://proxy.example:1"
+    for _ in 0..8 {
+        let exempt = std.text.from_utf8_lossy(t.bytes(60))
+        let _ = request_proxy(insecure, ["http_proxy=$proxy", "NO_PROXY=$exempt"])
+        let _ = request_proxy(secure, ["https_proxy=$proxy", "NO_PROXY=$exempt"])
+        assert request_proxy(insecure, ["http_proxy=$proxy", "NO_PROXY=* $exempt"]).is_none()
+    }
+}
