@@ -91,7 +91,7 @@ The file is merged over these defaults: an object adds to the default object key
 - `commits.breakingBelowOne` — what a derived breaking change does to a package whose current version is below 1.0.0: `"minor"` (the default) lowers its major bump to a minor one, so a 0.x package never reaches 1.0.0 without a deliberate major bump; `"major"` releases 1.0.0. It applies only to bumps derived from commits and pull requests, never to explicit bumps or stones, and Sisyphus warns on stderr for each package it lowers
 - `pr.labelMapping` — the bump that a label of a pull request gives; the highest one wins
 - `release` — defaults for the corresponding `roll` flags, plus `release.build` (see [Build](#build))
-- `release.npmVisibilityTimeout` — seconds to wait after npm publication for each released version to appear on its registry with the integrity of the packed artifact. npm can take minutes, occasionally much longer, to list a new version, so versions still missing after the timeout become report warnings rather than a failed release. `0` skips the check
+- `release.npmVisibilityTimeout` — seconds to wait after npm publication for each released version to appear on its registry with the integrity of the packed artifact. npm can take minutes, occasionally much longer, to list a new version, so versions still missing after the timeout become report warnings rather than a failed release. `0` skips the check, and a year (31536000) is the most
 - `release.replaceWaiting` — lets `roll --pr` carry a merged release that waits for its publication into the next release PR once there is a newer change; off by default, and it needs `release.tags` and `release.push`. See [Replacing a release that waits](commands.md#replacing-a-release-that-waits)
 - `dependents` — which manifest sections pull a dependent into a release (`kinds`) and whether dependents are always released or only when their published range no longer admits the new version (`updateInternal`); see [Dependents](#dependents)
 - `ignore` — package names or globs that are never released; they are skipped when selecting packages, never pulled in as dependents, and never traversed through. A `*` does not match a `/`, so scoped names need `@scope/*`
@@ -104,7 +104,7 @@ The file is merged over these defaults: an object adds to the default object key
 
 ### Globs
 
-`ignore`, the declared build outputs and the workspace patterns (`workspaces` of the root `package.json` or `packages` of `pnpm-workspace.yaml`) take the same globs: `*` and `?` within a segment, `**` across segments, `[ab]`, `{a,b}`, and the extended groups `@(a|b)` (one of them), `!(a|b)` (none of them), `?(a)`, `*(a)` and `+(a)`.
+`ignore`, the declared build outputs and the workspace patterns (`workspaces` of the root `package.json` or `packages` of `pnpm-workspace.yaml`) take the same globs: `*` and `?` within a segment, `**` across segments, `[ab]`, `{a,b}`, and the extended groups `@(a|b)` (one of them), `!(a|b)` (none of them), `?(a)`, `*(a)` and `+(a)`. One pattern may open at most 1000 groups; a group may list any number of names.
 
 In workspace patterns, a pattern that starts with `!` always leaves packages out, `!(apps)/*` too: write `@(!(apps))/*` for every directory but `apps`. A pattern that finds packages is cut at each `/` first, so a group in it cannot hold one: list `packages/a` and `apps/b` instead of `@(packages/a|apps/b)`.
 

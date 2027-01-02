@@ -168,7 +168,7 @@ priv fn load_active_ledger(cwd: str, own: OwnProcess, verify_files: bool) -> Opt
 /// hashed by `set_artifact`, which only gets the path check.
 priv fn persist(mut l: Ledger, candidate: LedgerData, hashed: Option<str>) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     let next = candidate.clone()
-    next.updated_at = next_timestamp(l.value.updated_at)
+    next.updated_at = next_timestamp(l.value.updated_at)?
     let data = parse_ledger_data(ledger_doc(next), l.paths.root)?
     validate_package_files(data, l.paths)?
     for a in data.artifacts {
@@ -370,7 +370,7 @@ priv fn mark_npm(mut l: Ledger, name: str, state: OpState) needs { std.sys.Fs, s
     let .Some(op) = npm_operation(l, name) else { fail ledger_fault("Npm operation is not configured for package $name") }
     if state_name(op.state) == state_name(state) { return }
     if state is .Started && artifact_of(l, name).is_none() { fail ledger_fault("Cannot start npm operation for $name without a durable artifact") }
-    let moved = transition(op, state, next_timestamp(l.value.updated_at))?
+    let moved = transition(op, state, next_timestamp(l.value.updated_at)?)?
     let next = l.value.clone()
     let i = next.npm.find_index(|e| e.0 == name) ?? 0
     std.mem.replace(mut next.npm[i], (name.clone(), moved))
@@ -396,7 +396,7 @@ priv fn mark_push(mut l: Ledger, state: OpState) needs { std.sys.Fs, std.sys.Pro
     assert_active(l, "mark push operation")?
     let .Some(push) = l.value.push.clone() else { fail ledger_fault("Push operation is not configured") }
     if state_name(push.op.state) == state_name(state) { return }
-    let moved = transition(push.op, state, next_timestamp(l.value.updated_at))?
+    let moved = transition(push.op, state, next_timestamp(l.value.updated_at)?)?
     let next = l.value.clone()
     next.push = .Some(PushOperation { destination: push.destination.clone(), remote: push.remote.clone(), refs: push.refs.clone(), op: moved })
     persist(mut l, next, .None)?
@@ -417,7 +417,7 @@ priv fn mark_provider_release(mut l: Ledger, name: str, state: OpState) needs { 
     let .Some(i) = l.value.provider_releases.find_index(|e| e.0 == name) else { fail ledger_fault("Provider release is not configured for package $name") }
     let current = l.value.provider_releases[i].1.clone()
     if state_name(current.op.state) == state_name(state) { return }
-    let moved = transition(current.op, state, next_timestamp(l.value.updated_at))?
+    let moved = transition(current.op, state, next_timestamp(l.value.updated_at)?)?
     let next = l.value.clone()
     std.mem.replace(mut next.provider_releases[i], (name.clone(), ProviderReleaseOperation { release: current.release.clone(), op: moved }))
     persist(mut l, next, .None)?
@@ -428,7 +428,7 @@ priv fn mark_provider_release(mut l: Ledger, name: str, state: OpState) needs { 
 priv fn claim(mut l: Ledger) needs { std.sys.Fs, std.sys.Process, std.sys.Random, std.sys.Clock, Child } fails { clikit.Fault, LedgerConflict } {
     assert_active(l, "claim")?
     let next = l.value.clone()
-    next.updated_at = next_timestamp(l.value.updated_at)
+    next.updated_at = next_timestamp(l.value.updated_at)?
     let data = parse_ledger_data(ledger_doc(next), l.paths.root)?
     atomic_write_ledger(active_path(l.paths), data, true, .Some(l.value.updated_at.clone()), l.own)?
     l.value = data

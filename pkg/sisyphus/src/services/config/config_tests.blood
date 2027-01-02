@@ -454,3 +454,87 @@ test "config: a reset keeps the release state and drops every setting and the de
         assert file_text(MEM_CONFIG) == "{\n  \"$$schema\": \"$SCHEMA_URL\"\n}\n"
     }
 }
+
+test "config: reads any config file bytes into a config or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        for _ in 0..8 {
+            std.sys.Fs.make_dir_all(std.path.parent(MEM_CONFIG) ?? "/")?
+            std.sys.Fs.write(MEM_CONFIG, t.bytes(160))?
+            let _ = try load_config(MEM_ROOT)
+        }
+    }
+}
+
+test "config: reads mutated config documents into a config or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let fixture = "{\"tag\":\"latest\",\"release\":{\"npm\":true,\"build\":{\"command\":[\"bun\"],\"outputs\":[]}},\"units\":{\"cli\":{\"root\":\"pkg/cli\",\"members\":[\"pkg/cli/package.json\"],\"versionFiles\":[{\"path\":\"pkg/cli/v.txt\",\"pattern\":\"version: (.*)\"}],\"prebuilt\":{\"command\":[\"make\"],\"tarballs\":\"out\"}}},\"provider\":{\"type\":\"gitlab\",\"host\":\"git.example.com\",\"apiUrl\":\"https://git.example.com/api\"},\"changelog\":{\"sections\":{\"feat\":\"Features\"}},\"ignore\":[\"a\"],\"currentRelease\":{\"packages\":{\"a\":{\"oldVersion\":\"1.0.0\",\"newVersion\":\"1.0.1\"}},\"planHash\":\"h\",\"sourceHash\":\"h\",\"stoneIds\":[\"1\"],\"timestamp\":\"t\"}}"
+        for _ in 0..8 {
+            put(MEM_CONFIG, fuzz_mutate(fixture, mut t))?
+            let _ = try load_config(MEM_ROOT)
+        }
+    }
+}
+
+test "config: reads hand-seeded config files without trapping" {
+    provide { std.sys.MemFs } {
+        let raw: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+        for bytes in raw {
+            std.sys.Fs.make_dir_all(std.path.parent(MEM_CONFIG) ?? "/")?
+            std.sys.Fs.write(MEM_CONFIG, bytes)?
+            let _ = try load_config(MEM_ROOT)
+        }
+        let deep = std.text.repeat("[", 5000)
+        deep.push(std.text.repeat("]", 5000))
+        let cases: Vec<str> = [
+            "",
+            "\u{feff}{}\r\n",
+            "{\"tag\":\"a\",\"tag\":\"b\"}",
+            deep,
+            "{\"release\":{\"npmVisibilityTimeout\":18446744073709551616}}",
+            "{\"release\":{\"npmVisibilityTimeout\":-9223372036854775809}}",
+            "{\"release\":{\"npmVisibilityTimeout\":9007199254740991}}",
+            "{\"ignore\":[\"é\"]}",
+            "{\"units\":{\"cli\":{\"root\":\"pkg/cli\",\"members\":[\"pkg/cli/package.json\"],\"versionFiles\":[{\"path\":\"pkg/cli/v.txt\",\"pattern\":\"([\"}],\"prebuilt\":{\"command\":[\"x\"],\"tarballs\":\"out\"}}}}",
+            "{\"provider\":{\"type\":\"gitlab\",\"host\":\"é.example\",\"apiUrl\":\"https://[::1]:99999/é\"}}",
+        ]
+        for text in cases {
+            put(MEM_CONFIG, text)?
+            let _ = try load_config(MEM_ROOT)
+        }
+    }
+}
+
+test "config: refuses a glob with more groups than the matcher follows" {
+    provide { std.sys.MemFs } {
+        let groups = "pkg/cli/${std.text.repeat("{a,}", MAX_GLOB_GROUPS + 1)}"
+        let cases = [
+            "{\"ignore\":[\"$groups\"]}",
+            "{\"release\":{\"build\":{\"command\":[\"x\"],\"outputs\":[\"$groups\"]}}}",
+            "{\"units\":{\"cli\":{\"root\":\"pkg/cli\",\"members\":[\"pkg/cli/package.json\"],\"versionFiles\":[],\"prebuilt\":{\"command\":[\"x\"],\"tarballs\":\"pkg/cli/out\",\"outputs\":[\"$groups\"]}}}}",
+        ]
+        for text in cases {
+            put(MEM_CONFIG, text)?
+            let f = fault_of(try load_config(MEM_ROOT))
+            assert "${f.message} ${std.text.join(f.causes, " ")}".contains("at most 1000 groups each")
+        }
+    }
+}
+
+test "config: saves a configuration that loads back the same" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        for _ in 0..8 {
+            let tag = t.utf8(12)
+            let ignore = [t.utf8(8)]
+            let header = t.utf8(12)
+            save_config(MEM_ROOT, [
+                ConfigChange { path: ["tag"], value: .Some(clikit.str_json(tag.clone())) },
+                ConfigChange { path: ["ignore"], value: .Some(jstrs(ignore.clone())) },
+                ConfigChange { path: ["changelog", "packageHeader"], value: .Some(clikit.str_json(header.clone())) },
+            ])?
+            let c = load_config(MEM_ROOT)?
+            assert c.tag == tag && c.ignore == ignore && c.changelog.package_header == header
+            let text = file_text(MEM_CONFIG)
+            assert is_object(clikit.doc_of(text))
+        }
+    }
+}

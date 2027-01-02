@@ -189,3 +189,36 @@ test "changelog: commit links come from origin with one git call" {
         }
     }
 }
+
+test "changelog: formats any changelog text and writes it back the same" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        let pieces = ["#", "##", "######", "#######", " ", "\t", "\n", "\r\n", "é", "🎉", "\u{2028}", "\u{2029}", "\u{a0}", "title", "[1.2.3]", "v1.2.3", "-"]
+        for _ in 0..8 {
+            let text = ""
+            for _ in 0..1 + t.pick(10) { text.push(pieces[t.pick(pieces.len())]) }
+            let _ = bold_headings(text)
+            let _ = changelog_text(text, "## 1.0.1", "title", t.bool())
+            put("$MEM_ROOT/CHANGELOG.md", text)?
+            let c = changelog_config()
+            c.changelog.package_header = t.utf8(12)
+            let pkg = released_pkg("fixture", "package.json", .Patch, "1.0.0", "1.0.1", [])
+            let s = Stone { id: "s", message: "ship ${t.utf8(8)}", description: .Some(text.clone()), patch: ["fixture"] }
+            let entries = plan_changelogs(c, [s], [pkg], .None)
+            let originals: Vec<ChangelogOriginal> = []
+            write_changelogs(MEM_ROOT, c, entries, mut originals)?
+            let written = file_text("$MEM_ROOT/CHANGELOG.md")
+            assert written == changelog_text(text, entries[0].entry, entries[0].title, c.changelog.append)
+            rollback_changelogs(originals)?
+            assert file_text("$MEM_ROOT/CHANGELOG.md") == text
+        }
+    }
+}
+
+test "changelog: reads hand-seeded markdown headings and entries without trapping" {
+    let cases = ["", "\u{feff}# A\r\n", "#\u{a0}", "#\u{2028}", "# \u{a0}", "#\t\u{2029}", "#\u{3000}", "# é", "# é\u{2028}", std.text.repeat("#", 5000)]
+    for text in cases {
+        let _ = bold_headings(text.clone())
+        let _ = changelog_text(text.clone(), "## 1.0.1", "é🎉", true)
+    }
+    assert bold_headings("# A") == "**A**" && bold_headings("# \u{a0}") == "**\u{a0}**" && bold_headings("# \u{2028}") == "# \u{2028}"
+}

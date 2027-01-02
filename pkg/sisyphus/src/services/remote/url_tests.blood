@@ -105,3 +105,22 @@ test "push: records the provider of a push destination and falls back to the rec
         assert github.provider == .Some("github") && github.owner == "fixture" && github.repo == "repo"
     }
 }
+
+test "push: reads any remote URL into a canonical URL or a fault" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let url = canonical_outcome(fuzz_text(seed, mut t, 100))
+        assert url.starts_with("ERR:") || url.contains("://")
+    }
+}
+
+test "push: reads hand-seeded remote URLs without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191]]
+    for bytes in cuts {
+        let _ = canonical_outcome(std.text.from_utf8_lossy(bytes))
+    }
+    let cases = ["https://h/p?é", "https://h/p#é", "https://h/p?é=1#fé", "file:///tmp/é", "é/🎉", "./é", "/tmp/é", "git@host:é", "host:é", "https://ｇｉｔｈｕｂ.com/o/r", "https://git。example.com/o/r"]
+    for raw in cases {
+        let _ = canonical_outcome(raw)
+    }
+    assert canonical_outcome("https://host/r") == "https://host/r"
+}

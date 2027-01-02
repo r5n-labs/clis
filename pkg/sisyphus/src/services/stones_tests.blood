@@ -193,3 +193,64 @@ test "stones: deleting fails with the cause when the stone path is not a file" {
         assert f.tag == "StoneStorage" && f.message.starts_with("Could not delete ")
     }
 }
+
+test "stones: reads mutated stone and archive files into stones or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let c = store_test_config()?
+        let fixture = stone_text(Stone { id: "0001-x", message: "ship é", patch: ["@app/a"] })
+        let ts = "2026-01-01T00-00-00-000Z"
+        for _ in 0..8 {
+            put("$MEM_STONES/0001-x.json", fuzz_mutate(fixture, mut t))?
+            let _ = try get_stone(MEM_ROOT, c, "0001-x")
+            put("/work/repo/.sisyphus/released/$ts/0001-x.json", fuzz_mutate(fixture, mut t))?
+            let warnings: Vec<str> = []
+            let _ = try released_stones(MEM_ROOT, c, ts, .None, mut warnings)
+            let _ = try released_stones(MEM_ROOT, c, ts, .Some(["0001-x"]), mut warnings)
+        }
+    }
+}
+
+test "stones: reads hand-seeded stone and archive files without trapping" {
+    provide { std.sys.MemFs } {
+        let c = store_test_config()?
+        let ts = "2026-01-01T00-00-00-000Z"
+        let raw: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+        for bytes in raw {
+            std.sys.Fs.make_dir_all(MEM_STONES)?
+            std.sys.Fs.write("$MEM_STONES/0001-x.json", bytes)?
+            let _ = try get_stone(MEM_ROOT, c, "0001-x")
+            put("/work/repo/.sisyphus/released/$ts/0001-x.json", std.text.from_utf8_lossy(bytes))?
+            let warnings: Vec<str> = []
+            let _ = try released_stones(MEM_ROOT, c, ts, .None, mut warnings)
+        }
+        let deep = std.text.repeat("[", 5000)
+        deep.push(std.text.repeat("]", 5000))
+        let cases = ["", "{\"id\":\"0001-x\",\"message\":\"x\"}\r\n", "{\"id\":\"0001-x\",\"message\":\"x\",\"major\":18446744073709551616}", "{\"id\":\"0001-x\",\"message\":\"x\",\"deep\":$deep}"]
+        for text in cases {
+            put("$MEM_STONES/0001-x.json", text)?
+            let _ = try get_stone(MEM_ROOT, c, "0001-x")
+        }
+    }
+}
+
+test "stones: writes a stone and reads it back the same" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs, FixedWall(TEST_WALL_NS) } {
+        let c = store_test_config()?
+        for _ in 0..8 {
+            let s = Stone { id: "0001-x", message: "ship ${t.utf8(8)}", description: .Some(t.utf8(12)), patch: [t.utf8(8)], tag: .Some("beta") }
+            let expected = stone_text(s)
+            let id = s.id.clone()
+            save_stone(MEM_ROOT, c, s)?
+            let read = get_stone(MEM_ROOT, c, id)?
+            assert read is .Some(found) && stone_text(found) == expected
+            let listed = list_stones(MEM_ROOT, c)?
+            assert listed.len() == 1 && stone_text(listed[0]) == expected
+            let ts = archive_stones(MEM_ROOT, c, [s])?
+            assert !ts.is_empty()
+            let warnings: Vec<str> = []
+            let archived = released_stones(MEM_ROOT, c, ts, .Some([id.clone()]), mut warnings)?
+            assert archived.len() == 1 && stone_text(archived[0]) == expected
+            delete_stone(MEM_ROOT, c, id)?
+        }
+    }
+}

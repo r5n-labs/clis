@@ -206,3 +206,39 @@ test "stones: withMessage keeps the stone and refuses a blank message" {
     }
     assert affects_package(s, "@app/core") && !affects_package(s, "@app/other")
 }
+
+test "stones: reads mutated stone JSON into a stone or a fault" (seed: u64, mut t: std.Tape) {
+    let fixture = stone_text(Stone { id: "0001-x", message: "ship é", description: .Some("d"), tag: .Some("beta"), patch: ["@app/a"], commits: [feat_commit("abc1234", "x")] })
+    for _ in 0..8 {
+        let text = fuzz_mutate(fixture, mut t)
+        match stone_of(text) {
+            .Ok(s) => {
+                let again = stone_of(stone_text(s))
+                assert again is .Ok(_)
+            },
+            .Err(_) => {},
+        }
+    }
+    assert stone_of(fixture) is .Ok(_)
+}
+
+test "stones: reads hand-seeded stone JSON without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+    for bytes in cuts {
+        let _ = stone_of(std.text.from_utf8_lossy(bytes))
+    }
+    let deep = std.text.repeat("[", 5000)
+    deep.push(std.text.repeat("]", 5000))
+    let cases = [
+        "",
+        "{\"id\":\"0001-x\",\"message\":\"é\",\"tag\":\"beta\"}\r\n",
+        "{\"id\":\"0001-x\",\"message\":\"x\",\"message\":\"y\"}",
+        "{\"id\":\"0001-x\",\"message\":\"x\",\"patch\":[\"a\"],\"patch\":[\"b\"]}",
+        "{\"id\":\"0001-x\",\"message\":\"x\",\"major\":18446744073709551616}",
+        "{\"id\":\"0001-x\",\"message\":\"x\",\"deep\":$deep}",
+    ]
+    for text in cases {
+        let _ = stone_of(text)
+    }
+    assert stone_of("{\"id\":\"0001-x\",\"message\":\"x\"}") is .Ok(_)
+}

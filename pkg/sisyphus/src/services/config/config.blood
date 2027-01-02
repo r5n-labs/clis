@@ -560,6 +560,9 @@ priv fn parse_release(v: std.json.Value) -> ReleaseConfig fails { clikit.Fault }
     let b = object_at(need(r, "build"), "release.build")?
     let command = texts_at(b, "command", "release.build.command")?
     let outputs = texts_at(b, "outputs", "release.build.outputs")?
+    for pattern in outputs {
+        if has_too_many_groups(pattern) { fail invalid("release.build.outputs", "an array of globs with at most $MAX_GLOB_GROUPS groups each") }
+    }
     let .List { items } = need(b, "root") else { fail invalid("release.build.root", "an array of string arrays") }
     let root: Vec<Vec<str>> = []
     for i in 0..items.len() {
@@ -610,6 +613,9 @@ priv fn parse_config(merged: std.json.Value) -> Config fails { clikit.Fault } {
     let current_release = parse_current_release(v)?
     let dependents = parse_dependents(v)?
     let ignore = texts_at(v, "ignore", "ignore")?
+    for pattern in ignore {
+        if has_too_many_groups(pattern) { fail invalid("ignore", "an array of globs with at most $MAX_GLOB_GROUPS groups each") }
+    }
     let ls = object_at(need(v, "lastStone"), "lastStone")?
     let last_stone = LastStone { commit: text_at(ls, "commit", "lastStone.commit")?, date: text_at(ls, "date", "lastStone.date")? }
     let pr = parse_pr(v)?

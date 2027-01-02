@@ -354,3 +354,11 @@ test "carry: a release PR that carries a release holds what TypeScript pushes, a
         }
     }
 }
+
+test "carry: short commits are cut on a character boundary" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let _ = short_commit(fuzz_text(seed, mut t, 30))
+    }
+    assert short_commit("abcdef1234") == "abcdef1"
+    assert short_commit("🎉🎉🎉🎉") == "🎉🎉🎉"
+}

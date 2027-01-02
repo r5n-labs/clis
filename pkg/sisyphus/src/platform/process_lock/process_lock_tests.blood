@@ -237,3 +237,40 @@ test "lock: a run identifies its own process once however many locks it takes" {
         }
     }
 }
+
+test "lock: reads any metadata into a metadata or none and writes it back the same" (seed: u64, mut t: std.Tape) {
+    let m = metadata_of(42, "host", FAKE_START)
+    let fixture = metadata_json(m)
+    let parsed = parse_metadata(fixture)
+    assert parsed is .Some(found) && same_metadata(found, m)
+    for _ in 0..8 {
+        let text = fuzz_mutate(fixture, mut t)
+        match parse_metadata(text) {
+            .Some(found) => {
+                let again = parse_metadata(metadata_json(found))
+                assert again is .Some(_)
+            },
+            .None => {},
+        }
+    }
+}
+
+test "lock: reads hand-seeded lock metadata without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 123, 125]]
+    for bytes in cuts {
+        let _ = parse_metadata(std.text.from_utf8_lossy(bytes))
+    }
+    let cases = [
+        "",
+        "{}",
+        "\u{feff}{}\r\n",
+        "{\"schemaVersion\":1,\"acquiredAt\":\"2026-01-01T00:00:00.000Z\",\"hostname\":\"h\",\"ownerId\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"pid\":1,\"processStartedAt\":\"ps:x\"}",
+        "{\"schemaVersion\":2,\"acquiredAt\":\"2026-01-01T00:00:00.000Z\",\"hostname\":\"h\",\"ownerId\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"pid\":18446744073709551616,\"processStartedAt\":\"ps:x\"}",
+        "{\"schemaVersion\":2,\"acquiredAt\":\"9999-12-31T23:59:59.999Z\",\"hostname\":\"h\",\"ownerId\":\"0f8fad5b-d9cb-469f-a165-70867728950e\",\"pid\":1,\"processStartedAt\":\"ps:x\"}",
+        "{\"schemaVersion\":2,\"schemaVersion\":2}",
+    ]
+    for text in cases {
+        let _ = parse_metadata(text)
+    }
+    assert parse_metadata("").is_none()
+}

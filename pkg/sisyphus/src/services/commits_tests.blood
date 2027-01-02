@@ -583,3 +583,28 @@ test "commits: an older commit that a shallow clone no longer finds behind the b
         }
     }
 }
+
+test "commits: reads any git log output into commits or a fault" (seed: u64, mut t: std.Tape) {
+    for _ in 0..8 {
+        let _ = parse_log(fuzz_text(seed, mut t, 200))
+        let log = "\u{0}abcdef1\u{0}${fuzz_text(seed, mut t, 20)}\u{0}author\u{0}${fuzz_text(seed, mut t, 30)}\u{0}${fuzz_text(seed, mut t, 20)}\u{0}"
+        let _ = parse_log(log)
+    }
+    assert parse_log("").is_empty()
+}
+
+test "commits: reads hand-seeded git log records without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191]]
+    for bytes in cuts {
+        assert parse_log(std.text.from_utf8_lossy(bytes)).is_empty()
+    }
+    for text in ["", "\u{0}abcdef1\u{0}feat: x", "\u{0}\u{0}\u{0}\u{0}\u{0}"] {
+        assert parse_log(text).is_empty()
+    }
+    let accented = parse_log("\u{0}abcdef1\u{0}feat: é\u{0}author\u{0}body\u{0}packages/é/package.json\u{0}")
+    assert accented.len() == 1 && accented[0].message == "é" && accented[0].files == ["packages/é/package.json"]
+    let release = parse_log("\u{0}abcdef1\u{0}chore(release): 1.0.0\u{0}a\u{0}- 🎉@x\u{0}\u{0}")
+    assert release.len() == 1 && release[0].body == .Some("- 🎉@x") && release[0].files.is_empty()
+    let breaking = parse_log("\u{0}abcdef1\u{0}fix: x\u{0}a\u{0}\r\nBREAKING CHANGE: é\r\n\u{0}\nfile\u{0}")
+    assert breaking.len() == 1 && breaking[0].breaking && breaking[0].files == ["file"]
+}

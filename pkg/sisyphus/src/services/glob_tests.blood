@@ -222,3 +222,27 @@ test "glob: a pattern looks at each place of a path a few times at most for each
     let many = glob_of("{a,b}".repeat(40))
     assert glob_matches(many, "b".repeat(40)) && !glob_matches(many, "a".repeat(41))
 }
+
+test "glob: a group may list any number of names, and a pattern open only so many groups" {
+    let names: Vec<str> = []
+    for i in 0u64..2000 { names.push("package-number-$i") }
+    let list = "packages/{${std.text.join(names, ",")}}"
+    assert !has_too_many_groups(list) && glob_matches(glob_of(list), "packages/package-number-1999")
+    let nested = "${std.text.repeat("{", MAX_GLOB_GROUPS)}a${std.text.repeat("}", MAX_GLOB_GROUPS)}"
+    assert !has_too_many_groups(nested) && glob_matches(glob_of(nested), "a")
+    let row = "${std.text.repeat("{b,}", MAX_GLOB_GROUPS)}a"
+    assert !has_too_many_groups(row) && glob_matches(glob_of(row), "a")
+    assert has_too_many_groups("{$nested}") && has_too_many_groups("$row@(b)")
+}
+
+test "glob: reads any pattern and path into a match or no match" (seed: u64, mut t: std.Tape) {
+    let patterns = ["**", "a/**/b", "packages/*", "packages/{a,b}/**", "!a/**", "é/*", "[é-🎉]", "a\\*b", "+(a|b)", "*(a|b)", "?(a|b)", "!(a|b)", "{a,{b,c}}"]
+    let paths = ["a", "a/b", "packages/a/package.json", "é/x", "🎉", "", "a\\b", "a/b/c"]
+    for _ in 0..8 {
+        let pattern = fuzz_mutate(patterns[t.pick(patterns.len())], mut t)
+        let path = fuzz_text(seed, mut t, 40)
+        let _ = glob_matches(glob_of(pattern), path)
+        let _ = glob_matches(glob_of(fuzz_text(seed, mut t, 80)), paths[t.pick(paths.len())])
+    }
+    assert glob_matches(glob_of("a*"), "ab")
+}

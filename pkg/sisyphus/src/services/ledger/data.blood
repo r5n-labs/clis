@@ -385,10 +385,14 @@ priv fn ms_iso(ms: i64) -> str {
 }
 
 /// The later of now and one millisecond after `previous`, as `nextTimestamp` gives it.
-priv fn next_timestamp(previous: str) -> str needs { std.sys.Clock } {
+priv fn next_timestamp(previous: str) -> str needs { std.sys.Clock } fails { clikit.Fault } {
     let now: i64 = std.sys.Clock.wall().ns / NS_PER_MS
     let after: i64 = iso_ms(previous) + 1
-    ms_iso(if now > after { now } else { after })
+    let chosen: i64 = if now > after { now } else { after }
+    if chosen > std.i64.MAX / NS_PER_MS {
+        fail ledger_fault("Invalid release ledger at updatedAt: $previous cannot be advanced")
+    }
+    ms_iso(chosen)
 }
 
 // ---- parsing

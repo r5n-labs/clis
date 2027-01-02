@@ -157,8 +157,9 @@ priv fn template_literals(template: str) -> Vec<str> {
                 at = at + p.len()
             },
             .None => {
-                current.push(rest[..1])
-                at = at + 1
+                let (_, width) = char_at(template, at)
+                current.push(template[at..at + width])
+                at = at + width
             },
         }
     }
@@ -177,12 +178,14 @@ priv fn literals_match(subject: str, from: u64, lits: [str], k: u64) -> bool {
     if k == lits.len() - 1 {
         if subject.len() < from + lit.len() + 1 { return false }
         let start = subject.len() - lit.len()
+        if !subject.is_char_boundary(start) { return false }
         return subject[start..] == lit && fills_placeholder(subject[from..start])
     }
-    loop (q: u64 = from + 1) {
+    let first = if from < subject.len() { char_at(subject, from).1 } else { 1 }
+    loop (q: u64 = from + first) {
         if q + lit.len() > subject.len() { break false }
         if subject[q..].starts_with(lit) && fills_placeholder(subject[from..q]) && literals_match(subject, q + lit.len(), lits, k + 1) { break true }
-        continue(q + 1)
+        continue(q + char_at(subject, q).1)
     }
 }
 
@@ -205,7 +208,11 @@ priv fn is_package_line(line: str) -> bool {
         if is_js_space(c) { return false }
         at = at + width
     }
-    let inner: str = if token.len() > 2 { token[1..token.len() - 1].clone() } else { "" }
+    let inner: str = if token.is_empty() { "" } else {
+        let first = char_at(token, 0).1
+        let last = token.floor_char_boundary(token.len() - 1)
+        if last > first { token[first..last].clone() } else { "" }
+    }
     inner.contains("@")
 }
 

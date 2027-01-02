@@ -229,3 +229,12 @@ test "graph: excludeIgnored splits a release set and excludeIgnoredFromStone str
     let plain = Stone { id: "0001-testtest", message: "release", major: ["@app/a"] }
     assert stone_text(exclude_ignored_from_stone(plain, []).0) == stone_text(plain)
 }
+
+test "graph: reads any dependency specifier into a range decision without trapping" (seed: u64, mut t: std.Tape) {
+    let ranges = ["*", "^", "~", ">=1", "^1.0.0", "é", "", "1.0.0 || 2"]
+    for _ in 0..8 {
+        let spec = "workspace:${fuzz_mutate(ranges[t.pick(ranges.len())], mut t)}"
+        assert !is_range_invalidated(spec, "1.0.0", "1.0.0")
+        assert is_range_invalidated(spec, "1.0.0", "2.0.0") == is_workspace_alias(spec)
+    }
+}

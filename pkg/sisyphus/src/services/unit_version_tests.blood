@@ -132,3 +132,40 @@ test "units: a member manifest with a null private reads as public, as readUnitM
         assert fault_of(try read_unit_member(UNIT_ROOT, "atlas", UNIT_DARWIN_FILE)).message == "Release unit atlas member $UNIT_DARWIN_FILE needs a string name and version and a boolean private"
     }
 }
+
+test "units: reads any version file text and member manifest bytes into problems or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let patterns = ["(.*)", "version: \"([^\"]+)\"", "([0-9]+\\.[0-9]+\\.[0-9]+)", "(é)", "([", "(?:a)(b)"]
+        for _ in 0..8 {
+            let unit = memory_unit("0.9.0")?
+            unit.version_files[0].pattern = patterns[t.pick(patterns.len())].clone()
+            std.sys.Fs.write("$UNIT_ROOT/atlas/package.blood", std.bytes.of_str(fuzz_text(seed, mut t, 80)))?
+            let _ = try find_unit_version_problems(UNIT_ROOT, unit, "0.9.0")
+            let originals: Vec<ManifestOriginal> = []
+            let _ = try write_unit_version(UNIT_ROOT, unit, "0.9.0", "0.10.0", mut originals)
+            let fresh = memory_unit("0.9.0")?
+            std.sys.Fs.write("$UNIT_ROOT/$UNIT_DARWIN_FILE", t.bytes(120))?
+            let _ = try find_unit_version_problems(UNIT_ROOT, fresh, "0.9.0")
+        }
+    }
+}
+
+test "units: reads hand-seeded version files and member manifests without trapping" {
+    provide { std.sys.MemFs } {
+        let unit = memory_unit("0.9.0")?
+        let raw: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191, 80, 97, 99, 107, 97, 103, 101]]
+        for bytes in raw {
+            std.sys.Fs.write("$UNIT_ROOT/atlas/package.blood", bytes)?
+            let _ = try find_unit_version_problems(UNIT_ROOT, unit, "0.9.0")
+            let originals: Vec<ManifestOriginal> = []
+            let _ = try write_unit_version(UNIT_ROOT, unit, "0.9.0", "0.10.0", mut originals)
+            std.sys.Fs.write("$UNIT_ROOT/$UNIT_DARWIN_FILE", bytes)?
+            let _ = try find_unit_version_problems(UNIT_ROOT, unit, "0.9.0")
+        }
+        let cases = ["", "version: \"é\"\r\n", "version: \"1.0.0\"\u{0}", std.text.repeat("[", 5000)]
+        for text in cases {
+            put("$UNIT_ROOT/atlas/package.blood", text)?
+            let _ = try find_unit_version_problems(UNIT_ROOT, unit, "0.9.0")
+        }
+    }
+}

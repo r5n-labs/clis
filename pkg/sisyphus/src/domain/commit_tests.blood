@@ -77,3 +77,48 @@ test "commits: release subjects match the template with at least one character p
     assert !is_release_body("- a@b c") && !is_release_body("- @foo") && !is_release_body("- foo@")
     assert !is_release_body("- a@b\nnotes")
 }
+
+test "commits: reads any subject, body and template into commits or a fault" (seed: u64, mut t: std.Tape) {
+    let templates = ["chore(release): {versions}", "{message} [{packages}]", "é {message} 🎉 {versions} x", "{message}", "a {packages} b {versions} c", "🎉{message}🎉"]
+    let subjects = ["feat: x", "feat(é): 🎉", "chore(release): 1.0.0", "fix: é", "🎉a", "fix(scope)!: breaking é", "", "a\u{2028}b"]
+    let bodies = ["- a@1.0.0\n", "- 🎉@x\n", "BREAKING CHANGE: é\n", "x\n\nBREAKING-CHANGE: y\n", "\u{2028}BREAKING CHANGE: z", "é", ""]
+    for _ in 0..8 {
+        let template = fuzz_mutate(templates[t.pick(templates.len())], mut t)
+        let subject = fuzz_mutate(subjects[t.pick(subjects.len())], mut t)
+        let body = fuzz_mutate(bodies[t.pick(bodies.len())], mut t)
+        let _ = matches_release_subject(template, subject)
+        let _ = is_release_body(body)
+        let c = parse_git_commit(fuzz_text(seed, mut t, 20), subject, "author")
+        assert c.subject == subject && (c.kind == OTHER_COMMIT_TYPE || contains_str(KNOWN_COMMIT_TYPES, c.kind))
+        let _ = with_body(c, .Some(body.clone()))
+        let _ = breaking_notes(.Some(body))
+        let _ = commit_info(c, ["@fixture/a"])
+    }
+}
+
+test "commits: release subjects and bodies are recognised beside characters of several bytes" {
+    assert matches_release_subject("x {versions} 🎉", "x a@1.0.0 🎉") && !matches_release_subject("x {versions} 🎉", "feat: x")
+    assert matches_release_subject("{message} [x]", "🎉 é [x]") && !matches_release_subject("{message} [x]", "🎉a")
+    assert matches_release_subject("{message}é{versions}", "🎉éa@1.0.0") && !matches_release_subject("{message}{versions} é", "é")
+    assert is_release_body("- 🎉@x") && !is_release_body("- 🎉") && !is_release_body("- @🎉")
+    assert short_hash("🎉🎉🎉🎉") == "🎉🎉🎉" && short_hash("abcdef1234") == "abcdef1"
+}
+
+test "commits: reads hand-seeded subjects, templates and release bodies without trapping" {
+    let cuts: Vec<Vec<u8>> = [[], [195], [226, 130], [240, 159], [255], [0], [239, 187, 191]]
+    for bytes in cuts {
+        let text = std.text.from_utf8_lossy(bytes)
+        let _ = parse_git_commit(text.clone(), text.clone(), text.clone())
+        let _ = matches_release_subject(text.clone(), text.clone())
+        let _ = is_release_body(text.clone())
+        let _ = breaking_notes(.Some(text.clone()))
+    }
+    let subjects = ["feat(é): x", "fix(🎉)!: y", "chore(release): 🎉", "a\u{2028}b", "a\r\nb", "feat: x\u{0}"]
+    for s in subjects {
+        let _ = parse_git_commit("🎉🎉🎉", s, "author")
+        let _ = matches_release_subject("x {versions} 🎉", s)
+        let _ = matches_release_subject("{message} [x]", s)
+        let _ = is_release_body("- 🎉@x\n")
+    }
+    assert is_release_body("- a@1.0.0")
+}

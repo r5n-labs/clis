@@ -240,3 +240,39 @@ test "npm: a member of an npm workspace gets the registries that npm is configur
         }
     }
 }
+
+test "npm: reads any registry document, manifest and release tag into a value or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let registry_fixture = "{\"name\":\"@fixture/public\",\"version\":\"1.0.1\",\"dist\":{\"integrity\":\"sha512-abc\"}}"
+        let versions = ["1.0.0", "1.0.0-alpha.0", "1.0.0-alpha.beta.1", "1.0.0-nightly-20260805123456", "1.0.0-é-20260805123456", "1.0.0-latest.0", "1.0.0-0", "bad", "", "1.0.0+é", "1.0.0-alpha.9007199254740991"]
+        let tags = ["latest", "beta", "bad tag", "1.2.3", "x", "", "é"]
+        for _ in 0..8 {
+            let _ = read_published_package(clikit.doc_of(fuzz_text(seed, mut t, 120)))
+            let _ = read_published_package(clikit.doc_of(fuzz_mutate(registry_fixture, mut t)))
+            let b = tag_package("@fixture/x", fuzz_mutate(versions[t.pick(versions.len())], mut t), false)
+            let _ = try resolve_release_npm_tag([b], fuzz_mutate(tags[t.pick(tags.len())], mut t))
+            let _ = try get_npm_tag(fuzz_text(seed, mut t, 20))
+            put("/work/repo/packages/x/package.json", fuzz_text(seed, mut t, 120))?
+            let _ = try publishable_packages("/work/repo", [Package { name: "@fixture/x", version: "1.0.0", file: "packages/x/package.json" }])
+        }
+    }
+}
+
+test "npm: reads hand-seeded registry documents and manifests without trapping" {
+    let deep = std.text.repeat("[", 5000)
+    deep.push(std.text.repeat("]", 5000))
+    let docs = [
+        "",
+        "\u{feff}{\"name\":\"a\",\"version\":\"1.0.0\",\"dist\":{\"integrity\":\"sha512-x\"}}",
+        "{\"name\":\"a\",\"name\":\"b\",\"version\":\"1.0.0\",\"dist\":{\"integrity\":\"x\"}}",
+        "<html><body>502 Bad Gateway</body></html>",
+        "{\"number\":18446744073709551616}",
+        deep,
+    ]
+    for text in docs {
+        let _ = read_published_package(clikit.doc_of(text))
+        let _ = parse_npm_pack_output(text)
+    }
+    assert read_published_package(clikit.doc_of(docs[2])) is .Some(p) && p.name == "b" && p.integrity == "x"
+    assert read_published_package(clikit.doc_of(docs[3])).is_none() && parse_npm_pack_output(docs[3]).is_none()
+}
