@@ -1,5 +1,113 @@
 # @r5n/hydra
 
+## ✨ 3.4.0 (2027-01-02)
+
+### 🪨 Features
+
+- [`68ed738`](https://github.com/r5n-labs/clis/commit/68ed738) feat: run on Alpine with a static program in the Linux packages (#350)
+  <details>
+  <summary>Details</summary>
+
+  * feat: run on Alpine with a static program in the Linux packages
+  
+  Every Linux package now holds two programs: the one linked against glibc, as
+  before, and a static one linked against musl. The launcher starts the static
+  one where musl's loader stands or glibc's is missing, and still starts no other
+  program to find out. So the CLIs run on Alpine and in images without any libc.
+  
+  The glibc program stays the default, because the static one is slower at heavy
+  work: a plan of argus takes about a quarter longer, `ari verify --all` up to 90
+  percent longer. Both start equally fast.
+  
+  The platform packages no longer declare `libc`, so npm installs them on Alpine.
+  `pack.sh` refuses a package in which the two programs are swapped or one is
+  missing, and the release checks the digest of both. BLOOD_NOTICES.md holds the
+  licence of musl.
+  
+  * fix: keep glibc's program where a package adds the loader of musl
+  
+  Debian and Ubuntu with the musl package have both loaders, and the launchers
+  then started the static program, which is slower at heavy work. Musl is the
+  libc of the system only where its loader is a file, as in Alpine; those
+  packages add a link.
+  
+  * ci: pack the static programs in the dry run too
+  </details>
+
+### 🪨 Tests
+
+- [`8800e35`](https://github.com/r5n-labs/clis/commit/8800e35) test: wait for what happens instead of for a time (#353)
+  <details>
+  <summary>Details</summary>
+
+  Some tests slept for a moment and expected something to have happened by then,
+  or gave up after a few seconds, and failed on a machine under load. They now
+  wait for the file, the process or the lock that they need: up to 30 seconds
+  or longer, and say what was missing. Files that a test waits for and then reads
+  are written under another name and renamed.
+  </details>
+- [`0d8a09d`](https://github.com/r5n-labs/clis/commit/0d8a09d) test: remove two races from the tests of ariadne and hydra (#342)
+  <details>
+  <summary>Details</summary>
+
+  * test(ariadne): wait until a killed group is gone in both cases
+  
+  The test of the run state kills a group of processes and looks again. When the
+  leader still ran, it waited only for the leader, so on a busy Linux runner the
+  other member could still be there and the next look reported a group that
+  outlived its run. The case without a leader already waited for the group.
+  
+  * test(hydra): order the runners by what is recorded, not by sleeps
+  
+  The test wants the first runner to be recorded last and delayed the runners by
+  0.6 and 0.3 seconds for that. On a busy machine the difference was lost and the
+  order changed. Each runner now waits until the next one is recorded.
+  </details>
+
+### 🪨 CI
+
+- [`e94153a`](https://github.com/r5n-labs/clis/commit/e94153a) ci: notice every change of the command-line contract (#352)
+  <details>
+  <summary>Details</summary>
+
+  From 1.0.0 on, commands, options, error tags and exit codes are a promise, and
+  nothing noticed when a pull request removed or renamed one.
+  
+  `pkg/<cli>/contract.json` lists them for each CLI. `scripts/contract.sh`
+  writes it from the help documents of the built program and from the tags in the
+  sources, without descriptions, so better wording is no change. CI fails when
+  the file is not current, and compares it with the commit where the pull request
+  left develop. A removal, a new required value or a changed type is breaking:
+  information in the job summary below 1.0.0, and a failure from 1.0.0 on unless
+  a commit is marked as breaking. A removed command that became a retired path
+  still answers, so it is no break.
+  </details>
+
+### 🪨 Bug fixes
+
+- [`19e5f47`](https://github.com/r5n-labs/clis/commit/19e5f47) fix(hydra): keep the supervisor alive when its files hold impossible numbers (#358)
+  <details>
+  <summary>Details</summary>
+
+  The supervisor runs for weeks without anybody watching, and a number that
+  it could not add to ended it. In `alerts/queue.json` a time far outside
+  the calendar was enough, or a large count of attempts, which kept it in a
+  loop. So was an installation token of a GitHub App that had expired in
+  1677.
+  
+  A queue with a time that no clock can tell counts as damaged now, as one
+  that is no JSON does: the supervisor says so, goes on watching its
+  runners, and names the file to move aside. Counts stop at the largest
+  number.
+  
+  A newline in an argument of a systemd unit is written as `\n`, and reading
+  a unit understands the escapes, so that Hydra recognises the definition
+  that it wrote.
+  
+  Property tests cover every reader of files, of answers from GitHub and
+  Discord, and of what ps, launchctl, systemctl and DNS print.
+  </details>
+
 ## ✨ 3.3.0 (2027-01-01)
 
 ### 🪨 Features

@@ -1,0 +1,38 @@
+{
+  "commits": [
+    {
+      "body": "Some tests slept for a moment and expected something to have happened by then,\nor gave up after a few seconds, and failed on a machine under load. They now\nwait for the file, the process or the lock that they need: up to 30 seconds\nor longer, and say what was missing. Files that a test waits for and then reads\nare written under another name and renamed.",
+      "hash": "8800e35",
+      "message": "wait for what happens instead of for a time (#353)",
+      "packages": [
+        "@r5n/argus",
+        "@r5n/ariadne",
+        "@r5n/atlas",
+        "@r5n/hydra",
+        "@r5n/sisyphus"
+      ],
+      "subject": "test: wait for what happens instead of for a time (#353)",
+      "type": "test"
+    },
+    {
+      "body": "* test(ariadne): wait until a killed group is gone in both cases\n\nThe test of the run state kills a group of processes and looks again. When the\nleader still ran, it waited only for the leader, so on a busy Linux runner the\nother member could still be there and the next look reported a group that\noutlived its run. The case without a leader already waited for the group.\n\n* test(hydra): order the runners by what is recorded, not by sleeps\n\nThe test wants the first runner to be recorded last and delayed the runners by\n0.6 and 0.3 seconds for that. On a busy machine the difference was lost and the\norder changed. Each runner now waits until the next one is recorded.",
+      "hash": "0d8a09d",
+      "message": "remove two races from the tests of ariadne and hydra (#342)",
+      "packages": [
+        "@r5n/ariadne",
+        "@r5n/hydra"
+      ],
+      "subject": "test: remove two races from the tests of ariadne and hydra (#342)",
+      "type": "test"
+    }
+  ],
+  "id": "0004-73cd9050",
+  "message": "Tests",
+  "patch": [
+    "@r5n/argus",
+    "@r5n/ariadne",
+    "@r5n/atlas",
+    "@r5n/hydra",
+    "@r5n/sisyphus"
+  ]
+}
