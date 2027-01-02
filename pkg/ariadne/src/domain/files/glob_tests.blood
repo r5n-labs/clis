@@ -148,6 +148,18 @@ priv fn glob_problems(text: str) -> str {
     compact_json(list_json(problems))
 }
 
+test "glob: any pattern matches any path without trapping" (seed: u64, mut t: std.Tape) {
+    let pieces: [str; 25] = ["a", "b", "/", "*", "**", "?", "[", "]", "{", "}", "(", ")", "!", "@", "+", "|", ",", "\\", ".", "ż", "🦊", "\u{0}", "\u{2028}", " ", "\t"]
+    let pattern = ""
+    for _ in 0..t.pick(6) { pattern.push(pieces[t.pick(pieces.len)]) }
+    let path = ""
+    for _ in 0..t.pick(6) { path.push(pieces[t.pick(pieces.len)]) }
+    let _ = glob_problem(pattern)
+    let via_any = matches_any(path, [pattern.clone()])
+    let direct = glob_matches(glob_of(pattern), path)
+    assert via_any == direct
+}
+
 test "glob: a pattern that ari refuses is refused with the words of TypeScript" {
     provide { std.sys.Host } {
         let t = std.r#test.TempDir.with_prefix("ariadne-glob")?

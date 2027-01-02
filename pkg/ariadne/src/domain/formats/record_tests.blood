@@ -182,3 +182,28 @@ priv fn amended_line(event: HistoryEvent) -> str {
 test "record: the pointer to the active task has the members of TypeScript" {
     assert compact_json(active_pointer_json(ActivePointer { task: "x", since: "t" })) == "{\"since\":\"t\",\"task\":\"x\"}"
 }
+
+test "record: any JSON value is a record or a journal event or refused" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("{", 200)}${repeated("}", 200)}"
+    let seeds: [str; 12] = [
+        "{}", "[]", "null", "{\"id\":\"x\",\"attempts\":18446744073709551616}", "{\"id\":\"x\",\"attempts\":-9223372036854775809}", "{\"id\":\"x\",\"id\":\"y\"}",
+        deep, "{\"id\":\"x\",\"status\":\"active\",\"stage\":0,\"base\":null,\"contractHash\":null,\"evidence\":[],\"history\":[],\"knowledgeUsed\":[],\"lockHashes\":{},\"notes\":[],\"question\":null,\"stageTestHashes\":{},\"approvals\":[]}",
+        "{\"at\":\"t\",\"detail\":{\"x\":1e999},\"task\":\"x\",\"type\":\"edit\"}", "{\"at\":\"t\",\"detail\":{\"x\":\"\\ud800\"},\"task\":\"x\",\"type\":\"edit\"}",
+        "{\"at\":\"t\",\"detail\":[],\"task\":\"x\",\"type\":\"edit\"}", "{\"at\":\"t\",\"detail\":{},\"task\":\"x\",\"type\":\"vibes\"}",
+    ]
+    let text = match t.pick(4) {
+        0 => tape_json_text(mut t, 4),
+        1 => std.text.from_utf8_lossy(t.bytes(120)),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let parsed = try parse_js(text)
+    check_json_outcome(parsed.clone())
+    match parsed {
+        .Ok(v) => {
+            check_outcome(try parse_record("x", v))
+            let _ = try parse_journal_event(.Some(v))
+        },
+        .Err(_) => {},
+    }
+}

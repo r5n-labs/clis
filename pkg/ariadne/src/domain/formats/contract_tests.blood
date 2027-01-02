@@ -176,3 +176,21 @@ test "contract: a change after the end of the task names the fields that may not
         close_recording(r)?
     }
 }
+
+test "contract: any text is a contract or refused" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("[", 200)}${repeated("]", 200)}"
+    let seeds: [str; 16] = [
+        "", "---\n---\n", "---\ntitle: T\nscope: [a]\n---\n", "\u{FEFF}---\ntitle: T\nscope: [a]\n---\n", "---\r\ntitle: T\r\nscope: [a]\r\n---\r\n", "---\ntitle: T\nscope: [a]\nscope: [b]\n---\n",
+        "---\ntitle: T\nscope: [a]\nbudget: {attempts: 18446744073709551616}\n---\n", "---\ntitle: T\nscope: [a]\nchecks: {u: {run: x, timeout: -9223372036854775809}}\n---\n",
+        "---\ntitle: T\nscope: [a]\ncriteria: [{id: A, text: t, checks: [u]}]\nchecks: {$deep}\n---\n", "---\ntitle: \"\\ud800\"\nscope: [a]\n---\n",
+        "---\ntitle: T\nscope: [a]\n---\n\u{0}", "---\nscope: [a]\n---\n", "---\ntitle: T\n---\n", "---\ntitle: T\nscope: [a]\nlabels: [a, 1]\n---\n", "---\ntitle: T\nscope: [a]\n---\n", "---\ntitle: T\nscope: [a]\n---\n",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(120)),
+        1 => t.utf8(120),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_outcome(try parse_contract("task", text.clone(), AriConfig {}))
+    assert hash_contract(text).len() == 64
+}

@@ -87,6 +87,21 @@ test "ledger: the lines of a turns file are read as in TypeScript" {
     }
 }
 
+test "ledger: any bytes of a turns file are read without trapping" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let paths = run_paths_under("/root", "/root")
+        std.sys.Fs.make_dir_all(paths.turns)?
+        let seeds: [Vec<u8>; 6] = [[], [195], [239, 187, 191, 123, 125], [123, 34, 118, 34, 58, 49, 125], [255], [10]]
+        let bytes = match t.pick(3) {
+            0 => t.bytes(160),
+            1 => std.bytes.of_str(t.utf8(160)),
+            _ => seeds[t.pick(seeds.len)].clone(),
+        }
+        std.sys.Fs.write(turns_file(paths, CASE_RUN), bytes)?
+        check_outcome(try read_turns(paths, CASE_RUN))
+    }
+}
+
 /// `text` with one time instead of each time at which ari wrote a line.
 priv fn with_one_time(text: str, time: str) -> str {
     let out = ""

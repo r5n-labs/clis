@@ -207,6 +207,64 @@ priv fn assert_same_trust(title: str, dir: str, cases: [TrustCase], expected: st
     assert_same_lines(title, texts, expected, trust_lines(dir, cases)?)
 }
 
+priv layer Groups.ForCodexTest: Groups {
+    fn signal(target: i32, sig: i32) fails { std.os.Errno } {}
+}
+
+priv fn check_toml_text(text: str) {
+    match (try toml.parse(text)) {
+        .Ok(config) => { let _ = holds_large_integer(config) },
+        .Err(f) => assert !f.msg.is_empty(),
+    }
+}
+
+test "codex: any TOML text is read without trapping" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = [
+        "", "[projects.\"/home/work\"]\ntrust_level = \"trusted\"\n", "[projects.'/home/work']\r\ntrust_level = 'trusted'\r\n", "\u{FEFF}[projects.\"/home/work\"]\n",
+        "a = 99999999999999999999999\n", "a = [1,\n2]\n", "a = \"\"\"x\"\"\"\n", "# c\n[projects.\"/home/work\"] # c\n", "\u{0}", "a = { b = 1, b = 2 }\n",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(120)),
+        1 => t.utf8(120),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_toml_text(text)
+}
+
+test "codex: any bytes of the settings of Codex and Gemini are read without trapping" (seed: u64, mut t: std.Tape) {
+    let root = "/home"
+    let env = std.sys.EnvMap.from([("HOME", root.clone()), ("PATH", "/usr/bin:/bin"), ("ARI_UPDATE_CHECK", "0")])?
+    provide { std.sys.MemFs, std.sys.Env.Fixed(env), std.sys.Process.Test, std.sys.Clock.Fixed, Interrupts.Unheard, Groups.ForCodexTest, clikit.Sys.Fixed(root.clone(), 0, Map.new()) } {
+        std.sys.Fs.make_dir_all("$root/work/.git")?
+        std.sys.Fs.make_dir_all("$root/work/src")?
+        let codex = adapter_of(.Codex)
+        let gemini = adapter_of(.Gemini)
+        std.sys.Fs.make_dir_all("$root/work/.codex")?
+        std.sys.Fs.make_dir_all("$root/work/.gemini")?
+        std.sys.Fs.make_dir_all("$root/.codex")?
+        std.sys.Fs.make_dir_all("$root/.gemini")?
+        std.sys.Fs.write("$root/work/.codex/hooks.json", std.bytes.of_str(agent_hooks_text(codex, .None)?))?
+        std.sys.Fs.write("$root/work/.gemini/settings.json", std.bytes.of_str(agent_hooks_text(gemini, .None)?))?
+        let seeds: [Vec<u8>; 12] = [
+            [], [195], [239, 187, 191, 91, 93], [0], std.bytes.of_str("[projects.\"$root/work\"]\ntrust_level = \"trusted\"\n"),
+            std.bytes.of_str("{\"security\":{\"folderTrust\":{\"enabled\":false}}}"), std.bytes.of_str("{\"$root/work\":\"TRUST_FOLDER\"}"), std.bytes.of_str("a = [1,\n2]\n"),
+            std.bytes.of_str("[projects.\"$root/work\"]\r\ntrust_level = \"trusted\"\r\n"), std.bytes.of_str("# c\n[projects.\"$root/work\"] # c\ntrust_level = 'trusted'\n"),
+            std.bytes.of_str("{\r\n // c\r\n \"$root/work\": \"TRUST_FOLDER\"\r\n}\r\n"), std.bytes.of_str("a = \"\"\"x\"\"\"\n"),
+        ]
+        let bytes = match t.pick(3) {
+            0 => t.bytes(120),
+            1 => std.bytes.of_str(t.utf8(120)),
+            _ => seeds[t.pick(seeds.len)].clone(),
+        }
+        std.sys.Fs.write("$root/.codex/config.toml", bytes)?
+        std.sys.Fs.write("$root/.gemini/settings.json", bytes)?
+        std.sys.Fs.write("$root/.gemini/trustedFolders.json", bytes)?
+        let _ = try user_answer(.Codex, "$root/work/src")
+        let _ = try user_answer(.Gemini, "$root/work/src")
+    }
+}
+
 test "codex: ari takes a project as trusted where TypeScript does" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, clikit.Sys.Live } { try {
         let r = recording("codex-trust")?

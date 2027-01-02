@@ -66,3 +66,43 @@ test "knowledge: an entry with values that YAML could read as others comes back 
     assert e.hint == "Look elsewhere" && e.message.starts_with("Invalid knowledge entry \"kid\": the file must start with")
     assert refused(try parse_entry("kid", "")).hint == "Restore .ari/knowledge/kid.md from git"
 }
+
+test "knowledge: any text is an entry or refused" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("[", 200)}${repeated("]", 200)}"
+    let seeds: [str; 12] = [
+        "", "---\nkind: fact\ncreated: 2026-01-05\n---\nText\n", "\u{FEFF}---\nkind: fact\ncreated: 2026-01-05\n---\nText\n", "---\r\nkind: fact\r\ncreated: 2026-01-05\r\n---\r\nText\r\n",
+        "---\nkind: fact\ncreated: 2026-01-05\nscope: [\"$deep\"]\n---\nText\n", "---\nkind: fact\nkind: gotcha\ncreated: 2026-01-05\n---\nText\n", "---\nkind: fact\ncreated: 2026-01-05\n---\n\u{0}\n",
+        "---\nkind: fact\ncreated: 2026-01-05\n---\n---\nBody\n---\n", "---\nkind: fact\ncreated: 9999-99-99\n---\nText\n", "---\nkind: fact\ncreated: 2026-01-05\nsupersededBy: 1\n---\nText\n",
+        "---\nkind: fact\ncreated: 2026-01-05\n---\n", "---\nkind: fact\ncreated: 2026-01-05\n---\nText",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(120)),
+        1 => t.utf8(120),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_outcome(try parse_entry("kid", text.clone()))
+    assert !normalise_text(text).contains("\n")
+}
+
+test "knowledge: what serialise_entry writes reads back the same" (seed: u64, mut t: std.Tape) {
+    let kinds: [KnowledgeKind; 5] = [.Fact, .Decision, .Constraint, .Pattern, .Gotcha]
+    let globs: [str; 4] = ["src/**", "a.ts", "docs/{a,b}/**", "packages/*/src/**"]
+    let raw = if seed % 2 == 0 { t.utf8(40) } else { t.ascii(40) }
+    let trimmed = js_trimmed(normalise_line_endings(raw))
+    let body = if trimmed.is_empty() { "note" } else { trimmed }
+    let scope: Vec<str> = []
+    for _ in 0..t.pick(3) { scope.push(globs[t.pick(globs.len)].clone()) }
+    let sources: Vec<str> = []
+    for _ in 0..t.pick(3) { sources.push(t.utf8(12)) }
+    let supersedes: Vec<str> = []
+    for _ in 0..t.pick(3) { supersedes.push(t.utf8(12)) }
+    let superseded_by: Option<str> = if t.bool() { .Some(t.utf8(12)) } else { .None }
+    let entry = KnowledgeEntry {
+        id: "kid", kind: kinds[t.pick(5)], scope, sources, status: if t.bool() { .Active } else { .Archived }, supersedes, superseded_by,
+        created: "2026-01-05", text: body,
+    }
+    let written = serialise_entry(entry)
+    let read = parse_entry("kid", written)?
+    assert read == entry
+}

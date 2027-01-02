@@ -225,3 +225,34 @@ test "hook: the skill of a user, a command and the copy of a reviewer know Antig
     for name in [".agents", ".agent", "_agents", "_Agent"] { assert is_agent_config(name) }
     assert !is_agent_config("agents") && !is_agent_config("_agentic")
 }
+
+priv fn check_hook_text(set: HookSet, text: str) fails { clikit.Fault } {
+    match (try hook_set_text(set, .Some(text.clone()))) {
+        .Ok(written) => {
+            assert hook_set_in_text(set, .Some(written.clone()))?
+            assert hook_set_text(set, .Some(written.clone()))? == written
+            check_outcome(try without_hook_set(set, written))
+        },
+        .Err(f) => assert !f.tag.is_empty(),
+    }
+    check_outcome(try hook_set_in_text(set, .Some(text.clone())))
+    check_outcome(try without_hook_set(set, text))
+    let _ = unreadable_hooks(text)
+}
+
+test "hookfile: any text is a settings file of any agent or refused" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = [
+        "", "{}", "{ // c\n \"hooks\": {} }", "\u{FEFF}{}", "{\"hooks\":[]}", "{\"hooks\":{\"Stop\":[{}]}}", "{\"ari\":{\"enabled\":false,\"Stop\":[{\"command\":\"x\"}]}}",
+        "{\"a\":1,\"a\":2}", "\u{0}", "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"x\",\"hooks\":[{\"type\":\"command\",\"command\":\"y\"}]}]}}",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    for (_, agent) in HOOK_AGENTS {
+        let set = project_hooks(adapter_of(agent))
+        check_hook_text(set, text)?
+    }
+}

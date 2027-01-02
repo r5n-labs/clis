@@ -105,6 +105,22 @@ test "review: a snapshot is the same commit for the same tree, and no ref names 
     }
 }
 
+test "review: a git diff that is no raw line is refused without trapping" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-copy-diff")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        std.sys.Fs.make_dir_all("$dir/fake")?
+        put("$dir/fake/git", "#!/bin/sh\nprintf '\\303\\251\\0path\\0'\n")?
+        change_mode("$dir/fake/git", 0o755)?
+        let env = fixture_env(dir, [("PATH", "$dir/fake")])?
+        provide { std.sys.Env.Fixed(env) } {
+            let refused_fault = refused(try copy_changes(GitRunner {}, dir, "base", "snapshot"))
+            assert refused_fault.tag == ERROR_TAG && refused_fault.message.starts_with("git diff --raw wrote a line that ari cannot read")
+        }
+    }
+}
+
 test "review: a name that is not UTF-8 stops the copy" {
     provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let t = std.r#test.TempDir.with_prefix("ariadne-copy-name")?

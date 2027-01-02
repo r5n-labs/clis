@@ -176,3 +176,69 @@ test "review: the prompt lists the candidates of argus as in TypeScript" {
         close_recording(r)?
     }
 }
+
+priv fn check_argus_text(text: str, changed: Set<str>, offered: Map<str, str>) {
+    match read_argus_output(text, changed) {
+        .Invalid => {},
+        .Report(_) => {},
+        .Failure(message) => assert !message.contains("\n"),
+    }
+    let parsed = try parse_js(text)
+    check_json_outcome(parsed.clone())
+    match parsed {
+        .Ok(v) => {
+            let read = read_answers(.Some(v), offered)
+            assert read.warnings.all({ warning => warning.starts_with(ARGUS_WARNING_PREFIX) })
+        },
+        .Err(_) => {},
+    }
+}
+
+priv fn check_argus_import_text(text: str) {
+    match read_import_result(text) {
+        .Imported(_) => {},
+        .Rejected(message) => assert !message.is_empty(),
+        .Unread => {},
+    }
+    let parsed = try parse_js(text)
+    check_json_outcome(parsed.clone())
+    match parsed {
+        .Ok(value) => check_validation_outcome(try read_verdict_template(value)),
+        .Err(_) => {},
+    }
+}
+
+test "review: any argus answer text is an import answer or a template or refused" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = [
+        "", "{}", "[]", "{\"imported\":0}", "{\"imported\":1}", "{\"error\":{\"message\":\"x\"}}", "{\"error\":{\"message\":\"\\ud800\"}}",
+        "{\"snapshotId\":\"s\",\"reviewer\":{\"promptVersion\":\"3\"},\"verdicts\":[]}", "${repeated("{", 200)}${repeated("}", 200)}", "\u{FEFF}{}",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_argus_import_text(text)
+}
+
+test "review: any text is an argus answer without trapping" (seed: u64, mut t: std.Tape) {
+    let changed: Set<str> = Set.new()
+    let _ = changed.insert("src/a.ts")
+    let offered: Map<str, str> = Map.new()
+    offered.insert("aaaaaaaa", "whole")
+    let seeds: [str; 10] = [
+        "", "{}", "[]", "{\"results\":[],\"root\":\"/r\"}", "{\"error\":{\"message\":\"x\"}}", "\u{FEFF}{}", "\u{0}", "{\"results\":[{\"evaluation\":null}]}",
+        "${repeated("{", 200)}${repeated("}", 200)}", "{\"error\":{\"message\":\"\\ud800\"}}",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let limit = 3 + t.pick(100)
+    let flat = single_line(text.clone(), limit)
+    assert utf16_len(flat) <= limit && !flat.contains("\n")
+    check_argus_text(text, changed, offered)
+}

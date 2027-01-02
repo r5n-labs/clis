@@ -198,3 +198,18 @@ test "shell: long and deep command lines are read to their end" {
     assert last.len() == 10_001 && last[10_000].words == ["rm", "x"]
     for word in [repeated("{a,b}", 10_000), repeated("{", 30_000), repeated("{1..1}", 30_000), "${repeated("{", 30_000)}${repeated("}", 30_000)}", "${repeated("{a,", 10_000)}${repeated("}", 10_000)}"] { assert shell_brace_words(word).len() == 1 }
 }
+
+test "shell: any text is a command line without trapping" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 12] = [
+        "", "'", "\"", "\\", "`", "$(", "$((", "<<EOF", "<<'EOF'\n", "((a", "cat <<EOF\nbody\nEOF\n", "\u{0}",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(120)),
+        1 => t.utf8(120),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let flat = shell_commands(text.clone())
+    assert flat.len() <= text.len() + 1
+    check_outcome(provide { std.sys.Clock.Fixed, Interrupts.Unheard } { try shell_every_command(text) })
+}

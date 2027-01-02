@@ -87,6 +87,28 @@ priv fn optional_json(text: Option<str>) -> std.json.Value {
     if text is .Some(found) { clikit.str_json(found) } else { .Null }
 }
 
+test "git: an output of cat-file --batch that ends early or names too many bytes is refused" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-cat-file")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        let .Some(real) = absolute_program("git") else { fail plain_fault("There is no git") }
+        std.sys.Fs.make_dir_all("$dir/bin")?
+        let env = fixture_env(dir, [("PATH", "$dir/bin:${std.sys.Env.var("PATH") ?? ""}")])?
+        provide { std.sys.Env.Fixed(env) } {
+            for (answer, objects) in [
+                ("0000000000000000000000000000000000000000 blob 1\\na", ["a", "b"]),
+                ("0000000000000000000000000000000000000000 blob 18446744073709551615\\n", ["a", "b"]),
+            ] {
+                put("$dir/bin/git", "#!/bin/sh\nfor a in \"$$@\"; do case \"$$a\" in --batch) printf '$answer'; exit 0 ;; esac; done\nexec '$real' \"$$@\"\n")?
+                change_mode("$dir/bin/git", 0o755)?
+                let read = refused(try read_blobs(dir, objects.to_vec()))
+                assert read.tag == ERROR_TAG && read.message.starts_with("git cat-file --batch could not read ")
+            }
+        }
+    }
+}
+
 /// The sorted members of an object as pairs.
 priv fn entries_json(members: [(str, std.json.Value)]) -> std.json.Value {
     let out: Vec<std.json.Value> = []

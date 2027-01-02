@@ -82,3 +82,44 @@ test "echo: generated texts give away of generated entries what they do in TypeS
 priv fn empty_case() -> EchoCase {
     EchoCase { entries: [], committed: [], own: .None, text: "", before: .None }
 }
+
+priv fn check_echo_text(index: LocalIndex, text: str) {
+    let found = find_local(text, index, .None)
+    let redacted = redact_found(found)
+    assert !redacted.is_empty() || text.is_empty()
+    let folded = folded_text(text)
+    assert folded.split("\n").len() == text.split("\n").len()
+}
+
+test "echo: any text is compared with local entries without trapping" (seed: u64, mut t: std.Tape) {
+    let entries: [LocalSource; 2] = [
+        LocalSource { id: "local:0123456789ab", text: "The build cache answers on cache9.corp.internal port 6432" },
+        LocalSource { id: "local:ffffffffffff", text: "The staging database stands at db7.corp.internal" },
+    ]
+    let seeds: [str; 8] = ["", "cache9.corp.internal", "local:0123456789ab", "LOCAL:0123456789AB", "\u{0}", "\u{FEFF}", "a\r\nb", "db7.corp.internal"]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let words = words_of(text.clone())
+    assert words.all({ word => !word.is_empty() })
+    if seed != 0 { return }
+    let p = echo_patterns()
+    let index = match (try local_index(p, entries.to_vec(), [])) {
+        .Ok(own) => own,
+        .Err(f) => { assert !f.tag.is_empty(); return },
+    }
+    let samples: Vec<str> = [text.clone()]
+    for sample in seeds { samples.push(sample.clone()) }
+    for i in 0..1 {
+        samples.push(match i % 4 {
+            0 => std.text.from_utf8_lossy(t.bytes(100)),
+            1 => t.utf8(100),
+            2 => seeds[t.pick(seeds.len)].clone(),
+            _ => if i % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+        })
+    }
+    for sample in samples { check_echo_text(index, sample) }
+}

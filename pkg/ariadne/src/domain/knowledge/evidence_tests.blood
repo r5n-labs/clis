@@ -55,3 +55,27 @@ test "knowledge: a task has one mark for an entry, and marks are no uses" {
     assert marks == MarkCount { helped: 1, misled: 2 } && misleads(marks) && !is_marked(marks_of(counts, "other"))
     assert compare_marks(marks, MarkCount {}) == .Less && compare_marks(MarkCount { helped: 3, misled: 1 }, MarkCount { helped: 1 }) == .Greater && compare_marks(MarkCount { helped: 1, misled: 1 }, MarkCount {}) == .Equal
 }
+
+priv fn check_evidence_text(text: str, shown: Evidence, bytes: [u8]) {
+    if read_place(text) is .Some(place) { assert !place.path.is_empty() }
+    if read_evidence(text) is .Some(evidence) { assert !evidence.place.path.is_empty() && evidence.digest.len() == FIRST_LINE_DIGITS + LINES_DIGITS }
+    assert evidence_in([text.clone()]).len() <= 1
+    assert origins_in([text.clone()]).len() <= 1
+    let _ = still_holds(shown, bytes)
+}
+
+test "knowledge: any text is a place, an evidence or a source without trapping" (seed: u64, mut t: std.Tape) {
+    let valid = "file:a.ts:3-5@${repeated("0", 24)}"
+    let shown = read_evidence(valid) ?? Evidence { place: EvidencePlace { path: "a.ts", lines: .Some((3, 5)) }, digest: repeated("0", 24) }
+    let seeds: [str; 8] = [
+        "", "file:a.ts@${repeated("0", 24)}", "file:a.ts:1-2@${repeated("f", 24)}", valid.clone(), "\u{0}", "\u{FEFF}$valid", "a.ts:0", "a:b:7",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let bytes = if t.bool() { t.bytes(120) } else { std.bytes.of_str(t.utf8(120)) }
+    check_evidence_text(text, shown, bytes)
+}

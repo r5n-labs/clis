@@ -105,3 +105,19 @@ test "uninstall: one member of a JSON file goes, and every other byte stays as T
         close_recording(r)?
     }
 }
+
+test "update: one member of any JSON object changes or is refused" (seed: u64, mut t: std.Tape) {
+    let keys: [str; 7] = ["updates", "a", "b", "0", "10", "ż", ""]
+    let text = if seed % 2 == 0 { tape_json_text(mut t, 3) } else { t.utf8(60) }
+    let parsed = try parse_js(text)
+    check_json_outcome(parsed.clone())
+    match parsed {
+        .Ok(v) if v is .Object { .. } => {
+            let key = keys[t.pick(keys.len)].clone()
+            let value = t.utf8(20)
+            let _ = try with_text_member(text, key, value)
+            let _ = try without_text_member(text, key)
+        },
+        _ => {},
+    }
+}

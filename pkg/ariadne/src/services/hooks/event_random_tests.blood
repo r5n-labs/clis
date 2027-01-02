@@ -88,3 +88,59 @@ test "event: thrown events of all agents are answered as in TypeScript" {
         close_recording(r)?
     }
 }
+
+test "event: any payload is answered for every agent and event without trapping" (seed: u64, mut t: std.Tape) {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let dir = std.r#test.TempDir.with_prefix("ariadne-event-fuzz")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let home = real_path(dir.path())?
+        provide { std.sys.Env.Fixed(fixture_env(home, [("ARI_UPDATE_CHECK", "0")])?) } {
+            require_own_home(home)?
+            std.sys.Fs.make_dir_all("$home/work")?
+            let cwd = "$home/work".replace("$home", home)
+            let seeds: [str; 10] = [
+                "", "{}", "[]", "null", "{\"cwd\":${js_string(cwd)},\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"}}",
+                "{\"cwd\":${js_string(cwd)},\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"a.ts\"}}", "{\"toolArgs\":\"{\\\"command\\\":\\\"ls\\\"}\"}",
+                "{\"toolCall\":{\"name\":\"run_command\",\"args\":{\"CommandLine\":\"ls\",\"Path\":\"a\"}}}", "\u{FEFF}{}", "${repeated("{", 200)}${repeated("}", 200)}",
+            ]
+            let payload = match t.pick(4) {
+                0 => std.text.from_utf8_lossy(t.bytes(120)),
+                1 => t.utf8(120),
+                2 => seeds[t.pick(seeds.len)].clone(),
+                _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+            }
+            let (agent, event) = (picked_agent(mut t), picked_event(mut t))
+            let asked = HookQuestion { agent: agent.clone(), event: event.clone(), payload, cwd: cwd.clone() }
+            let _ = try respond_to_hook(asked)
+        }
+    }
+}
+
+priv fn picked_agent(mut t: std.Tape) -> str {
+    HOOK_AGENTS[t.pick(HOOK_AGENTS.len)].0.clone()
+}
+
+priv fn picked_event(mut t: std.Tape) -> str {
+    HOOK_EVENTS[t.pick(HOOK_EVENTS.len)].0.clone()
+}
+
+test "event: every agent and every event answers its payload or refuses it" {
+    provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {
+        let dir = std.r#test.TempDir.with_prefix("ariadne-event-all")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        let home = real_path(dir.path())?
+        provide { std.sys.Env.Fixed(fixture_env(home, [("ARI_UPDATE_CHECK", "0")])?) } {
+            require_own_home(home)?
+            std.sys.Fs.make_dir_all("$home/work")?
+            let cwd = "$home/work".replace("$home", home)
+            let payloads: [str; 1] = ["{\"cwd\":${js_string(cwd)},\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"}}"]
+            for (agent, _) in HOOK_AGENTS {
+                for (event, _) in HOOK_EVENTS {
+                    for payload in payloads {
+                        let _ = try respond_to_hook(HookQuestion { agent: agent.clone(), event: event.clone(), payload: payload.clone(), cwd: cwd.clone() })
+                    }
+                }
+            }
+        }
+    }
+}

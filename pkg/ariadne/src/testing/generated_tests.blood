@@ -1,5 +1,23 @@
 namespace ariadne
 
+/// A JSON text of at most `depth` levels, drawn from `t` for the property tests.
+priv fn tape_json_text(mut t: std.Tape, depth: u64) -> str {
+    let scalars: [str; 22] = [
+        "0", "-0", "1.0", "0.1", "-2.5", "1e21", "5e-7", "1e2", "9007199254740993", "5e-324", "1e400", "18446744073709551616", "-9223372036854775809",
+        "true", "false", "null", "\"\"", "\"a\"", "\"\\\"\\\\\\b\\f\\n\\r\\t\\u0001\\u007f\\u2028\"", "\"é\"", "\"\\ud83e\\udd8a\"", "\"\\ud800\"",
+    ]
+    let keys: [str; 10] = ["a", "b", "B", "_", "", "0", "1", "10", "ż", "__proto__"]
+    if depth == 0 || t.pick(3) == 0 { return scalars[t.pick(scalars.len)].clone() }
+    let parts: Vec<str> = []
+    let is_list = t.pick(3) == 0
+    for _ in 0..t.pick(6) {
+        let own = tape_json_text(mut t, depth - 1)
+        parts.push(if is_list { own } else { "${js_string(keys[t.pick(keys.len)])}:$own" })
+    }
+    let inside = std.text.join(parts, if t.bool() { "," } else { " ,\n" })
+    if is_list { "[$inside]" } else { "{$inside}" }
+}
+
 /// Up to `most` of `pieces`, one after the other.
 priv fn thrown(mut g: std.rand.Rng, pieces: [str], most: u64) -> str {
     let out = ""

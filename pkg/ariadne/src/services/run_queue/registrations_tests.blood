@@ -1,0 +1,9 @@
+namespace ariadne
+
+test "queue: any output of git worktree list is read without trapping" (seed: u64, mut t: std.Tape) {
+    let pieces: [str; 10] = ["", "\0", "worktree /a", "worktree /b", "HEAD 0000", "branch refs/heads/main", "locked", "locked reason", "prunable", "bare"]
+    let listed = ""
+    for _ in 0..t.pick(8) { listed.push(pieces[t.pick(pieces.len)]) }
+    let registrations = parse_registrations(listed)
+    assert registrations.all({ one => one.path.len() <= listed.len() })
+}

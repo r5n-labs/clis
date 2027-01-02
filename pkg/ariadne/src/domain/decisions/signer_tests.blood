@@ -234,3 +234,31 @@ test "signer: a pattern made to slow a matcher down is decided at once" {
     assert !signer_principal_matches(slow, repeated("a", 1000))
     assert signer_principal_matches("$slow,*", repeated("a", 1000))
 }
+
+test "signer: any text is a key, a line or a change without trapping" (seed: u64, mut t: std.Tape) {
+    let key = SIGNER_KEYS[0].clone()
+    let seeds: [str; 10] = [
+        "", "#", "ice@example.test $key", "\"a b\" cert-authority,valid-after=\"20200101\" $key laptop", "ice@example.test valid-after=\"$key\"", "\u{FEFF}ice $key", "\u{0}", "ice@example.test namespaces=\"a\\\"b\" $key",
+        "ice@example.test ${repeated("*a", 50)}*b", "ice@example.test valid-before=\"99991231235960Z\" $key",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let other = t.utf8(60)
+    if signer_key(text.clone()) is .Some(found) { assert !found.key.is_empty() && !found.key_type.is_empty() }
+    assert signer_fingerprint(text.clone()).starts_with(FINGERPRINT_PREFIX)
+    let _ = signer_line(text.clone())
+    let listing = if t.bool() {
+        signer_listing(text.clone(), t.utf8(20), key, t.uint_span(0, 1_000_000_000_000))
+    } else {
+        signer_listing(text.clone(), t.utf8(20), t.utf8(20), t.uint_span(0, 1_000_000_000_000))
+    }
+    assert listing is .Listed || listing is .Unlisted(_)
+    let _ = signer_lists_principal(text.clone(), t.utf8(20))
+    let _ = signer_unreadable_line(text.clone())
+    let changes = signer_changes(text, other)
+    assert changes.all({ change => !change.is_empty() })
+}

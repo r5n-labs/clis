@@ -99,8 +99,10 @@ priv fn copy_changes(git: GitRunner, directory: str, base: str, snapshot: str) -
     let fields = split_nul(raw.stdout)
     let out: Vec<CopyChange> = []
     for i in 0..fields.len() / 2 {
-        let words = fields[i * 2][1..].clone().split(" ")
-        if words.len() < 4 { fail plain_fault("git diff --raw wrote a line that ari cannot read: ${fields[i * 2]}") }
+        let line = fields[i * 2]
+        if !line.starts_with(":") { fail plain_fault("git diff --raw wrote a line that ari cannot read: $line") }
+        let words = line[1..].clone().split(" ")
+        if words.len() < 4 { fail plain_fault("git diff --raw wrote a line that ari cannot read: $line") }
         out.push(CopyChange { path: fields[i * 2 + 1].clone(), base: ChangeSide { mode: words[0].clone(), oid: words[2].clone() }, snapshot: ChangeSide { mode: words[1].clone(), oid: words[3].clone() } })
     }
     out

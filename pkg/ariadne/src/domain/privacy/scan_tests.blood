@@ -214,3 +214,51 @@ test "privacy: a message names each kind in words, and knows its own words again
         close_recording(r)?
     }
 }
+
+priv fn check_privacy_text(text: str) {
+    let folded = folded_line(text)
+    assert folded.split("\n").len() == text.split("\n").len()
+    let without = without_key_blocks(text)
+    assert without.split("\n").len() <= folded.split("\n").len() + 1
+}
+
+priv fn check_privacy_scan(p: PrivacyPatterns, text: str) {
+    match (try scan_privacy(p, text, .Import)) {
+        .Ok(flags) => { for flag in flags { assert flag.line >= 1 } },
+        .Err(f) => assert !f.tag.is_empty(),
+    }
+    match (try scan_privacy(p, text, .Commit)) {
+        .Ok(flags) => { for flag in flags { assert flag.line >= 1 } },
+        .Err(f) => assert !f.tag.is_empty(),
+    }
+    match (try redact_private(p, text)) {
+        .Ok(redacted) => assert !redacted.is_empty() || text.is_empty(),
+        .Err(f) => assert !f.tag.is_empty(),
+    }
+}
+
+test "privacy: any text is scanned and redacted to a value or a fault" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = [
+        "", "\u{0}", "\u{FEFF}", "a\r\nb", "x@y.z", "127.0.0.1", "AKIAIOSFODNN7EXAMPLE", "-----BEGIN PRIVATE KEY-----\n", "a\n\u{2028}b", "secret@example.test",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_privacy_text(text.clone())
+    if seed != 0 { return }
+    let p = privacy_patterns()
+    let samples: Vec<str> = [text.clone()]
+    for sample in seeds { samples.push(sample.clone()) }
+    for i in 0..1 {
+        samples.push(match i % 4 {
+            0 => std.text.from_utf8_lossy(t.bytes(100)),
+            1 => t.utf8(100),
+            2 => seeds[t.pick(seeds.len)].clone(),
+            _ => if i % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+        })
+    }
+    for sample in samples { check_privacy_scan(p, sample) }
+}

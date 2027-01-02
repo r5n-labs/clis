@@ -61,6 +61,34 @@ priv fn lock_line(members: str) -> str {
     "[\"work\",\"put\",\".git/ari/run/lock.json\",{\"version\":1,\"run\":\"old\",$LOCK_CLAIM,$members}]"
 }
 
+test "lease: any bytes of a lease or a run lock are read to a value or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let paths = run_paths_under("/root", "/root")
+        std.sys.Fs.make_dir_all(paths.tasks)?
+        std.sys.Fs.make_dir_all(paths.reports)?
+        std.sys.Fs.make_dir_all(dir_name(paths.lock))?
+        std.sys.Fs.make_dir_all(dir_name(paths.branch))?
+        let seeds: [Vec<u8>; 8] = [
+            [], [195], [239, 187, 191, 123, 125], [0], std.bytes.of_str("{}"), std.bytes.of_str(FULL_LEASE.replace("<dir>", "/root")),
+            std.bytes.of_str(BARE_LEASE), std.bytes.of_str("{\"version\":1,\"run\":\"r\",\"pid\":1,\"host\":\"h\",\"processSpace\":null,\"start\":null,\"root\":\"\",\"branch\":\"\",\"startedAt\":\"\"}"),
+        ]
+        let bytes = match t.pick(3) {
+            0 => t.bytes(160),
+            1 => std.bytes.of_str(t.utf8(160)),
+            _ => seeds[t.pick(seeds.len)].clone(),
+        }
+        std.sys.Fs.write(lease_path(paths, "a"), bytes)?
+        std.sys.Fs.write(paths.lock, bytes)?
+        std.sys.Fs.write(paths.branch, bytes)?
+        std.sys.Fs.write(run_report_path(paths, "20260101-000000-000"), bytes)?
+        check_outcome(try read_lease(paths, "a"))
+        check_outcome(try read_run_lock(paths))
+        check_outcome(try read_branch_file(paths))
+        check_outcome(try newest_report(paths))
+        let _ = parse_worker_result(std.text.from_utf8_lossy(bytes.view_of()))
+    }
+}
+
 test "lease: one run at a time has the lock, and only a dead one loses it, as in TypeScript" {
     provide { std.sys.Host, clikit.Console.Live, clikit.Sys.Live, FileMode.Live, Groups.Live, Interrupts.Unheard } {
         let take = "[\"work\",\"takeRunLock\",{\"run\":\"new\",\"pid\":\"<pid>\",\"start\":\"<start>\",$LOCK_CLAIM}]"

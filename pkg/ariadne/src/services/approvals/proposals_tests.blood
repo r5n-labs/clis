@@ -213,6 +213,27 @@ test "approvals-proposals: files of proposals are written, skipped, withdrawn an
     }
 }
 
+test "approvals-proposals: any JSON value is a proposal or refused" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("{", 200)}${repeated("}", 200)}"
+    let seeds: [str; 8] = [
+        "{}", "[]", "null", ANSWER_PROPOSAL.clone(), CONTRACT_PROPOSAL.clone(), deep,
+        "{\"answer\":\"x\",\"author\":\"agent\",\"basis\":{\"historyLength\":18446744073709551616,\"lastEventAt\":null},\"kind\":\"answer\",\"proposedAt\":\"t\",\"task\":\"a\",\"v\":1,\"worktree\":\"/w\"}",
+        "{\"answer\":\"\\ud800\",\"author\":\"agent\",\"basis\":{\"historyLength\":0,\"lastEventAt\":null},\"kind\":\"answer\",\"proposedAt\":\"t\",\"task\":\"a\",\"v\":1,\"worktree\":\"/w\"}",
+    ]
+    let text = match t.pick(4) {
+        0 => tape_json_text(mut t, 4),
+        1 => std.text.from_utf8_lossy(t.bytes(120)),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let parsed = try parse_js(text)
+    check_json_outcome(parsed.clone())
+    match parsed {
+        .Ok(v) => check_validation_outcome(try parse_decision_proposal(v)),
+        .Err(_) => {},
+    }
+}
+
 /// TypeScript dies at the signal. A warning in its place would let the next decision of a batch go on.
 test "approvals-proposals: a signal while a proposal is settled is a signal, and no warning" {
     provide { std.os.Libc, std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard, LocalWarnings.Once, clikit.Console.Live, clikit.Sys.Live, Progress.Quiet } {

@@ -196,3 +196,51 @@ test "settings: a file that already has its text is not written again" {
         assert std.sys.Fs.stat(path)?.inode != before
     }
 }
+
+test "settings: any bytes of a settings file are read to a value or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/root/files")?
+        let seeds: [Vec<u8>; 10] = [
+            [], [195], [226, 130], [0], [239, 187, 191, 123, 125], std.bytes.of_str("{}\r\n"), std.bytes.of_str("{ // c\r\n \"a\": 1 }\r\n"),
+            std.bytes.of_str("{\"a\":18446744073709551616}"), std.bytes.of_str("{\"a\":1,\"a\":2}"), std.bytes.of_str("["),
+        ]
+        let bytes = match t.pick(3) {
+            0 => t.bytes(100),
+            1 => std.bytes.of_str(t.utf8(100)),
+            _ => seeds[t.pick(seeds.len)].clone(),
+        }
+        std.sys.Fs.write("/root/files/s.json", bytes)?
+        check_outcome(try settings_text("/root", "files/s.json"))
+        check_outcome(try read_json_object("/root", "files/s.json"))
+    }
+}
+
+priv layer FileMode.ForSettingsTest: FileMode {
+    fn set(fd: std.os.BorrowedFd, mode: u32) fails { std.sys.IoError } {}
+}
+
+test "settings: what write_json_object writes reads back the same" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs, FileMode.ForSettingsTest, std.sys.Process.Test, std.sys.Random.Fixed } {
+        let root = "/root"
+        std.sys.Fs.make_dir_all(join_path(root, "files"))?
+        let members: Vec<(str, std.json.Value)> = []
+        let used: Set<str> = Set.new()
+        for _ in 0..t.pick(5) {
+            let key = if seed % 2 == 0 { ["updates", "a", "b", "10", ""][t.pick(5)].clone() } else { t.utf8(12) }
+            if used.contains(key) { continue }
+            let _ = used.insert(key.clone())
+            let value = if t.bool() { clikit.str_json(t.utf8(20)) } else { count_json(t.pick(1000)) }
+            members.push((key, value))
+        }
+        let value = js_object(members)
+        let file = "files/s-0.json"
+        let _ = try write_json_object(root, file, value)
+        let read = try read_json_object(root, file)
+        match read {
+            .Ok(.Some(own)) => assert compact_json(own) == compact_json(value),
+            .Ok(.None) => assert false,
+            .Err(_) => {},
+        }
+        let _ = try write_json_object(root, file, value)
+    }
+}
