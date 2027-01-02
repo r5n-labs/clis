@@ -22,6 +22,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. What more than one package ne
 - `contract.sh <cli>` writes `pkg/<cli>/contract.json` from the built program's `--help --json`, the one way in which it starts the program, and from the `_tag` values in the CLI's and `clikit`'s sources; `--check` prints each `added`, `removed` or `changed` difference and fails when the file is not current; `--against <git-ref>` classifies the change since that ref, exits 1 for `breaking`, and treats a removed command that became a retired path as `compatible`. It needs the built program from `sh scripts/test.sh <cli>` and jq.
 - `pack-stand-ins.sh <directory>` packs all packages of all CLIs with stand-in programs, and `install-test.sh <directory>` installs them and starts every command. Neither needs a toolchain of Blood.
 - `stand-ins.sh`: the synthetic ELF header and the C stand-in source that `pack-stand-ins.sh`, `npm-fixture.sh` and the packaging tests source.
+- `perf.sh <before> <after> [<cli>]` compares two directories of the five programs on start-up and one workload each, with fixtures generated below a temporary directory, and prints the median time and peak memory in one table. The runs of the two alternate. It decides nothing, and CI does not run it: the times of a shared machine are noise.
 - `npm-fixture.sh`, `registry.js` and `at-terminal.sh`: for tests that install packages. An npm with a home of its own, a registry on the loopback address that serves a directory of tarballs, and a terminal that types an answer.
 
 `.github/actions/setup` is `npm ci` for CI, repeated when it hangs.
@@ -34,6 +35,7 @@ The root [`AGENTS.md`](../AGENTS.md) applies here. What more than one package ne
 |------|--------|
 | `release-units`, `file-size`, `ci-passed`, `cancel-waiting-releases` | the programs above |
 | `contract` | `contract.sh` with a stand-in program: writing and checking the file, added and removed options, a command moved to a retired path, a changed alias, and a removed tag |
+| `perf` | `perf.sh`'s table, fixtures, temporary home and refusals, with stand-in programs |
 | `ci-workflow`, `release-workflow`, `ariadne-verify` | triggers, rights, order and pins of the workflows, and the scripts of their steps, which run in a fixture as GitHub runs them |
 | `blood-installer` | `install-blood.sh` with a stand-in for `curl` |
 | `packaging` | the launchers, manifests, versions and schema addresses of the five CLIs, the digests of the generated tables of ariadne, and that ariadne waits and writes through its `platform/` |
