@@ -360,3 +360,28 @@ priv fn old_git(dir: str) needs { std.sys.Env, std.sys.Fs, FileMode } fails { cl
     put(program, "#!/bin/sh\nfor argument in \"$$@\"; do last=$$argument; done\n[ \"$$last\" != version ] || { echo 'git version 2.35.1'; exit 0; }\nexec '$real' \"$$@\"\n")?
     change_mode(program, 0o755)?
 }
+
+test "verify: a git whose version begins beyond ASCII is refused as old, not trapping" {
+    provide { std.sys.Host, FileMode.Live, Groups.Live, Interrupts.Unheard } {
+        let t = std.r#test.TempDir.with_prefix("ariadne-strange-git")?
+        defer std.r#test.TempDir.close_quiet(move t)
+        let dir = real_path(t.path())?
+        std.sys.Fs.make_dir_all("$dir/bin")?
+        put("$dir/bin/git", "#!/bin/sh\nprintf 'git version é1.2\\n'\n")?
+        change_mode("$dir/bin/git", 0o755)?
+        let env = fixture_env(dir, [("PATH", "$dir/bin")])?
+        provide { std.sys.Env.Fixed(env) } {
+            let support = remerge_support(dir)?
+            assert !support.supported && support.version == "é1.2"
+        }
+    }
+}
+
+test "verify: any tokens of a git log become paths or are refused" (seed: u64, mut t: std.Tape) {
+    let pieces: [str; 12] = [
+        "", "\n", " ", ":", "0", "a", ":100644 100644 a b M", "path", "é", "🦊", "\n0000000000000000000000000000000000000000 0000000000000000000000000000000000000001", "\0",
+    ]
+    let tokens: Vec<str> = []
+    for _ in 0..t.pick(8) { tokens.push(pieces[t.pick(pieces.len)].clone()) }
+    check_outcome(try parsed_log(tokens, "git log"))
+}

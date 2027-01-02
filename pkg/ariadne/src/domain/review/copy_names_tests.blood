@@ -105,6 +105,18 @@ test "review: a manifest that Blood cannot hold counts as changed" {
     assert !manifest_launches(manifest_in(whole), manifest_in(whole))
 }
 
+test "review: any text imports paths without trapping" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = ["", "@a", "@\\", "@\\ ", "`@a`", "```\n@a\n```", "```\n@a", "@a\\u{2028}b", "@#", "@a\0b"]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let paths = imported_paths(text)
+    assert paths.all({ path => !path.is_empty() && !path.contains("\0") && !path.starts_with("/") })
+}
+
 priv fn side_json(mode: str, text: str) -> std.json.Value {
     members_json([("mode", clikit.str_json(mode)), ("text", clikit.str_json(text))])
 }

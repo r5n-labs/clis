@@ -110,3 +110,24 @@ test "markdown: the lines that changed are the ones TypeScript shows" {
         close_recording(r)?
     }
 }
+
+test "markdown: any text has sections and changed lines without trapping" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = ["", "# T", "## A\n<!--", "## A\n```\n## B\n", "\u{FEFF}## A\r\n", "\u{0}", "## A\u{2028}B", "## A\n\u{2029}", "````", "<!-- -->"]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let other = if t.bool() { t.utf8(100) } else { text.clone() }
+    let sections = read_sections(text.clone())
+    assert sections.sections.len() <= text.split("\n").len()
+    assert diff_lines(text.clone(), text.clone()).is_empty()
+    let clean = without_local_ids(text.clone())
+    assert without_local_ids(clean.clone()) == clean
+    assert !code_span(text.clone()).is_empty()
+    assert !fenced(text.clone()).is_empty()
+    assert !item_text(text.clone(), "note", ITEM_MARGIN).is_empty()
+    assert !quoted(text, ITEM_MARGIN).is_empty()
+    assert !diff_lines(text, other).is_empty() || text == other
+}

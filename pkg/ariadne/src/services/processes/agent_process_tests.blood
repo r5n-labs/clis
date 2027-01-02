@@ -60,6 +60,12 @@ priv fn argv_line(config: AriConfig, request: AgentRequest, prompt: str) -> str 
     }
 }
 
+test "agent: a command part of any text keeps its characters when the prompt and model go in" {
+    let config = parse_config(parse_js(r#"{"agents":{"u":{"command":["żółć","{prompt}é","é{model}é"],"model":"m","roles":["task"]}}}"#)?)?
+    let agent = select_agent(config, AgentRequest { agent: .Some("u"), role: .Task })?
+    assert agent_argv(agent, "Do it")? == ["żółć", "Do ité", "émé"]
+}
+
 test "agent: the choice of an agent and its command are those of TypeScript" {
     provide { std.sys.Host } {
         let r = recording("agent-argvs")?

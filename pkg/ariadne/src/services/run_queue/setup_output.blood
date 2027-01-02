@@ -23,8 +23,7 @@ priv fn restore_setup_output(worktree: str, before: [str]) -> Option<str> needs 
 }
 
 priv fn restore_entry(worktree: str, entry: str) needs { Programs } fails { clikit.Fault } {
-    if entry.len() < STATUS_PATH_OFFSET { return }
-    let (code, path) = (entry[..STATUS_PATH_OFFSET - 1].clone(), entry[STATUS_PATH_OFFSET..].clone())
+    let (code, path) = status_parts(entry)?
     if !is_safe_path(worktree, path)? { return }
     if code == UNTRACKED_STATUS { return remove_plain_file(join_path(worktree, path))? }
     if UNSTAGED_STATUSES.any({ own => own == code }) { let _ = task_git(worktree, ["checkout", "--quiet", "--", ":(literal)$path"], GitOptions {})? }

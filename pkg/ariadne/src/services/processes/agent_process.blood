@@ -101,9 +101,10 @@ priv fn with_places_filled(part: str, prompt: str, model: str) -> str {
             out.push(model)
             at += MODEL_PLACEHOLDER.len()
         } else {
-            let next = rest[1..].find("{") ?? rest.len() - 1
-            out.push(rest[..next + 1])
-            at += next + 1
+            let from = char_at(rest, 0).1
+            let next = rest.find_from("{", from) ?? rest.len()
+            out.push(rest[..next])
+            at += next
         }
     }
     out

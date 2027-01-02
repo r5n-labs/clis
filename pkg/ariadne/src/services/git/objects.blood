@@ -59,12 +59,14 @@ priv fn read_blobs_with(cwd: str, objects: [str], vars: [(str, Option<str>)]) ->
     let bytes = written.view_of()
     let at: u64 = 0
     for object in objects {
+        if at > bytes.len() { fail plain_fault("git cat-file --batch could not read $object in $cwd") }
         let end = at
         while end < bytes.len() && bytes[end] != NEWLINE { end += 1 }
         let header = decoded(bytes[at..end]).split(" ")
         let start = end + 1
-        let length: u64 = if header.len() == TREE_FIELDS { std.num.parse_u64(header[2]) ?? bytes.len() } else { bytes.len() }
-        if start + length > bytes.len() { fail plain_fault("git cat-file --batch could not read $object in $cwd") }
+        if header.len() != TREE_FIELDS || start > bytes.len() { fail plain_fault("git cat-file --batch could not read $object in $cwd") }
+        let length: u64 = std.num.parse_u64(header[2]) ?? bytes.len()
+        if length > bytes.len() - start { fail plain_fault("git cat-file --batch could not read $object in $cwd") }
         out.push(decoded(bytes[start..start + length]))
         at = start + length + 1
     }

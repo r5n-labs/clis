@@ -111,7 +111,17 @@ priv fn run_setup(context: WorktreeContext, worktree: str) -> Option<str> needs 
 
 /// The paths that git calls changed in `worktree`.
 priv fn changed_paths_of(worktree: str) -> Vec<str> needs { Programs } fails { clikit.Fault } {
-    status_entries(worktree)?.map({ entry => entry[std.num.min(STATUS_PATH_OFFSET, entry.len())..].clone() })
+    let out: Vec<str> = []
+    for entry in status_entries(worktree)? { out.push(status_parts(entry)?.1.clone()) }
+    out
+}
+
+/// The status and path of one entry of `git status --porcelain`.
+priv fn status_parts(entry: str) -> (str, str) fails { clikit.Fault } {
+    if entry.len() < STATUS_PATH_OFFSET || entry.byte(STATUS_PATH_OFFSET - 1) != ' ' {
+        fail plain_fault("git status wrote a line that ari cannot read: ${js_string(entry)}")
+    }
+    (entry[..STATUS_PATH_OFFSET - 1].clone(), entry[STATUS_PATH_OFFSET..].clone())
 }
 
 /// What `git status --porcelain` says, without the old names of what was renamed or copied.

@@ -1,0 +1,37 @@
+namespace ariadne
+
+test "queue: any saved report text is a report or refused" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = [
+        "", "{}", "[]", "null", "{\"version\":1,\"state\":\"finished\",\"tasks\":[]}", "{\"version\":1,\"state\":\"stopped\",\"tasks\":[],\"reason\":\"x\"}",
+        "{\"version\":18446744073709551616}", "${repeated("{", 200)}${repeated("}", 200)}", "{\"tasks\":[{\"id\":\"a\",\"outcome\":\"done\"}]}", "\u{FEFF}{}",
+    ]
+    let text = match t.pick(4) {
+        0 => tape_json_text(mut t, 4),
+        1 => std.text.from_utf8_lossy(t.bytes(120)),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_outcome(try parse_report_text(text, "/x/report.json"))
+}
+
+priv fn check_pass_result(text: str, exit_code: i64) {
+    match read_pass_result(text, exit_code) {
+        .Nothing(code) => assert code == exit_code,
+        .Refused(error) => assert !error.tag.is_empty() && !error.message.is_empty(),
+        .Report(_) => {},
+    }
+}
+
+test "watch: any text of a pass is a result without trapping" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 8] = [
+        "", "{}", "[]", "{\"error\":{\"_tag\":\"X\",\"message\":\"m\"}}", "{\"version\":1,\"state\":\"finished\",\"tasks\":[]}",
+        "{\"error\":{\"_tag\":\"X\",\"message\":\"\\ud800\"}}", "${repeated("{", 200)}${repeated("}", 200)}", "\u{FEFF}{}",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(120)),
+        1 => t.utf8(120),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_pass_result(text, t.int_span(-1, 10))
+}

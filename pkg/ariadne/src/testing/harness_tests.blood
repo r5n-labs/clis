@@ -14,6 +14,30 @@ priv fn refused<T>(r: Result<T, clikit.Fault>) -> clikit.Fault {
     }
 }
 
+/// Asserts that a reader ended in a value or a fault with a tag.
+priv fn check_outcome<T>(outcome: Result<T, clikit.Fault>) {
+    match outcome {
+        .Ok(_) => {},
+        .Err(f) => assert !f.tag.is_empty(),
+    }
+}
+
+/// Asserts that a JSON reader ended in a value or a fault that says where.
+priv fn check_json_outcome<T>(outcome: Result<T, std.json.Bad>) {
+    match outcome {
+        .Ok(_) => {},
+        .Err(e) => assert !e.format().is_empty(),
+    }
+}
+
+/// Asserts that a checked value ended in a value or a message.
+priv fn check_validation_outcome<T>(outcome: Result<T, ValidationError>) {
+    match outcome {
+        .Ok(_) => {},
+        .Err(e) => assert !e.message.is_empty(),
+    }
+}
+
 /// The exit code of `status`, or -1 for a process a signal ended.
 priv fn exit_code(status: std.sys.Exit) -> i64 {
     match status {

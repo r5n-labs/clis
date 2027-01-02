@@ -111,3 +111,41 @@ test "json: a document of 128 levels is read and a deeper one is refused" {
     assert parsed_line(deepest) == "ok $deepest"
     assert parsed_line("[$deepest]") == "refused"
 }
+
+test "json: any text parses to a value or is refused" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("[", 200)}${repeated("]", 200)}"
+    let seeds: [str; 16] = [
+        "", " ", "{", "}", "[", "]", "\"", "\\", ":", ",", "\u{FEFF}{}", "\u{0}", "\r\n1\t", "🦊", deep,
+        "{\"a\":1,\"a\":2,\"18446744073709551616\":-9223372036854775809}",
+    ]
+    let text = match t.pick(5) {
+        0 => std.text.from_utf8_lossy(t.bytes(80)),
+        1 => t.utf8(80),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        3 => tape_json_text(mut t, 4),
+        _ => if seed % 2 == 0 { t.ascii(40) } else { t.utf8(40) },
+    }
+    check_json_outcome(try parse_js(text))
+}
+
+test "json: what parse_js writes reads back the same" (seed: u64, mut t: std.Tape) {
+    let text = if seed % 2 == 0 { tape_json_text(mut t, 4) } else { t.utf8(60) }
+    match (try parse_js(text)) {
+        .Ok(v) => {
+            let compact = compact_json(v)
+            let again = parse_js(compact.clone())?
+            assert compact_json(again) == compact
+            let stable = stable_stringify(v)
+            let third = parse_js(stable.clone())?
+            assert stable_stringify(third) == stable
+            assert stable_line(v) == "${compact_json(third)}\n"
+        },
+        .Err(_) => {},
+    }
+    let s = t.utf8(30)
+    let quoted = js_string(s)
+    match (try parse_js(quoted.clone())) {
+        .Ok(read) => assert read == std.json.Value.Str(s.clone()) && js_string(s) == quoted,
+        .Err(_) => assert false,
+    }
+}

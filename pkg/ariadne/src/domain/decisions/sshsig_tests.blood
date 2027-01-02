@@ -270,3 +270,25 @@ test "signer: a signature that ssh-keygen makes with a throwaway key is read who
         close_recording(r)?
     }
 }
+
+priv fn check_signature_text(text: str) {
+    match (try signer_evidence(text)) {
+        .Ok(evidence) => assert !evidence.key_type.is_empty() && !evidence.public_key.is_empty() && !evidence.namespace_name.is_empty() && !evidence.hash_algorithm.is_empty(),
+        .Err(refused) => assert !refused.why.is_empty(),
+    }
+}
+
+test "signer: any text is a signature or refused without trapping" (seed: u64, mut t: std.Tape) {
+    let base = base_signatures()[0].clone()
+    let seeds: [str; 8] = [
+        "", SIGNATURE_BEGIN, "$SIGNATURE_BEGIN\nAAAA\n$SIGNATURE_END", "\u{FEFF}$SIGNATURE_BEGIN\nAAAA\n$SIGNATURE_END", "\u{0}",
+        armoured_signature(base.clone()), armoured_signature([0u8; 40].to_vec()), "${SIGNATURE_BEGIN}\n${std.enc.base64_str(base, .Standard)}\n${SIGNATURE_END}",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(120)),
+        1 => t.utf8(120),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_signature_text(text)
+}

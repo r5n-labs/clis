@@ -68,7 +68,7 @@ priv fn first_version_in(text: str) -> Option<(u64, u64)> {
     while at < text.len() {
         let digits = digit_run(text[at..])
         if digits == 0 {
-            at += 1
+            at += char_at(text, at).1
             continue
         }
         let rest = text[at + digits..]

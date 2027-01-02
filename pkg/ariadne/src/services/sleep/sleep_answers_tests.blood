@@ -56,3 +56,44 @@ priv fn count_of(v: std.json.Value, key: str) -> u64 {
 priv fn assert_same_sleep(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     assert_same_steps(mut r, title, dir, steps, StepQuery { name: "sleep", places: SLEEP_PLACES.to_vec(), sorted: true })?
 }
+
+test "sleep: any JSON value is a proposal or refused" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = [
+        "{}", "[]", "null", "{\"archive\":[]}", "{\"reason\":\"why\"}", "{\"merges\":[{\"replace\":[],\"entry\":{\"kind\":\"fact\",\"text\":\"x\"}}]}",
+        "{\"promotions\":[{\"task\":\"t\",\"notes\":[1],\"entry\":{\"kind\":\"fact\",\"text\":\"x\"}}]}", "${repeated("{", 200)}${repeated("}", 200)}",
+        "{\"archive\":[1]}", "\u{FEFF}{}",
+    ]
+    let text = match t.pick(4) {
+        0 => tape_json_text(mut t, 4),
+        1 => std.text.from_utf8_lossy(t.bytes(120)),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let parsed = try parse_js(text)
+    check_json_outcome(parsed.clone())
+    match parsed {
+        .Ok(value) => check_validation_outcome(try read_proposal(value, 1024)),
+        .Err(_) => {},
+    }
+}
+
+test "sleep: any JSON value is a ledger record or refused" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("{", 200)}${repeated("}", 200)}"
+    let seeds: [str; 8] = [
+        "{}", "[]", "null", "{\"version\":18446744073709551616}", "{\"version\":1,\"kind\":\"pass\",\"id\":\"i\",\"at\":\"t\",\"forced\":false,\"reason\":null,\"proposal\":null,\"pruned\":[],\"archived\":[],\"created\":[],\"promoted\":[]}",
+        deep, "{\"version\":1,\"kind\":\"undo\",\"id\":\"i\",\"at\":\"t\",\"undoes\":\"u\",\"restored\":[],\"removed\":[],\"unpromoted\":[]}",
+        "{\"version\":1,\"kind\":\"apply\",\"id\":\"i\",\"at\":\"t\",\"forced\":false,\"reason\":\"\\ud800\",\"proposal\":null,\"pruned\":[],\"archived\":[],\"created\":[],\"promoted\":[]}",
+    ]
+    let text = match t.pick(4) {
+        0 => tape_json_text(mut t, 4),
+        1 => std.text.from_utf8_lossy(t.bytes(120)),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let parsed = try parse_js(text)
+    check_json_outcome(parsed.clone())
+    match parsed {
+        .Ok(v) => check_outcome(try parse_ledger_record(v, "/x/i.json", "Do this")),
+        .Err(_) => {},
+    }
+}

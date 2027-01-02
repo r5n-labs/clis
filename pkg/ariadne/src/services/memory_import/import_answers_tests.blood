@@ -133,3 +133,65 @@ priv fn auto_memory_json(decision: AutoMemoryDecision) -> std.json.Value {
 priv fn assert_same_imports(mut r: Recording, title: str, dir: str, steps: [std.json.Value]) needs { Guard, Store, UserPlaces } fails { clikit.Fault, std.sys.IoError, std.Malformed, std.json.Bad } {
     assert_same_steps(mut r, title, dir, steps, StepQuery { name: "import", places: IMPORT_PLACES.to_vec(), sorted: true, named: true })?
 }
+
+test "import: any JSON value is a ledger record or refused" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("{", 200)}${repeated("}", 200)}"
+    let seeds: [str; 8] = [
+        "{}", "[]", "null", "{\"version\":18446744073709551616}", "{\"version\":1,\"kind\":\"import\",\"id\":\"i\",\"at\":\"t\",\"directory\":\"d\",\"worktree\":\"w\",\"proposal\":{\"sha256\":\"$HASH_SAMPLE\"},\"reason\":null,\"source\":\"claude\",\"files\":[],\"created\":[]}",
+        deep, "{\"version\":1,\"kind\":\"undo\",\"id\":\"i\",\"at\":\"t\",\"undoes\":\"u\",\"removed\":[],\"reopened\":[]}",
+        "{\"version\":1,\"kind\":\"import\",\"id\":\"i\",\"at\":\"t\",\"directory\":\"d\",\"worktree\":\"w\",\"proposal\":{\"sha256\":\"$HASH_SAMPLE\"},\"reason\":\"\\ud800\",\"source\":\"claude\",\"files\":[],\"created\":[]}",
+    ]
+    let text = match t.pick(4) {
+        0 => tape_json_text(mut t, 4),
+        1 => std.text.from_utf8_lossy(t.bytes(120)),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    let parsed = try parse_js(text)
+    check_json_outcome(parsed.clone())
+    match parsed {
+        .Ok(v) => check_outcome(try parse_import_record(v, "/x/i.json", "Do this")),
+        .Err(_) => {},
+    }
+}
+
+priv fn check_memory_text(raw: [u8]) {
+    let text = std.text.from_utf8_lossy(raw)
+    let (_, body) = split_memory(text.clone())
+    assert body.len() <= text.len()
+    let decoded = uri_decoded(text.clone())
+    assert decoded.len() <= text.len()
+}
+
+test "import: any bytes of a memory directory are scanned to a value or a fault" (seed: u64, mut t: std.Tape) {
+    let seeds: [Vec<u8>; 8] = [
+        [], [195], [239, 187, 191], [0], std.bytes.of_str("---\nname: a\ntype: user\n---\nText\n"),
+        std.bytes.of_str("---\nname: a\nmodified: x\n---\nBody\n"), std.bytes.of_str("# Memory\n- [a](a.md)\n"), std.bytes.of_str("---\n---\n"),
+    ]
+    let bytes = match t.pick(3) {
+        0 => t.bytes(120),
+        1 => std.bytes.of_str(t.utf8(120)),
+        _ => seeds[t.pick(seeds.len)].clone(),
+    }
+    check_memory_text(bytes)
+    if seed != 0 { return }
+    provide { std.sys.MemFs } {
+        let memory = "/memory"
+        std.sys.Fs.make_dir_all(memory)?
+        std.sys.Fs.write("$memory/MEMORY.md", std.bytes.of_str("# Memory\n- [a](a.md)\n- [s0](s0.md)\n"))?
+        for i in 0..seeds.len { std.sys.Fs.write("$memory/s$i.md", seeds[i].clone())? }
+        std.sys.Fs.write("$memory/r0.md", bytes)?
+        for i in 0..1 {
+            let more = match i % 3 {
+                0 => t.bytes(120),
+                1 => std.bytes.of_str(t.utf8(120)),
+                _ => seeds[t.pick(seeds.len)].clone(),
+            }
+            std.sys.Fs.write("$memory/r${i + 1}.md", more)?
+        }
+        match (try scan_memory_directory(memory)) {
+            .Ok(files) => assert !files.is_empty(),
+            .Err(f) => assert !f.tag.is_empty(),
+        }
+    }
+}

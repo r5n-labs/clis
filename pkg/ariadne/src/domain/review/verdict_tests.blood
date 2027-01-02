@@ -75,3 +75,27 @@ test "review: the verdict of a reviewer is read as in TypeScript" {
         close_recording(r)?
     }
 }
+
+priv fn check_verdict_text(text: str) {
+    let keys: [str; 1] = ["candidates"]
+    match parse_verdict(text, []) {
+        .Unread(why) => assert !why.is_empty(),
+        .Read { .. } => {},
+    }
+    match parse_verdict(text, keys) {
+        .Unread(why) => assert !why.is_empty(),
+        .Read { .. } => {},
+    }
+}
+
+test "review: any text is a verdict or unread without trapping" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("{", 200)}${repeated("}", 200)}"
+    let seeds: [str; 10] = ["", "```json\n", "```json\n{}\n```", "```json\n$deep\n```", "\u{FEFF}{}", "\u{0}", "```\r\n{}\r\n```", "{\"verdict\":\"pass\",\"findings\":[]}", "{\"verdict\":\"escalate\",\"findings\":[],\"question\":\"q\"}", "```\n\n```"]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_verdict_text(text)
+}

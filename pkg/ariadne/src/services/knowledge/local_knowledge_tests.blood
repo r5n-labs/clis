@@ -108,3 +108,23 @@ test "local: a directory that may not be searched is a failure, where TypeScript
         assert (try has_local_tier(local)).is_err() && (try read_local_entry(local, "local:0123456789ab")).is_err()
     }
 }
+
+test "local: any bytes of a local entry are read to a value or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let local = "/local"
+        std.sys.Fs.make_dir_all("$local/knowledge")?
+        let seeds: [Vec<u8>; 8] = [
+            [], [195], [239, 187, 191, 45, 45, 45], [0], std.bytes.of_str("$ENTRY_HEAD\n"),
+            std.bytes.of_str("${ENTRY_HEAD}Text\n"), std.bytes.of_str("---\nkind: fact\n---\nText\n"), std.bytes.of_str("no front matter"),
+        ]
+        let bytes = match t.pick(3) {
+            0 => t.bytes(120),
+            1 => std.bytes.of_str(t.utf8(120)),
+            _ => seeds[t.pick(seeds.len)].clone(),
+        }
+        std.sys.Fs.write("$local/knowledge/0123456789ab.md", bytes)?
+        check_outcome(try list_local_knowledge(local))
+        check_outcome(try read_local_leniently(local))
+        check_outcome(try read_local_entry(local, "local:0123456789ab"))
+    }
+}

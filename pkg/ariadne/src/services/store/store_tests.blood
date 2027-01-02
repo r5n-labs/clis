@@ -256,3 +256,44 @@ test "store: processes that change one record at once lose no change" {
         race_record(std.path.join(t.path(), "blood"), 4, 20)?
     }
 }
+
+test "store: any bytes of the files of .ari are read to a value or a fault" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let root = "/root"
+        for directory in [".ari/tasks", ".ari/knowledge", ".ari/packs", ".git/ari"] { std.sys.Fs.make_dir_all(join_path(root, directory))? }
+        let seeds: [Vec<u8>; 8] = [
+            [], [195], [239, 187, 191, 123, 125], [0], std.bytes.of_str("{}"), std.bytes.of_str("---\ntitle: T\n---\n"),
+            std.bytes.of_str("{\"id\":\"x\"}"), std.bytes.of_str("---\nkind: fact\ncreated: 2026-01-05\n---\nText\n"),
+        ]
+        let reads: [(str, [str; 2]); 8] = [
+            (".ari/config.json", ["readConfig", "listTasks"]), (".ari/tasks/x.md", ["readTask", "listTasks"]), (".ari/tasks/x.json", ["readRecord", "listTasks"]),
+            (".ari/knowledge/k.md", ["listKnowledge", "listTasks"]), (".ari/packs/p.yaml", ["listProjectPacks", "listTasks"]), (".ari/pruned.json", ["takenTaskIds", "listTasks"]),
+            (".git/ari/active.json", ["readActive", "listTasks"]), (".ari/config.json", ["readConfig", "listKnowledge"]),
+        ]
+        let bytes = match t.pick(3) {
+            0 => t.bytes(120),
+            1 => std.bytes.of_str(t.utf8(120)),
+            _ => seeds[t.pick(seeds.len)].clone(),
+        }
+        let (file, ops) = reads[t.pick(reads.len)].clone()
+        std.sys.Fs.write(join_path(root, file), bytes)?
+        let config = match (try read_ari_config(root)) { .Ok(own) => own, .Err(_) => AriConfig {} }
+        for op in ops {
+            match op {
+                "readConfig" => { let _ = try read_ari_config(root) },
+                "listTasks" => { let _ = try list_tasks(root, config) },
+                "readTask" => { let _ = try read_task(root, "x", config) },
+                "readRecord" => { let _ = try read_task_record(root, "x") },
+                "listKnowledge" => { let _ = try list_knowledge(root) },
+                "listProjectPacks" => { let _ = try list_project_packs(root) },
+                "takenTaskIds" => { let _ = try taken_task_ids(root) },
+                _ => { let _ = try read_active(join_path(root, ".git/ari")) },
+            }
+        }
+        let _ = try read_pruned_tasks(root)
+        if seed % 2 == 0 {
+            let _ = try read_task(root, "x", config.clone())
+            let _ = try read_task_record(root, "x")
+        }
+    }
+}

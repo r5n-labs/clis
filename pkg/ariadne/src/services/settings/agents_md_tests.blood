@@ -101,3 +101,18 @@ test "agents-md: the configuration gets the pack and the setup of runs as in Typ
         close_recording(r)?
     }
 }
+
+test "agents-md: any text is a block or a configuration, or refused" (seed: u64, mut t: std.Tape) {
+    let seeds: [str; 10] = [
+        "", "\u{FEFF}# Rules\r\n", "<!-- ari:begin -->\n<!-- ari:end -->\n", "```\n<!-- ari:begin -->\n```\n", "<!-- ari:begin -->\n<!-- ari:begin -->\n<!-- ari:end -->\n",
+        "{\"pack\":\"strict\"}", "{ // c\n \"run\": { \"setup\": [[\"make\"]] }\n}", "\u{0}", "no json", "{\"run\":7}",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(80) } else { t.utf8(80) },
+    }
+    check_outcome(try agents_block_text(.Some(text.clone())))
+    check_outcome(try config_text(.Some(text.clone()), if t.bool() { .Some("strict") } else { .None }, if t.bool() { .Some(["make"]) } else { .None }))
+}

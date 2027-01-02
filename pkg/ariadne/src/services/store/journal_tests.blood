@@ -137,6 +137,26 @@ priv const LEDGER_IDS: [str; 14] = [
 /// How many of `LEDGER_IDS` are names of entries.
 priv const VALID_LEDGER_IDS: u64 = 9
 
+test "journal: any bytes of a journal are read without trapping" (seed: u64, mut t: std.Tape) {
+    provide { std.sys.MemFs } {
+        let state = "/state"
+        let path = journal_path(state, "x")?
+        std.sys.Fs.make_dir_all(dir_name(path.clone()))?
+        let seeds: [Vec<u8>; 8] = [
+            [], [195], [226, 130], [239, 187, 191, 123, 125], [0], [123, 34, 97, 116, 34, 58, 49, 125], [10], [255],
+        ]
+        let bytes = match t.pick(3) {
+            0 => t.bytes(160),
+            1 => std.bytes.of_str(t.utf8(160)),
+            _ => seeds[t.pick(seeds.len)].clone(),
+        }
+        std.sys.Fs.write(path, bytes)?
+        let _ = try journal_tail(state, "x", t.pick(6))
+        let batches: Vec<str> = []
+        let _ = try each_journal_batch(state, "x") { events => batches.push("${events.len}") }
+    }
+}
+
 test "journal: entries of a ledger are named and ordered as in TypeScript" {
     provide { std.sys.Host } {
         let r = recording("ledger-names")?

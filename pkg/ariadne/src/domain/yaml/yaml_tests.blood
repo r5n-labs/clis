@@ -279,3 +279,45 @@ test "yaml: front matter that ari writes reads back as it was" {
         close_recording(r)?
     }
 }
+
+priv fn check_yaml_text(text: str) {
+    match (try parse_yaml(text, "the text")) {
+        .Ok(_) => {},
+        .Err(e) => assert !e.message.is_empty(),
+    }
+    match (try split_front_matter(text)) {
+        .Ok(front) => assert front.body.len() <= text.len(),
+        .Err(e) => assert !e.message.is_empty(),
+    }
+    match (try key_problem(text)) {
+        .Ok(_) => {},
+        .Err(e) => assert !e.message.is_empty(),
+    }
+}
+
+test "yaml: any text is a value or refused" (seed: u64, mut t: std.Tape) {
+    let deep = "${repeated("[", 200)}${repeated("]", 200)}"
+    let seeds: [str; 16] = [
+        "", " ", "---", "---\n", "\u{FEFF}a: 1", "\u{0}", "a: 1\r\nb: 2\r\n", "a: 1\na: 2\n", deep, "a: 18446744073709551616\nb: -9223372036854775809\n",
+        "a: [1, 2\n", "a: |\n  x", "a: &x [*x]", "a: \"\\ud800\"", "a: 1e999", "---\na: 1\n---\nb: 2\n",
+    ]
+    let text = match t.pick(4) {
+        0 => std.text.from_utf8_lossy(t.bytes(100)),
+        1 => t.utf8(100),
+        2 => seeds[t.pick(seeds.len)].clone(),
+        _ => if seed % 2 == 0 { t.ascii(60) } else { t.utf8(60) },
+    }
+    check_yaml_text(text)
+}
+
+test "yaml: front matter written by ari reads back from any text" (seed: u64, mut t: std.Tape) {
+    let texts: Vec<str> = []
+    for _ in 0..t.pick(4) {
+        let own = ""
+        for _ in 0..t.pick(4) {
+            if seed % 2 == 0 { own.push(STRING_PIECES[t.pick(STRING_PIECES.len)]) } else { own.push(t.utf8(12)) }
+        }
+        texts.push(own)
+    }
+    let _ = try written_front_matter(texts)
+}
